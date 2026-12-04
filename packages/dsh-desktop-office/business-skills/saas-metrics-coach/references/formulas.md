@@ -1,103 +1,103 @@
-# SaaS Metric Formulas
+# SaaS 指标公式
 
-Complete reference with worked examples for all metrics calculated by the SaaS Metrics Coach.
+SaaS 经营指标教练计算的全部指标公式与计算示例。
 
-## ARR (Annual Recurring Revenue)
+## ARR（年度经常性收入）
 ```
 ARR = MRR × 12
 ```
 
-**Example:**
-- Current MRR: $50,000
-- ARR = $50,000 × 12 = **$600,000**
+**示例：**
+- 当前 MRR：5 万美元
+- ARR = 50,000 × 12 = **60 万美元**
 
-**When to use:** Quick snapshot of annualized revenue run rate. Not the same as actual annual revenue if you have seasonality or one-time fees.
+**使用场景：** 快速估算年化收入规模。若存在季节性收入或一次性费用，它与实际年度收入并不相同。
 
-## MoM MRR Growth Rate
+## 月度 MRR 增长率（MoM）
 ```
-MoM Growth % = ((MRR_now - MRR_last) / MRR_last) × 100
-```
-
-**Example:**
-- Current MRR: $50,000
-- Last month MRR: $45,000
-- Growth = (($50,000 - $45,000) / $45,000) × 100 = **11.1%**
-
-**Interpretation:**
-- Negative = losing revenue
-- 0-5% = slow growth (concerning for early stage)
-- 5-15% = healthy growth
-- >15% = strong growth (early stage)
-
-## Monthly Churn Rate
-```
-Churn % = (Customers lost / Customers at start of month) × 100
+月度增长率 % = ((本月 MRR - 上月 MRR) / 上月 MRR) × 100
 ```
 
-**Example:**
-- Customers at start of month: 100
-- Customers lost during month: 5
-- Churn = (5 / 100) × 100 = **5%**
+**示例：**
+- 当前 MRR：5 万美元
+- 上月 MRR：4.5 万美元
+- 增长率 = ((50,000 - 45,000) / 45,000) × 100 = **11.1%**
 
-**Annualized impact:** 5% monthly = ~46% annual churn (compounding effect)
+**解读：**
+- 负数 = 收入在减少
+- 0–5% = 增长缓慢（对早期公司是警示）
+- 5–15% = 健康增长
+- >15% = 强劲增长（早期阶段）
 
-**Critical context:** Churn tolerance varies by segment:
-- Enterprise: >3% is critical
-- SMB: >8% is critical
-- Always confirm segment before judging severity
-
-## ARPA (Avg Revenue Per Account)
+## 月流失率
 ```
-ARPA = MRR / Total active customers
-```
-
-## CAC (Customer Acquisition Cost)
-```
-CAC = Total Sales & Marketing spend / New customers acquired
-```
-Example: $20k spend / 10 customers → CAC $2,000
-
-## LTV (Customer Lifetime Value)
-```
-LTV = (ARPA / Monthly Churn Rate) × Gross Margin %
+流失率 % = (本月流失客户数 / 月初客户数) × 100
 ```
 
-**Simplified (no gross margin data):**
+**示例：**
+- 月初客户数：100
+- 本月流失客户数：5
+- 流失率 = (5 / 100) × 100 = **5%**
+
+**年化影响：** 月流失 5% ≈ 年流失 46%（复利效应）
+
+**关键情境：** 流失容忍度因细分市场而异：
+- 企业级：>3% 即为严重
+- 中小客户：>8% 即为严重
+- 判断严重程度前务必先确认细分市场
+
+## ARPA（单客户平均收入）
 ```
-LTV = ARPA / Monthly Churn Rate
+ARPA = MRR / 活跃客户总数
 ```
 
-**Example:**
-- ARPA: $500
-- Monthly churn: 5% (0.05)
-- Gross margin: 70% (0.70)
-- LTV = ($500 / 0.05) × 0.70 = **$7,000**
+## CAC（客户获取成本）
+```
+CAC = 销售与市场总投入 / 新获取客户数
+```
+示例：投入 2 万美元 / 10 个客户 → CAC 为 2000 美元
 
-**Simplified (no margin):** $500 / 0.05 = **$10,000**
+## LTV（客户生命周期价值）
+```
+LTV = (ARPA / 月流失率) × 毛利率 %
+```
 
-**Why it matters:** LTV tells you the total revenue you can expect from an average customer. Must be at least 3x your CAC to have sustainable unit economics.
+**简化版（无毛利数据）：**
+```
+LTV = ARPA / 月流失率
+```
 
-## LTV:CAC Ratio
+**示例：**
+- ARPA：500 美元
+- 月流失率：5%（0.05）
+- 毛利率：70%（0.70）
+- LTV = (500 / 0.05) × 0.70 = **7000 美元**
+
+**简化版（无毛利）：** 500 / 0.05 = **10000 美元**
+
+**为什么重要：** LTV 表示一个平均客户能带来的总收入。至少达到 CAC 的 3 倍，单位经济才可持续。
+
+## LTV:CAC 比值
 ```
 LTV:CAC = LTV / CAC
 ```
-Example: LTV $10k / CAC $2k = 5:1
+示例：LTV 1 万美元 / CAC 2000 美元 = 5:1
 
-## CAC Payback Period
+## CAC 回收期
 ```
-Payback (months) = CAC / (ARPA × Gross Margin %)
-Simplified: Payback = CAC / ARPA
+回收期（月） = CAC / (ARPA × 毛利率 %)
+简化版：回收期 = CAC / ARPA
 ```
-Example: CAC $2k / ARPA $500 = 4 months
+示例：CAC 2000 美元 / ARPA 500 美元 = 4 个月
 
-## NRR (Net Revenue Retention)
+## NRR（净收入留存率）
 ```
-NRR % = ((MRR_start + Expansion MRR - Churned MRR - Contraction MRR) / MRR_start) × 100
+NRR % = ((期初 MRR + 扩张 MRR - 流失 MRR - 收缩 MRR) / 期初 MRR) × 100
 ```
-Simplified (no expansion data): NRR ≈ (1 - Revenue Churn Rate) × 100
+简化版（无扩张数据）：NRR ≈ (1 - 收入流失率) × 100
 
-## Rule of 40
+## 40 法则
 ```
-Score = Annualized MoM Growth % + Net Profit Margin %
-Healthy: ≥ 40
+得分 = 年化月度增长率 % + 净利润率 %
+健康：≥ 40
 ```

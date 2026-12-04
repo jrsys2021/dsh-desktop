@@ -1,101 +1,101 @@
-# SaaS Industry Benchmarks
+# SaaS 行业基准
 
-Industry-standard benchmark ranges for SaaS metrics, segmented by company stage and market segment.
+SaaS 指标的行业标准基准区间，按公司阶段和市场细分划分。
 
-**Sources:**
+**来源：**
 - OpenView SaaS Benchmarks 2024
 - Bessemer Venture Partners Cloud Index
 - SaaS Capital Index
 - Paddle SaaS Metrics Report 2025
 
-**Last updated:** March 2026
+**最近更新：** 2026 年 3 月
 
-## Stage Definitions
+## 阶段定义
 
-- Early: < $1M ARR
-- Growth: $1M–$10M ARR
-- Scale: $10M–$50M ARR
-- Late: $50M+ ARR
+- 早期：ARR < 100 万美元
+- 成长期：ARR 100 万–1000 万美元
+- 规模化：ARR 1000 万–5000 万美元
+- 成熟期：ARR 5000 万美元以上
 
 ---
 
-## Monthly Churn Rate
+## 月流失率
 
-| Segment | CRITICAL | WATCH | HEALTHY |
+| 细分市场 | 严重 | 关注 | 健康 |
 |---|---|---|---|
-| Enterprise (ACV > $25k) | > 3% | 1–3% | < 1% |
-| Mid-Market ($5k–$25k ACV) | > 5% | 2–5% | < 2% |
-| SMB / PLG (< $5k ACV) | > 8% | 4–8% | < 4% |
-| Consumer | > 10% | 5–10% | < 5% |
+| 企业级（ACV > 2.5 万美元） | > 3% | 1–3% | < 1% |
+| 中端市场（ACV 5000–2.5 万美元） | > 5% | 2–5% | < 2% |
+| 中小客户 / PLG（ACV < 5000 美元） | > 8% | 4–8% | < 4% |
+| 消费级 | > 10% | 5–10% | < 5% |
 
-## LTV:CAC Ratio
+## LTV:CAC 比值
 
-| Status | Range |
+| 状态 | 区间 |
 |---|---|
-| CRITICAL | < 1:1 — losing money on every customer |
-| POOR | 1:1–2:1 — barely breaking even |
-| WATCH | 2:1–3:1 — marginally viable |
-| HEALTHY | 3:1–5:1 — industry standard |
-| EXCELLENT | > 5:1 — strong unit economics |
-| WATCH | > 8:1 — possibly under-investing in growth |
+| 严重 | < 1:1 — 每个客户都在亏钱 |
+| 偏差 | 1:1–2:1 — 勉强打平 |
+| 关注 | 2:1–3:1 — 仅勉强可行 |
+| 健康 | 3:1–5:1 — 行业标准 |
+| 优秀 | > 5:1 — 单位经济强劲 |
+| 关注 | > 8:1 — 可能对增长投入不足 |
 
-## CAC Payback Period
+## CAC 回收期
 
-| Status | Range |
+| 状态 | 区间 |
 |---|---|
-| CRITICAL | > 24 months |
-| WATCH | 18–24 months |
-| HEALTHY | 12–18 months |
-| GOOD | 6–12 months |
-| EXCELLENT | < 6 months (PLG indicator) |
+| 严重 | > 24 个月 |
+| 关注 | 18–24 个月 |
+| 健康 | 12–18 个月 |
+| 良好 | 6–12 个月 |
+| 优秀 | < 6 个月（PLG 特征） |
 
-## NRR (Net Revenue Retention)
+## NRR（净收入留存率）
 
-| Status | Range |
+| 状态 | 区间 |
 |---|---|
-| CRITICAL | < 80% — revenue shrinking from existing base |
-| POOR | 80–90% |
-| WATCH | 90–100% — flat, not expanding |
-| HEALTHY | 100–110% |
-| EXCELLENT | 110–120% |
-| WORLD-CLASS | > 120% (Snowflake / Datadog territory) |
+| 严重 | < 80% — 存量客户收入在萎缩 |
+| 偏差 | 80–90% |
+| 关注 | 90–100% — 持平，没有扩张 |
+| 健康 | 100–110% |
+| 优秀 | 110–120% |
+| 世界级 | > 120%（Snowflake / Datadog 级别） |
 
-## MoM MRR Growth
+## 月度 MRR 增长率（MoM）
 
-| Stage | CRITICAL | WATCH | HEALTHY | EXCELLENT |
+| 阶段 | 严重 | 关注 | 健康 | 优秀 |
 |---|---|---|---|---|
-| Early (< $1M ARR) | < 5% | 5–10% | 10–20% | > 20% |
-| Growth ($1M–$10M) | < 3% | 3–7% | 7–15% | > 15% |
-| Scale ($10M+) | < 1% | 1–3% | 3–7% | > 7% |
+| 早期（ARR < 100 万美元） | < 5% | 5–10% | 10–20% | > 20% |
+| 成长期（100 万–1000 万美元） | < 3% | 3–7% | 7–15% | > 15% |
+| 规模化（1000 万美元以上） | < 1% | 1–3% | 3–7% | > 7% |
 
-## Gross Margin
+## 毛利率
 
-| Status | Range |
+| 状态 | 区间 |
 |---|---|
-| CRITICAL | < 50% |
-| WATCH | 50–65% |
-| HEALTHY | 65–75% |
-| EXCELLENT | 75–85% |
-| WORLD-CLASS | > 85% (API / infrastructure businesses) |
+| 严重 | < 50% |
+| 关注 | 50–65% |
+| 健康 | 65–75% |
+| 优秀 | 75–85% |
+| 世界级 | > 85%（API / 基础设施类业务） |
 
-## Rule of 40
+## 40 法则
 
-| Score | Status |
+| 得分 | 状态 |
 |---|---|
-| < 20 | CONCERNING |
-| 20–40 | DEVELOPING |
-| 40–60 | HEALTHY |
-| > 60 | EXCELLENT |
+| < 20 | 令人担忧 |
+| 20–40 | 发展期 |
+| 40–60 | 健康 |
+| > 60 | 优秀 |
 
-## Quick Reference Card
+## 速查卡
 
 ```
-Metric          Must Hit    Good        Great
+指标            及格线      良好        优秀
 ---------------------------------------------
-Monthly Churn   < 5%        < 3%        < 1%
+月流失率        < 5%        < 3%        < 1%
 LTV:CAC         > 3:1       > 4:1       > 5:1
-CAC Payback     < 18 mo     < 12 mo     < 6 mo
+CAC 回收期      < 18 个月   < 12 个月   < 6 个月
 NRR             > 100%      > 110%      > 120%
-Gross Margin    > 65%       > 75%       > 80%
-MoM Growth      > 5%        > 10%       > 15%
+毛利率          > 65%       > 75%       > 80%
+月度增长率      > 5%        > 10%       > 15%
 ```

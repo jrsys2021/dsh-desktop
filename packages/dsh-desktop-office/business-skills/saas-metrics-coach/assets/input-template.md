@@ -1,29 +1,29 @@
-# SaaS Metrics — Input Template
+# SaaS 指标 — 输入模板
 
-Fill in what you know and paste to the SaaS Metrics Coach. Leave blanks empty.
-
----
-
-**Context**
-- Target market: [ ] Enterprise  [ ] Mid-Market  [ ] SMB  [ ] Consumer/PLG
-- Stage: [ ] Early (<$1M ARR)  [ ] Growth ($1M–$10M)  [ ] Scale ($10M+)
-
-**Revenue**
-- Current MRR: $
-- MRR last month: $
-- Expansion MRR this month (upsells/upgrades): $
-- Churned MRR this month: $
-- Contraction MRR (downgrades): $
-
-**Customers**
-- Total active customers:
-- New customers this month:
-- Churned customers this month:
-
-**Costs**
-- Sales & Marketing spend this month: $
-- Gross margin %:
-- Net profit margin % (optional):
+填写你掌握的数据，粘贴给 SaaS 经营指标教练。不知道的留空即可。
 
 ---
-*Partial data is fine — the coach works with whatever you have.*
+
+**背景**
+- 目标市场：[ ] 企业级  [ ] 中端市场  [ ] 中小客户  [ ] 消费级/PLG
+- 阶段：[ ] 早期（ARR < 100 万美元）  [ ] 成长期（100 万–1000 万美元）  [ ] 规模化（1000 万美元以上）
+
+**收入**
+- 当前 MRR：$
+- 上月 MRR：$
+- 本月扩张 MRR（增购/升级）：$
+- 本月流失 MRR：$
+- 收缩 MRR（降级）：$
+
+**客户**
+- 活跃客户总数：
+- 本月新增客户：
+- 本月流失客户：
+
+**成本**
+- 本月销售与市场投入：$
+- 毛利率 %：
+- 净利润率 %（可选）：
+
+---
+*数据不完整也没关系——有多少用多少。*
