@@ -1,0 +1,28 @@
+diff --git a/node_modules/app-builder-lib/out/node-module-collector/nodeModulesCollector.js b/node_modules/app-builder-lib/out/node-module-collector/nodeModulesCollector.js
+index 3b6f1d2..9c1e4a7 100644
+--- a/node_modules/app-builder-lib/out/node-module-collector/nodeModulesCollector.js
++++ b/node_modules/app-builder-lib/out/node-module-collector/nodeModulesCollector.js
+@@ -324,6 +324,21 @@ class NodeModulesCollector {
+-        const [spawnCommand, spawnArgs] = process.platform === "win32" ? ["powershell.exe", buildPowerShellEncodedArgs(command, args)] : [command, args];
++        // npm resolves the project tree against the exact on-disk casing of the working directory.
++        // The PowerShell wrapper above normalises the drive letter of its working directory to upper
++        // case, so a checkout under e.g. `e:\dsh-desktop` makes `npm list` report every root dependency
++        // as missing; the collector then drops those packages from the bundle. Spawn the npm CLI through
++        // the current Node executable with the drive letter lower-cased to match the on-disk path, and
++        // keep the PowerShell wrapper as the fallback for every other invocation.
++        let spawnCwd = cwd;
++        let npmDirect;
++        if (process.platform === "win32" && execName.toLowerCase() === "npm") {
++            const npmCli = path.join(path.dirname(command), "node_modules", "npm", "bin", "npm-cli.js");
++            if (fs.existsSync(npmCli)) {
++                spawnCwd = cwd.replace(/^([A-Za-z]):/, (_, drive) => `${drive.toLowerCase()}:`);
++                npmDirect = [process.execPath, [npmCli, ...args]];
++            }
++        }
++        const [spawnCommand, spawnArgs] = npmDirect != null ? npmDirect : process.platform === "win32" ? ["powershell.exe", buildPowerShellEncodedArgs(command, args)] : [command, args];
+         await new Promise((resolve, reject) => {
+             const outStream = (0, fs_extra_1.createWriteStream)(tempOutputFile);
+             const child = childProcess.spawn(spawnCommand, spawnArgs, {
+-                cwd,
++                cwd: spawnCwd,
+                 // Package manager invocations do not need signing/publishing credentials.
