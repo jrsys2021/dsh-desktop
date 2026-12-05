@@ -27,7 +27,16 @@ export function docxWorkerPython(resources, platform = process.platform) {
 /** Environment for the confined Word worker. Credentials stay behind. */
 export function docxWorkerEnvironment(runtime = process, script) {
   const env = Object.fromEntries(Object.keys(runtime.env).map(key => [key, undefined]))
-  if (runtime.platform === 'win32') env.SystemRoot = runtime.env.SystemRoot
+  if (runtime.platform === 'win32') {
+    env.SystemRoot = runtime.env.SystemRoot
+    // The ACL runner keeps its per-path lock under GetTempPathW. Without TMP or
+    // TEMP that API falls back to the Windows directory, which a non-elevated
+    // process cannot create. Both names are paths, not credentials.
+    for (const key of ['TEMP', 'TMP']) {
+      const value = runtime.env[key]
+      if (value !== undefined) env[key] = value
+    }
+  }
   // Windows wraps this command in the ACL runner at process.execPath. Inside the
   // Electron harness that executable runs the runner only in Node mode.
   if (runtime.versions.electron) env.ELECTRON_RUN_AS_NODE = '1'
