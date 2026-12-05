@@ -1,8 +1,8 @@
 import { requireDesktopPlatform } from '../../shared/desktop-platform'
 import { attachDesktopProductWindow, readDesktopProductMobileExtension, disposeDesktopProduct, readDesktopProductEnvironment, startDesktopProduct } from './product-runtime'
 import { existsSync, readFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, readFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, protocol, session, shell, Tray, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron'
 import { DesktopStorageManager } from '../profile/desktop-storage'
@@ -29,6 +29,7 @@ import {
 import { defaultWebHome, type WebHomePreview } from '../profile/web-home-import'
 import { skipBlockingWindowsDevHmr } from '../development-environment'
 import { resolveDesktopIdentity } from './product-identity'
+import { probeStorageRoot, resolveStorageRoot } from './storage-root'
 import { loadDesktopProductEntry } from './product-entry'
 import { desktopBrandLogoPaths } from './brand-logo'
 import { workspaceDirectoryPrompt } from './directory-picker'
@@ -150,10 +151,43 @@ function desktopDevelopmentBuild(metadata: unknown = readDesktopPackageMetadata(
 // write recovery or crash records while paths still resolve to Electron defaults.
 let desktopIdentityConfigured = false
 
-function configureDesktopIdentity(): void {
+// A portable or overridden root owns its logs directory. `app.setAppLogsPath()`
+// would reset that to the platform default, so the default root keeps calling it.
+let desktopStorageRelocated = false
+
+/** Packaging writes this beside the executable for a portable build. */
+const PORTABLE_MARKER_NAME = 'portable.dat'
+
+async function configureDesktopIdentity(): Promise<void> {
   const identity = resolveDesktopIdentity(readDesktopPackageMetadata(), app.isPackaged, app.getPath('appData'))
+  const storage = resolveStorageRoot({
+    appData: app.getPath('appData'),
+    appDirectory: app.getAppPath(),
+    // The identity resolver validates this as a single portable directory name.
+    directoryName: basename(identity.userData),
+    args: process.argv,
+    env: process.env,
+    // Beside the executable: a packaged app.getAppPath() is resources/app.asar,
+    // whose children are virtual asar entries rather than real files.
+    portableMarker: existsSync(join(dirname(app.getPath('exe')), PORTABLE_MARKER_NAME))
+  })
   app.setName(identity.name)
-  app.setPath('userData', identity.userData)
+  if (storage.source === 'default') {
+    app.setPath('userData', identity.userData)
+    desktopIdentityConfigured = true
+    return
+  }
+  if (await probeStorageRoot(storage.root)) {
+    await mkdir(join(storage.userData, 'logs'), { recursive: true })
+    app.setPath('userData', storage.userData)
+    app.setPath('logs', join(storage.userData, 'logs'))
+    desktopStorageRelocated = true
+  } else {
+    // A root that cannot be written must not silently become the user's data
+    // directory; keep the default and say which directory was refused.
+    console.warn('[storage] data directory is not writable, using the default:', storage.root)
+    app.setPath('userData', identity.userData)
+  }
   desktopIdentityConfigured = true
 }
 
@@ -515,8 +549,8 @@ async function main(): Promise<void> {
   const adapter = requireDesktopPlatform(process.platform)
   const platform = adapter.platform
   try {
-    configureDesktopIdentity()
-    app.setAppLogsPath()
+    await configureDesktopIdentity()
+    if (!desktopStorageRelocated) app.setAppLogsPath()
     applyPersistedGpuFallback(app.getPath('userData'), app.commandLine, () => { app.disableHardwareAcceleration() })
     if (!app.requestSingleInstanceLock()) {
       app.quit()
