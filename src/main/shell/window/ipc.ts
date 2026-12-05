@@ -16,6 +16,8 @@ export const DESKTOP_IPC = {
   onboardingApiKey: 'dsh-desktop:onboarding-api-key',
   bootFailed: 'dsh-desktop:boot-failed',
   restartHarness: 'dsh-desktop:restart-harness',
+  hostPluginsList: 'dsh-desktop:host-plugins-list',
+  hostPluginsSet: 'dsh-desktop:host-plugins-set',
   webImportAction: 'dsh-desktop:web-import-action',
   safeModeFrame: 'dsh-desktop:safe-mode-frame',
   safeModeAction: 'dsh-desktop:safe-mode-action',

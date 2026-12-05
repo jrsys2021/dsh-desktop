@@ -65,6 +65,8 @@ import { HarnessRestartSessions, resumeHarnessRestart, runHarnessRestart, type H
 import { isWebImportPageUrl, offerWebHomeImport, readWebImportAction, type WebImportChoice } from './web-import-offer'
 import { resolveDesktopPaths } from './paths'
 import { writeDesktopProductPatch } from './product-patch'
+import { HostPluginSwitches } from './host-plugin-switches'
+import { parseHostPluginSwitchRequest } from '../../shared/host-plugin-switches'
 import {
   desktopMobilePort,
   hostSessionCookie,
@@ -789,9 +791,23 @@ async function main(): Promise<void> {
     if (imported !== 'not-offered') await showSplash(window, splashPage)
   }
   await migrateWebProfile(dshHome)
-  const productPatch = await writeDesktopProductPatch(dshHome, safeMode ? 'safe' : 'desktop', readDesktopPackageMetadata(), {
-    skipBlockingHmr: skipBlockingWindowsDevHmr(app.isPackaged, process.platform)
+  const hostPluginSwitches = new HostPluginSwitches({
+    dshHome,
+    metadata: readDesktopPackageMetadata(),
+    packageAnchor: join(app.getAppPath(), 'package.json'),
+    onError: (error, context) => { console.error(`[desktop] ${context}:`, error) }
   })
+  // Safe Mode never inserts the switchable built-in plugins, so it ignores the switches.
+  async function writeProductPatch(): Promise<string> {
+    const disabledHostPlugins = safeMode ? [] : await hostPluginSwitches.disabledForLaunch()
+    const path = await writeDesktopProductPatch(dshHome, safeMode ? 'safe' : 'desktop', readDesktopPackageMetadata(), {
+      skipBlockingHmr: skipBlockingWindowsDevHmr(app.isPackaged, process.platform),
+      disabledHostPlugins
+    })
+    if (!safeMode) hostPluginSwitches.markLaunched(disabledHostPlugins)
+    return path
+  }
+  const productPatch = await writeProductPatch()
   const paths = resolveDesktopPaths(dshHome)
   const projectDir = safeMode ? await ensureSafeModeProfile(dshHome, 'desktop') : paths.profile
   const desktopStorage = new DesktopStorageManager(projectDir, {
@@ -1057,6 +1073,9 @@ async function main(): Promise<void> {
   async function prepareDesktopHost(): Promise<void> {
     const result = await loginShell
     hostEnvironment = result.environment
+    // Every start (first launch, retry, Harness restart) applies the current
+    // built-in plugin switches. The path is fixed, so the Host env stays valid.
+    await writeProductPatch()
     if (!safeMode) {
       await startDesktopProduct({ userDataPath: app.getPath('userData'), dshHome, safeMode, version: app.getVersion() })
       if (!productWindowAttached) {
@@ -1384,6 +1403,18 @@ async function main(): Promise<void> {
     assertMain(event)
     return { ok: await restartDesktop() }
   })
+  if (!safeMode) {
+    ipcMain.handle(DESKTOP_IPC.hostPluginsList, async event => {
+      assertMain(event)
+      return hostPluginSwitches.snapshot()
+    })
+    ipcMain.handle(DESKTOP_IPC.hostPluginsSet, async (event, name: unknown, enabled: unknown) => {
+      assertMain(event)
+      const request = parseHostPluginSwitchRequest(name, enabled)
+      if (request === undefined) return { ok: false, reason: 'unknown-plugin' }
+      return hostPluginSwitches.setEnabled(request.name, request.enabled)
+    })
+  }
   ipcMain.removeHandler('desktop-titlebar:popup-menu')
   ipcMain.handle('desktop-titlebar:popup-menu', (event, name: unknown, x: unknown, y: unknown) => {
     const owner = assertMain(event)

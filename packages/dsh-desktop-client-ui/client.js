@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
 
     const React = require('react')
-    const { BrandWordmark, MenuItemButton, Tooltip } = require('@deepseek-ai/dsh-client-ui-primitives')
+    const { BrandWordmark, MenuItemButton, Switch, Tooltip } = require('@deepseek-ai/dsh-client-ui-primitives')
 
 
     // Small presentation-only primitives shared by PPT and native Office templates.
@@ -323,6 +323,168 @@ window.__ModuleLoader__.load({
       }, [session.sessionId, inputActions])
       return null
     }
+    // Built-in (Desktop-inserted) plugin switches. Main persists each change at
+    // once and applies it at the next Harness start, so the page shows which
+    // rows differ from what is running and offers the existing restart.
+    const BUILTIN_NS = 'dsh-desktop-builtin-plugins'
+    const BUILTIN_KNOWN = {
+      'dsh-desktop-workbenches': ['workbenches', 'workbenchesDesc'],
+      'dsh-desktop-market-installer': ['marketInstaller', 'marketInstallerDesc'],
+      'dsh-desktop-office': ['office', 'officeDesc'],
+      'dsh-ppt-composer': ['ppt', 'pptDesc']
+    }
+    const builtinMessages = {
+      zh: { nav: '桌面内置插件', title: '桌面内置插件', intro: '随 DSH Desktop 安装的插件。关闭后，下次重启 Harness 时不再加载；安全模式不受影响。', loading: '正在读取…', loadFailed: '无法读取内置插件状态', retry: '重试', empty: '当前没有可关闭的内置插件。', enabledState: '已启用', disabledState: '已停用', pendingState: '重启后生效', saveFailed: '无法保存开关：{detail}', marketActive: '插件市场中已启用同名插件，请先在插件管理中停用它。', restartNotice: '更改将在重启 Harness 后生效。', restart: '立即重启', restarting: '正在重启…', restartFailed: '重启失败，请稍后重试。', toggle: '启用 {name}', workbenches: '工作台', workbenchesDesc: '工作台目录、固定导航与对话框架。', marketInstaller: '插件市场', marketInstallerDesc: '插件安装服务与插件市场推荐。', office: 'Office 文档', officeDesc: 'Word、Excel 与 PowerPoint 的读取、编辑和预览。', ppt: 'PPT 制作', pptDesc: '基于模板生成可编辑的演示文稿。' },
+      en: { nav: 'Desktop built-in plugins', title: 'Desktop built-in plugins', intro: 'Plugins installed with DSH Desktop. A plugin you turn off is not loaded after the next Harness restart. Safe Mode is unaffected.', loading: 'Loading…', loadFailed: 'Could not read built-in plugin state.', retry: 'Retry', empty: 'No built-in plugins can be turned off.', enabledState: 'On', disabledState: 'Off', pendingState: 'Applies after restart', saveFailed: 'Could not save the switch: {detail}', marketActive: 'A market plugin with the same name is enabled. Disable it in plugin management first.', restartNotice: 'Changes apply after Harness restarts.', restart: 'Restart now', restarting: 'Restarting…', restartFailed: 'Restart failed. Try again later.', toggle: 'Enable {name}', workbenches: 'Workbenches', workbenchesDesc: 'Workbench catalog, pinned navigation and conversation frame.', marketInstaller: 'Plugin market', marketInstallerDesc: 'Plugin install services and market recommendations.', office: 'Office documents', officeDesc: 'Read, edit and preview Word, Excel and PowerPoint files.', ppt: 'PPT composer', pptDesc: 'Build editable presentations from templates.' },
+      ja: { nav: 'デスクトップ内蔵プラグイン', title: 'デスクトップ内蔵プラグイン', intro: 'DSH Desktop に同梱されたプラグインです。オフにすると次回の Harness 再起動後に読み込まれません。セーフモードには影響しません。', loading: '読み込み中…', loadFailed: '内蔵プラグインの状態を取得できません。', retry: '再試行', empty: 'オフにできる内蔵プラグインはありません。', enabledState: 'オン', disabledState: 'オフ', pendingState: '再起動後に反映', saveFailed: 'スイッチを保存できません：{detail}', marketActive: '同名のマーケットプラグインが有効です。先にプラグイン管理で無効にしてください。', restartNotice: '変更は Harness の再起動後に反映されます。', restart: '今すぐ再起動', restarting: '再起動中…', restartFailed: '再起動に失敗しました。後でもう一度お試しください。', toggle: '{name} を有効にする', workbenches: 'ワークベンチ', workbenchesDesc: 'ワークベンチカタログ、固定ナビゲーション、会話フレーム。', marketInstaller: 'プラグインマーケット', marketInstallerDesc: 'プラグインのインストールとおすすめ。', office: 'Office ドキュメント', officeDesc: 'Word、Excel、PowerPoint の読み取り・編集・プレビュー。', ppt: 'PPT 作成', pptDesc: 'テンプレートから編集可能なプレゼンテーションを作成します。' },
+      es: { nav: 'Complementos integrados', title: 'Complementos integrados de escritorio', intro: 'Complementos instalados con DSH Desktop. Un complemento desactivado deja de cargarse tras el próximo reinicio de Harness. El modo seguro no se ve afectado.', loading: 'Cargando…', loadFailed: 'No se pudo leer el estado de los complementos integrados.', retry: 'Reintentar', empty: 'No hay complementos integrados que se puedan desactivar.', enabledState: 'Activado', disabledState: 'Desactivado', pendingState: 'Se aplica tras reiniciar', saveFailed: 'No se pudo guardar el interruptor: {detail}', marketActive: 'Hay un complemento del mercado con el mismo nombre activado. Desactívelo primero en la gestión de complementos.', restartNotice: 'Los cambios se aplican al reiniciar Harness.', restart: 'Reiniciar ahora', restarting: 'Reiniciando…', restartFailed: 'No se pudo reiniciar. Inténtelo más tarde.', toggle: 'Activar {name}', workbenches: 'Espacios de trabajo', workbenchesDesc: 'Catálogo de espacios de trabajo, navegación fija y marco de conversación.', marketInstaller: 'Mercado de complementos', marketInstallerDesc: 'Servicios de instalación y recomendaciones del mercado.', office: 'Documentos de Office', officeDesc: 'Leer, editar y previsualizar Word, Excel y PowerPoint.', ppt: 'Creador de PPT', pptDesc: 'Crea presentaciones editables a partir de plantillas.' },
+      fr: { nav: 'Plugins intégrés', title: 'Plugins intégrés du bureau', intro: 'Plugins installés avec DSH Desktop. Un plugin désactivé n’est plus chargé après le prochain redémarrage de Harness. Le mode sans échec n’est pas concerné.', loading: 'Chargement…', loadFailed: 'Impossible de lire l’état des plugins intégrés.', retry: 'Réessayer', empty: 'Aucun plugin intégré ne peut être désactivé.', enabledState: 'Activé', disabledState: 'Désactivé', pendingState: 'Appliqué après redémarrage', saveFailed: 'Impossible d’enregistrer l’interrupteur : {detail}', marketActive: 'Un plugin du marché portant le même nom est activé. Désactivez-le d’abord dans la gestion des plugins.', restartNotice: 'Les modifications s’appliquent après le redémarrage de Harness.', restart: 'Redémarrer', restarting: 'Redémarrage…', restartFailed: 'Échec du redémarrage. Réessayez plus tard.', toggle: 'Activer {name}', workbenches: 'Espaces de travail', workbenchesDesc: 'Catalogue d’espaces de travail, navigation épinglée et cadre de conversation.', marketInstaller: 'Marché de plugins', marketInstallerDesc: 'Services d’installation et recommandations du marché.', office: 'Documents Office', officeDesc: 'Lire, modifier et prévisualiser Word, Excel et PowerPoint.', ppt: 'Créateur PPT', pptDesc: 'Créer des présentations modifiables à partir de modèles.' },
+      de: { nav: 'Integrierte Plugins', title: 'Integrierte Desktop-Plugins', intro: 'Mit DSH Desktop installierte Plugins. Ein ausgeschaltetes Plugin wird nach dem nächsten Harness-Neustart nicht mehr geladen. Der abgesicherte Modus ist nicht betroffen.', loading: 'Wird geladen…', loadFailed: 'Status der integrierten Plugins konnte nicht gelesen werden.', retry: 'Erneut versuchen', empty: 'Es gibt keine integrierten Plugins, die ausgeschaltet werden können.', enabledState: 'Ein', disabledState: 'Aus', pendingState: 'Gilt nach Neustart', saveFailed: 'Schalter konnte nicht gespeichert werden: {detail}', marketActive: 'Ein gleichnamiges Markt-Plugin ist aktiv. Deaktivieren Sie es zuerst in der Plugin-Verwaltung.', restartNotice: 'Änderungen gelten nach dem Neustart von Harness.', restart: 'Jetzt neu starten', restarting: 'Neustart…', restartFailed: 'Neustart fehlgeschlagen. Bitte später erneut versuchen.', toggle: '{name} aktivieren', workbenches: 'Arbeitsbereiche', workbenchesDesc: 'Katalog der Arbeitsbereiche, angeheftete Navigation und Gesprächsrahmen.', marketInstaller: 'Plugin-Markt', marketInstallerDesc: 'Installationsdienste und Markt-Empfehlungen.', office: 'Office-Dokumente', officeDesc: 'Word, Excel und PowerPoint lesen, bearbeiten und anzeigen.', ppt: 'PPT-Ersteller', pptDesc: 'Bearbeitbare Präsentationen aus Vorlagen erstellen.' },
+      ru: { nav: 'Встроенные плагины', title: 'Встроенные плагины Desktop', intro: 'Плагины, установленные вместе с DSH Desktop. Выключенный плагин не загружается после следующего перезапуска Harness. Безопасный режим не затрагивается.', loading: 'Загрузка…', loadFailed: 'Не удалось получить состояние встроенных плагинов.', retry: 'Повторить', empty: 'Нет встроенных плагинов, которые можно выключить.', enabledState: 'Включён', disabledState: 'Выключен', pendingState: 'После перезапуска', saveFailed: 'Не удалось сохранить переключатель: {detail}', marketActive: 'Включён плагин из маркета с тем же именем. Сначала отключите его в управлении плагинами.', restartNotice: 'Изменения вступят в силу после перезапуска Harness.', restart: 'Перезапустить', restarting: 'Перезапуск…', restartFailed: 'Не удалось перезапустить. Повторите позже.', toggle: 'Включить {name}', workbenches: 'Рабочие области', workbenchesDesc: 'Каталог рабочих областей, закреплённая навигация и рамка диалога.', marketInstaller: 'Маркет плагинов', marketInstallerDesc: 'Установка плагинов и рекомендации маркета.', office: 'Документы Office', officeDesc: 'Чтение, правка и просмотр Word, Excel и PowerPoint.', ppt: 'Конструктор PPT', pptDesc: 'Создание редактируемых презентаций по шаблонам.' },
+      pt: { nav: 'Plugins integrados', title: 'Plugins integrados do desktop', intro: 'Plugins instalados com o DSH Desktop. Um plugin desligado deixa de ser carregado após o próximo reinício do Harness. O modo de segurança não é afetado.', loading: 'Carregando…', loadFailed: 'Não foi possível ler o estado dos plugins integrados.', retry: 'Tentar novamente', empty: 'Não há plugins integrados que possam ser desligados.', enabledState: 'Ligado', disabledState: 'Desligado', pendingState: 'Aplica após reiniciar', saveFailed: 'Não foi possível salvar o interruptor: {detail}', marketActive: 'Um plugin do mercado com o mesmo nome está ativo. Desative-o primeiro no gerenciamento de plugins.', restartNotice: 'As alterações valem após reiniciar o Harness.', restart: 'Reiniciar agora', restarting: 'Reiniciando…', restartFailed: 'Falha ao reiniciar. Tente novamente mais tarde.', toggle: 'Ativar {name}', workbenches: 'Áreas de trabalho', workbenchesDesc: 'Catálogo de áreas de trabalho, navegação fixa e moldura de conversa.', marketInstaller: 'Mercado de plugins', marketInstallerDesc: 'Serviços de instalação e recomendações do mercado.', office: 'Documentos do Office', officeDesc: 'Ler, editar e visualizar Word, Excel e PowerPoint.', ppt: 'Criador de PPT', pptDesc: 'Criar apresentações editáveis a partir de modelos.' }
+    }
+    const builtinCss = `
+      [data-dsh-builtin-plugins]{max-width:760px;display:flex;flex-direction:column;gap:12px;color:var(--dsw-alias-label-primary)}
+      [data-dsh-builtin-plugins] h2{margin:0;font-size:18px;font-weight:600}
+      [data-dsh-builtin-plugins] [data-dsh-builtin-intro]{margin:0;font-size:13px;color:var(--dsw-alias-label-tertiary)}
+      [data-dsh-builtin-plugins] ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+      [data-dsh-builtin-row]{display:flex;align-items:center;gap:12px;padding:12px 14px;border:.5px solid var(--dsw-alias-border-l2);border-radius:10px}
+      [data-dsh-builtin-row] > div{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+      [data-dsh-builtin-name]{font-size:14px;font-weight:600}
+      [data-dsh-builtin-desc],[data-dsh-builtin-state]{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}
+      [data-dsh-builtin-state][data-pending=true]{color:var(--dsw-alias-label-secondary)}
+      [data-dsh-builtin-notice]{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dsw-alias-label-secondary)}
+      [data-dsh-builtin-plugins] button[data-dsh-builtin-action]{font:inherit;font-size:13px;padding:4px 12px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}
+      [data-dsh-builtin-plugins] button[data-dsh-builtin-action]:disabled{cursor:default;color:var(--dsw-alias-label-tertiary)}
+      [data-dsh-builtin-plugins] button[data-dsh-builtin-action]:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
+      [data-dsh-builtin-error]{margin:0;font-size:13px;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}
+    `
+
+    function builtinLabel(t, entry) {
+      const known = BUILTIN_KNOWN[entry.name]
+      return {
+        name: known ? t(known[0]) : entry.name,
+        description: known ? t(known[1]) : entry.description
+      }
+    }
+
+    function BuiltinPluginsSection({ t }) {
+      const bridge = window.dshDesktop?.hostPlugins
+      const [snapshot, setSnapshot] = React.useState(null)
+      // { key, detail? } for translated messages; translated at render time.
+      const [error, setError] = React.useState(null)
+      const [loadFailed, setLoadFailed] = React.useState(false)
+      const [busy, setBusy] = React.useState(null)
+      const [restarting, setRestarting] = React.useState(false)
+      const [reload, setReload] = React.useState(0)
+      const mounted = React.useRef(true)
+      React.useEffect(() => {
+        mounted.current = true
+        let alive = true
+        if (bridge) {
+          setLoadFailed(false)
+          void bridge.list().then(value => {
+            if (alive) setSnapshot(value)
+          }).catch(reason => {
+            console.warn('[desktop-builtin-plugins] list failed', reason)
+            if (alive) setLoadFailed(true)
+          })
+        }
+        return () => { alive = false; mounted.current = false }
+      }, [bridge, reload])
+      if (!bridge) return null
+      const toggle = async (entry, enabled) => {
+        if (busy !== null || restarting) return
+        setBusy(entry.name); setError(null)
+        try {
+          const result = await bridge.setEnabled(entry.name, enabled)
+          if (!mounted.current) return
+          if (result?.ok === true) setSnapshot(result.snapshot)
+          else if (result?.reason === 'market-active') setError({ key: 'marketActive' })
+          else setError({ key: 'saveFailed', detail: typeof result?.detail === 'string' && result.detail !== '' ? result.detail : String(result?.reason ?? '') })
+        } catch (reason) {
+          if (mounted.current) setError({ key: 'saveFailed', detail: reason instanceof Error ? reason.message : String(reason) })
+        } finally {
+          if (mounted.current) setBusy(null)
+        }
+      }
+      const restart = async () => {
+        if (restarting || typeof window.dshDesktop?.restartHarness !== 'function') return
+        setRestarting(true); setError(null)
+        try {
+          const result = await window.dshDesktop.restartHarness()
+          if (mounted.current && result?.ok !== true) setError({ key: 'restartFailed' })
+        } catch {
+          if (mounted.current) setError({ key: 'restartFailed' })
+        } finally {
+          if (mounted.current) setRestarting(false)
+        }
+      }
+      const h = React.createElement
+      let body
+      if (loadFailed) {
+        body = h('div', { 'data-dsh-builtin-notice': true },
+          h('p', { 'data-dsh-builtin-error': true, role: 'alert' }, t('loadFailed')),
+          h('button', { type: 'button', 'data-dsh-builtin-action': true, onClick: () => setReload(value => value + 1) }, t('retry')))
+      } else if (snapshot === null) {
+        body = h('p', { 'data-dsh-builtin-intro': true, role: 'status' }, t('loading'))
+      } else if (snapshot.entries.length === 0) {
+        body = h('p', { 'data-dsh-builtin-intro': true }, t('empty'))
+      } else {
+        body = h('ul', null, snapshot.entries.map(entry => {
+          const label = builtinLabel(t, entry)
+          const pending = entry.enabled !== entry.loaded
+          return h('li', { key: entry.name, 'data-dsh-builtin-row': entry.name },
+            h('div', null,
+              h('span', { 'data-dsh-builtin-name': true }, label.name),
+              label.description && h('span', { 'data-dsh-builtin-desc': true }, label.description),
+              h('span', { 'data-dsh-builtin-state': true, 'data-pending': pending },
+                t(entry.enabled ? 'enabledState' : 'disabledState') + (pending ? ` · ${t('pendingState')}` : ''))),
+            h(Switch, {
+              checked: entry.enabled,
+              disabled: busy !== null || restarting,
+              label: t('toggle', { name: label.name }),
+              onChange: next => { void toggle(entry, next) }
+            }))
+        }))
+      }
+      return h('section', { 'data-dsh-builtin-plugins': true, 'aria-busy': busy !== null || restarting },
+        h('h2', null, t('title')),
+        h('p', { 'data-dsh-builtin-intro': true }, t('intro')),
+        h('div', { 'aria-live': 'polite' },
+          snapshot?.restartRequired === true && h('div', { 'data-dsh-builtin-notice': true },
+            h('span', null, t('restartNotice')),
+            typeof window.dshDesktop?.restartHarness === 'function' && h('button', {
+              type: 'button', 'data-dsh-builtin-action': true, disabled: restarting || busy !== null, onClick: () => { void restart() }
+            }, t(restarting ? 'restarting' : 'restart')))),
+        error && h('p', { 'data-dsh-builtin-error': true, role: 'alert' }, t(error.key, { detail: error.detail ?? '' })),
+        body)
+    }
+
+    function applyBuiltinPlugins(ctx) {
+      // Main exposes the bridge only in the normal profile; Safe Mode never
+      // inserts these plugins, so there is nothing to switch there.
+      if (typeof window.dshDesktop?.hostPlugins?.list !== 'function') return
+      ctx.effect(() => ctx.locale.register(BUILTIN_NS, builtinMessages))
+      ctx.effect(() => {
+        const id = 'dsh-desktop-builtin-plugins-style'
+        if (document.getElementById(id)) return
+        const style = document.createElement('style')
+        style.id = id
+        style.textContent = builtinCss
+        document.head.appendChild(style)
+        return () => style.remove()
+      })
+      const t = ctx.locale.bind(BUILTIN_NS)
+      ctx.slots.inject('settings.section', () => ctx.slots.register({
+        name: 'settings.section',
+        id: 'desktop-builtin-plugins',
+        order: 36,
+        label: () => t('nav'),
+        inject: () => ({ t })
+      }, BuiltinPluginsSection))
+    }
+
     function applyRepair(ctx) {
       ctx.effect(() => ctx.locale.register(REPAIR_NS, {
         zh: { open: '进入维修模式', description: '维修 Agent：协助排查和修复问题。点击进入修复模式，描述问题后发送。', opening: '正在打开维修…', failed: '无法打开维修会话，请重试', phone: '连接手机', phoneManage: '管理手机连接', phoneFailed: '无法读取手机连接状态' },
@@ -417,6 +579,7 @@ window.__ModuleLoader__.load({
     function apply(ctx) {
       installConfiguredLinkClicks(ctx)
       applyRepair(ctx)
+      applyBuiltinPlugins(ctx)
       ctx.effect(() => ctx.locale.register(ACTIONS_NS, actionMessages))
       const actionText = ctx.locale.bind(ACTIONS_NS)
       ctx.effect(() => ctx.locale.register(ENTERPRISE_NS, {

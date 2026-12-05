@@ -7,6 +7,7 @@ import { parse } from 'yaml'
 import {
   buildDesktopProductPatch,
   DESKTOP_SAFE_PRODUCT_PATCH,
+  switchableDesktopHostPlugins,
   writeDesktopProductPatch
 } from '../../src/main/shell/product-patch'
 
@@ -85,6 +86,33 @@ describe('explicit Desktop product plugin selection', () => {
       expect(() => buildDesktopProductPatch(metadata)).toThrow('bare package names')
       await expect(writeDesktopProductPatch(home, 'desktop', metadata)).rejects.toThrow('bare package names')
       const safe = await writeDesktopProductPatch(home, 'safe', metadata)
+      expect(insertRows(loadOverlayPatches('test', safe)).map(row => row.name)).toEqual(['dsh-desktop-client-ui'])
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('omits switched-off built-in plugins but always keeps the client UI', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'desktop-product-selection-'))
+    try {
+      expect(switchableDesktopHostPlugins(declared)).toEqual([
+        'dsh-desktop-enterprise',
+        '@example/desktop-plugin',
+        'dsh-desktop-workbenches',
+        'dsh-desktop-market-installer',
+        'dsh-desktop-office',
+        'dsh-ppt-composer'
+      ])
+      const disabledHostPlugins = ['dsh-desktop-office', 'dsh-desktop-enterprise', 'dsh-desktop-client-ui']
+      const normal = await writeDesktopProductPatch(home, 'desktop', declared, { disabledHostPlugins })
+      expect(insertRows(loadOverlayPatches('test', normal)).map(row => row.name)).toEqual([
+        'dsh-desktop-client-ui',
+        '@example/desktop-plugin',
+        'dsh-desktop-workbenches',
+        'dsh-desktop-market-installer',
+        'dsh-ppt-composer'
+      ])
+      const safe = await writeDesktopProductPatch(home, 'safe', declared, { disabledHostPlugins })
       expect(insertRows(loadOverlayPatches('test', safe)).map(row => row.name)).toEqual(['dsh-desktop-client-ui'])
     } finally {
       await rm(home, { recursive: true, force: true })

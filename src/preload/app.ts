@@ -20,6 +20,7 @@ import { mountSafeModeFrame } from './safe-mode-frame'
 import { isSafeModeRenderer } from '../main/shell/mobile-pairing'
 import { installScrollDragRegionRefresh } from './scroll-drag-region-refresh'
 import { preloadProductName } from './product-name'
+import type { HostPluginSwitchResult, HostPluginSwitchSnapshot } from '../shared/host-plugin-switches'
 
 const appDocument = location.protocol === `${SCHEME}:` && location.hostname === 'app'
 const webImportDocument = location.protocol === 'file:' && location.pathname.endsWith('/web-import.html')
@@ -91,6 +92,10 @@ const desktopBridge: {
   onMobileStatus?: (listener: (status: { connected: boolean }) => void) => () => void
   openRepairAgent?: () => Promise<{ ok?: boolean; error?: string }>
   restartHarness?: () => Promise<{ ok: boolean }>
+  hostPlugins?: {
+    list: () => Promise<HostPluginSwitchSnapshot>
+    setEnabled: (name: string, enabled: boolean) => Promise<HostPluginSwitchResult>
+  }
   getRepairDraft?: (sessionId: string) => Promise<{ text?: string; token?: string }>
   acknowledgeRepairDraft?: (sessionId: string, token: string) => Promise<{ ok: boolean }>
   browser?: ReturnType<typeof createSidebarBrowserBridge>
@@ -157,6 +162,11 @@ if (appDocument) {
   desktopBridge.acknowledgeRepairDraft = (sessionId, token) => ipcRenderer.invoke(DESKTOP_IPC.repairDraftAck, sessionId, token) as Promise<{ ok: boolean }>
 }
 if (appDocument && !isSafeModeRenderer(process.argv)) {
+  // Main registers these handlers only outside Safe Mode.
+  desktopBridge.hostPlugins = {
+    list: () => ipcRenderer.invoke(DESKTOP_IPC.hostPluginsList) as Promise<HostPluginSwitchSnapshot>,
+    setEnabled: (name, enabled) => ipcRenderer.invoke(DESKTOP_IPC.hostPluginsSet, name, enabled) as Promise<HostPluginSwitchResult>
+  }
   desktopBridge.openMobilePairing = () => ipcRenderer.invoke(DESKTOP_IPC.mobileOpen) as Promise<void>
   desktopBridge.getMobileStatus = () => ipcRenderer.invoke(DESKTOP_IPC.mobileStatus) as Promise<{ connected?: boolean }>
   desktopBridge.onMobileStatus = listener => {

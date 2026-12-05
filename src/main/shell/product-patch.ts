@@ -81,14 +81,41 @@ const WINDOWS_DEV_HMR_DISABLE_ENTRY: DesktopPatchEntry = {
   disabled: true
 }
 
+/** Rows a user may switch off. The client UI stays: it owns the switch page,
+ * restart and Safe Mode entries, and other host plugins inject it.
+ */
+function switchableHostRows(metadata?: unknown): DesktopInsertRow[] {
+  const rows = [...declaredHostPluginRows(metadata), ...desktopNormalRows()]
+  const seen = new Set<string>([DESKTOP_CLIENT_UI_ROW.name])
+  return rows.filter(row => {
+    if (seen.has(row.name)) return false
+    seen.add(row.name)
+    return true
+  })
+}
+
+/** Package names of the built-in plugins the normal profile may switch off. */
+export function switchableDesktopHostPlugins(metadata?: unknown): string[] {
+  return switchableHostRows(metadata).map(row => row.name)
+}
+
+export interface DesktopProductPatchOptions {
+  skipBlockingHmr?: boolean
+  /** Built-in plugins switched off by the user; ignored in Safe Mode. */
+  disabledHostPlugins?: readonly string[]
+}
+
 function desktopPatchEntries(
   mode: DesktopProductPatchMode,
   metadata?: unknown,
-  options?: { skipBlockingHmr?: boolean }
+  options?: DesktopProductPatchOptions
 ): DesktopPatchEntry[] {
+  // Drop the insertion instead of appending a disabled row: an inserted row
+  // that is never inserted cannot load, and its config expressions never run.
+  const disabled = new Set(options?.disabledHostPlugins ?? [])
   const insertRows: DesktopInsertRow[] = mode === 'safe'
     ? [DESKTOP_CLIENT_UI_ROW]
-    : [DESKTOP_CLIENT_UI_ROW, ...declaredHostPluginRows(metadata), ...desktopNormalRows()]
+    : [DESKTOP_CLIENT_UI_ROW, ...switchableHostRows(metadata).filter(row => !disabled.has(row.name))]
   return [
     ...DESKTOP_PRODUCT_PATCH_BASE_ENTRIES,
     { insert: insertRows },
@@ -110,7 +137,7 @@ export async function writeDesktopProductPatch(
   dshHome: string,
   mode: DesktopProductPatchMode = 'desktop',
   metadata?: unknown,
-  options?: { skipBlockingHmr?: boolean }
+  options?: DesktopProductPatchOptions
 ): Promise<string> {
   await mkdir(dshHome, { recursive: true })
   const path = join(dshHome, 'desktop-product.patch.yml')
