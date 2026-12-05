@@ -24,14 +24,20 @@ async function verifyRegistryMetadata(appRoot, executable) {
     const config = path.join(temporary, 'empty.npmrc')
     await fsp.writeFile(config, '')
     await fsp.writeFile(path.join(temporary, 'package.json'), '{"private":true}')
-    const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^npm_config_/iu.test(key) && !/^path$/iu.test(key)))
+    // Keep proxy settings out of the query: pnpm's fetch would route this
+    // loopback request through them, and a proxy answer (typically 503) would
+    // be reported as a broken packaged registry instead of a dirty environment.
+    const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+      !/^npm_config_/iu.test(key) && !/^path$/iu.test(key) && !/proxy$/iu.test(key)))
     const { stdout } = await promisify(execFile)(executable, [
       path.join(appRoot, 'node_modules/dsh-desktop-market-installer/pnpm-runner.mjs'),
       path.join(appRoot, 'node_modules/pnpm/bin/pnpm.cjs'),
       'view', 'dsh-registry-fixture', 'name', 'version', 'dsh', '--json',
       `--registry=http://127.0.0.1:${server.address().port}/`
     ], { cwd: temporary, env: { ...environment, ELECTRON_RUN_AS_NODE: '1', PATH: temporary,
-      npm_config_userconfig: config, npm_config_globalconfig: config }, timeout: 15000, windowsHide: true })
+      npm_config_userconfig: config, npm_config_globalconfig: config,
+      NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' },
+    timeout: 15000, windowsHide: true })
     const result = JSON.parse(stdout)
     if (result.name !== 'dsh-registry-fixture' || result.version !== '1.0.0' || result.dsh?.client?.entry !== 'client.js') {
       throw new Error('Packaged registry metadata query returned an invalid plugin')
