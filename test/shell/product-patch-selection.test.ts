@@ -101,7 +101,8 @@ describe('explicit Desktop product plugin selection', () => {
         'dsh-desktop-workbenches',
         'dsh-desktop-market-installer',
         'dsh-desktop-office',
-        'dsh-ppt-composer'
+        'dsh-ppt-composer',
+        'dsh-desktop-llm-trace'
       ])
       const disabledHostPlugins = ['dsh-desktop-office', 'dsh-desktop-enterprise', 'dsh-desktop-client-ui']
       const normal = await writeDesktopProductPatch(home, 'desktop', declared, { disabledHostPlugins })
@@ -110,7 +111,8 @@ describe('explicit Desktop product plugin selection', () => {
         '@example/desktop-plugin',
         'dsh-desktop-workbenches',
         'dsh-desktop-market-installer',
-        'dsh-ppt-composer'
+        'dsh-ppt-composer',
+        'dsh-desktop-llm-trace'
       ])
       const safe = await writeDesktopProductPatch(home, 'safe', declared, { disabledHostPlugins })
       expect(insertRows(loadOverlayPatches('test', safe)).map(row => row.name)).toEqual(['dsh-desktop-client-ui'])

@@ -1,0 +1,36 @@
+{
+  "name": "dsh-desktop-llm-trace",
+  "version": "0.1.0",
+  "description": "Live view of model requests, token streams and raw provider HTTP exchanges for DSH Desktop.",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "types": "./index.d.ts",
+  "license": "MIT",
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.4 || ^4.0.6-alpha.1 || ^4.1.0",
+    "@deepseek-ai/dsh-client-connection": "0.2.2-rc.1 || 0.2.2-rc.4 || 0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-locale": "0.2.2-rc.1 || 0.2.2-rc.4 || 0.2.2-rc.5",
+    "@deepseek-ai/dsh-client-ui-sidebar-right": "0.2.2-rc.1 || 0.2.2-rc.4 || 0.2.2-rc.5",
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.1 || 0.2.2-rc.4 || 0.2.2-rc.5",
+    "react": "^18.2.0 || ^19.2.0"
+  },
+  "dsh": {
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  }
+}
