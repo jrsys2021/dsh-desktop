@@ -83,3 +83,10 @@
       name: dsh-desktop-office
       config:
         resources: !!js process.env.DSH_DESKTOP_OFFICE_RESOURCES
+
+# Prompt studio: one Settings page that lists the system-prompt sections,
+# runtime contexts and tool descriptions an Agent assembles, and stores the
+# user's overrides in $DSH_HOME so they survive app upgrades.
+- insert:
+    - id: dsh-desktop-prompt-studio
+      name: dsh-desktop-prompt-studio

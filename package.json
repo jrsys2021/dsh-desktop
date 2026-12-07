@@ -9,6 +9,7 @@
   "dshDesktopReports": {
     "enabled": false
   },
+  "dshDesktopHostPlugins": ["dsh-desktop-prompt-studio"],
   "type": "module",
   "main": "./out/main/index.js",
   "author": "Parch",
@@ -294,6 +295,7 @@
     "dsh-desktop-office": "file:packages/dsh-desktop-office",
     "dsh-desktop-onboarding": "file:packages/dsh-desktop-onboarding",
     "dsh-desktop-preset-transfer": "file:packages/dsh-desktop-preset-transfer",
+    "dsh-desktop-prompt-studio": "file:packages/dsh-desktop-prompt-studio",
     "dsh-desktop-workbenches": "file:packages/dsh-desktop-workbenches",
     "dsh-ppt": "file:packages/ppt-runtime/core",
     "dsh-ppt-composer": "file:packages/ppt-runtime/adapter",
@@ -332,6 +334,9 @@
   "build": {
     "appId": "io.github.jrsys2021.dshdesktop",
     "productName": "DSH Desktop",
+    "extraMetadata": {
+      "dshDesktopHostPlugins": ["dsh-desktop-prompt-studio"]
+    },
     "asar": true,
     "asarUnpack": [
       "**/*.{node,dylib,dll,so,exe}",

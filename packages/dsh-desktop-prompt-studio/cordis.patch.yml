@@ -1,0 +1,5 @@
+# Prompt studio bundle: mounts its host row so the Settings page exists in the
+# DSH Desktop web surface. Overrides are written to a JSON file, not here.
+- insert:
+    - id: dsh-desktop-prompt-studio
+      name: dsh-desktop-prompt-studio
