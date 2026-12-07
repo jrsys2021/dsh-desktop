@@ -10,6 +10,23 @@
  * Overrides live in an install-scoped JSON file next to the profile, not in
  * the profile patch: the profile composer can restate a row's config and the
  * file survives profile edits and app upgrades.
+ *
+ * A route that keeps the prompt in history (`systemPromptUpdate: 'in-history'`)
+ * carries a changed prompt as another `system/message` node, while the request's
+ * own system field stays the first node. Saving a rule therefore asks the next
+ * step for a new request series, which re-baselines that first node, so the
+ * model really reads the edited text instead of the original one.
+ *
+ * The inventory assembles through the same waterfall with `INSPECT`: the
+ * overrides are skipped there, so an entry switched off still reaches the page
+ * that has to switch it back on, instead of disappearing from its own editor.
+ *
+ * Not every prompt the model reads comes from the assembly: skills, workspace
+ * rules and other reminders are `user/message` nodes injected through
+ * `agent/pre-step` (`source.kind` names the producer, e.g. `skill-catalog`).
+ * Those are listed from the same decision and rewritten in place. Their texts
+ * are remembered under `known`, so a switched-off message keeps a row in the
+ * inventory after a restart instead of vanishing with the message itself.
  */
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
@@ -23,7 +40,9 @@ const ROUTE = '/api/desktop-prompt-studio'
 const STATE_FILE = '.desktop-prompt-studio.json'
 const NO_STORE = { 'cache-control': 'no-store' }
 const MAX_CAPTURES = 8
-const TARGETS = ['section', 'context', 'tool']
+const TARGETS = ['section', 'context', 'tool', 'message']
+/** Marks an assembly read for the inventory, which must never apply the rules. */
+const INSPECT = Symbol.for('dsh-desktop-prompt-studio.inspect')
 
 /** Kinds the client groups the inventory by. */
 function sectionKind(name) {
@@ -44,7 +63,7 @@ function sectionOwner(name) {
 }
 
 function emptyState() {
-  return { schemaVersion: 1, sections: {}, contexts: {}, tools: {} }
+  return { schemaVersion: 1, sections: {}, contexts: {}, tools: {}, messages: {}, known: {} }
 }
 
 function isRecord(value) {
@@ -88,7 +107,7 @@ function normalizeName(value) {
 function normalizeState(value) {
   const state = emptyState()
   if (!isRecord(value) || value.schemaVersion !== 1) return state
-  for (const map of ['sections', 'contexts', 'tools']) {
+  for (const map of ['sections', 'contexts', 'tools', 'messages']) {
     const source = value[map]
     if (!isRecord(source)) continue
     for (const [name, rule] of Object.entries(source)) {
@@ -96,6 +115,16 @@ function normalizeState(value) {
         state[map][normalizeName(name)] = normalizeRule(rule)
       } catch {
         // A malformed entry must not take the whole file down.
+      }
+    }
+  }
+  const known = value.known
+  if (isRecord(known)) {
+    for (const [name, entry] of Object.entries(known)) {
+      if (!isRecord(entry) || typeof entry.text !== 'string') continue
+      state.known[normalizeName(name)] = {
+        kind: typeof entry.kind === 'string' ? entry.kind : 'unknown',
+        text: entry.text
       }
     }
   }
@@ -138,6 +167,226 @@ function applyRule(text, rule) {
 }
 
 /**
+ * Message sources whose text must not be rewritten as one blob: `user` is what
+ * the person typed, and `runtime-context` is a bag of named context sections
+ * that context rules rewrite one section at a time.
+ */
+const READ_ONLY_SOURCES = new Set(['user', 'runtime-context'])
+
+/** Saved contexts may still carry the `context:` prefix the page once wrote. */
+const CONTEXT_KEY_PREFIX = 'context:'
+
+function contextKey(name) {
+  return name.startsWith(CONTEXT_KEY_PREFIX) ? name.slice(CONTEXT_KEY_PREFIX.length) : name
+}
+
+/** Stable inventory key for an injected message, derived from its producer. */
+function messageKey(message) {
+  const source = message?.source
+  if (!isRecord(source) || typeof source.kind !== 'string') return undefined
+  if (READ_ONLY_SOURCES.has(source.kind)) return undefined
+  if (source.kind === 'skill-invocation' && typeof source.name === 'string' && source.name.length > 0) {
+    return `${source.kind}:${source.name}`
+  }
+  return source.kind
+}
+
+/** The text an injected message contributes, or undefined when it carries no text. */
+function messageText(message) {
+  const content = Array.isArray(message?.content) ? message.content : []
+  const texts = content.filter((part) => part?.type === 'text' && typeof part.text === 'string')
+  return texts.length === 0 ? undefined : texts.map((part) => part.text).join('\n\n')
+}
+
+/**
+ * Rewrite one injected message. Only single-text messages are editable: any
+ * other shape (multi-part or non-text) keeps its original content untouched.
+ */
+function overrideMessage(message, rule) {
+  const content = message?.content
+  if (!Array.isArray(content) || content.length !== 1 || content[0]?.type !== 'text') return undefined
+  try {
+    return { ...message, content: [{ ...content[0], text: applyRule(content[0].text, rule) }] }
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Apply the saved message rules to one step's injected messages and remember
+ * the text each producer sent, so the inventory can still show an entry after
+ * its message was dropped. Returns the decision to hand back and whether the
+ * remembered set changed (which needs a write).
+ */
+function applyMessages(decision, state) {
+  const messages = decision?.messages
+  if (!Array.isArray(messages) || messages.length === 0) return { decision, discovered: false }
+  let discovered = false
+  let changed = false
+  const patched = []
+  for (const message of messages) {
+    const key = messageKey(message)
+    if (key === undefined) {
+      patched.push(message)
+      continue
+    }
+    const text = messageText(message)
+    if (text !== undefined) {
+      const kind = message.source.kind
+      const previous = state.known[key]
+      if (previous === undefined || previous.text !== text || previous.kind !== kind) {
+        state.known[key] = { kind, text }
+        discovered = true
+      }
+    }
+    const rule = state.messages[key]
+    if (rule === undefined) {
+      patched.push(message)
+      continue
+    }
+    if (rule.enabled === false) {
+      changed = true
+      continue
+    }
+    const next = overrideMessage(message, rule)
+    if (next === undefined) {
+      patched.push(message)
+      continue
+    }
+    changed = true
+    patched.push(next)
+  }
+  if (!changed) return { decision, discovered }
+  return { decision: { ...decision, messages: patched }, discovered }
+}
+
+/**
+ * Injected messages already published into a session stay in the log: once
+ * their producer sees the same digest, it stops re-injecting them, so the step
+ * no longer carries them. Reading them back from the surface is what keeps the
+ * skill catalog listed (and editable) in a resumed conversation.
+ *
+ * The visible text may already carry an override, so a key with a text rule is
+ * not re-recorded as the base text.
+ */
+function readSurfaceMessages(agent, state) {
+  const session = agent?.session
+  const surface = session?.surface
+  if (session === undefined || surface === undefined) return []
+  let snapshot
+  let nodes
+  try {
+    snapshot = session.snapshotEvents()
+    nodes = new Set(surface.nodes)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(snapshot)) return []
+  const found = []
+  for (const event of snapshot) {
+    if (!nodes.has(event.seq) || event.type !== 'user/message') continue
+    let message = event.data?.message
+    try {
+      message = surface.deriveEventMessage(event) ?? message
+    } catch {
+      // Keep the raw record when a projection cannot be derived.
+    }
+    if (message === undefined || message === null) continue
+    const key = messageKey(message)
+    if (key === undefined || hasText(state.messages[key])) continue
+    const text = messageText(message)
+    if (text === undefined) continue
+    found.push({ key, kind: message.source.kind, text })
+  }
+  return found
+}
+
+/**
+ * Rewrite injected messages that are already published in the session log.
+ *
+ * A producer stops re-injecting a message once its digest matches the visible
+ * one, so an override saved afterwards would only reach later injections while
+ * the published copy keeps the original text. Replacing exactly the shadowed
+ * node is the only way the next request sees the edited text. Only a full-text
+ * rule rewrites history: append/prepend cannot be applied twice, and a disabled
+ * rule never deletes what the model already received. A producer that re-injected
+ * the same kind several times (workspace rules grow in steps) would otherwise
+ * send the override once per copy, so later copies are emptied and only the
+ * first visible one carries the edited text.
+ */
+async function patchPublishedMessages(agent, state) {
+  const session = agent?.session
+  const surface = session?.surface
+  if (session === undefined || surface === undefined) return false
+  let snapshot
+  let nodes
+  try {
+    snapshot = session.snapshotEvents()
+    nodes = new Set(surface.nodes)
+  } catch {
+    return false
+  }
+  if (!Array.isArray(snapshot)) return false
+  const patched = new Set()
+  let changed = false
+  for (const event of snapshot) {
+    if (!nodes.has(event.seq) || event.type !== 'user/message') continue
+    let message = event.data
+    try {
+      message = surface.deriveEventMessage(event) ?? message
+    } catch {
+      // Keep the raw record when a projection cannot be derived.
+    }
+    if (message === undefined || message === null) continue
+    const key = messageKey(message)
+    if (key === undefined) continue
+    const rule = state.messages[key]
+    const content = Array.isArray(message.content) ? message.content : undefined
+    if (content === undefined) continue
+    // Switching a message off has to silence copies that are already in the
+    // log too: the producer no longer re-injects them, so they would keep
+    // reaching the model even though the entry shows as disabled.
+    if (rule?.enabled === false) {
+      if (content.length === 0) continue
+      try {
+        session.append(
+          'user/message',
+          { ...message, content: [] },
+          { surfaceOp: { op: 'replace', startSeq: event.seq, endSeq: event.seq }, sourceEventSeqs: [event.seq] }
+        )
+        changed = true
+      } catch {
+        // A node the surface refuses to rewrite keeps the text it was published with.
+      }
+      continue
+    }
+    if (typeof rule?.text !== 'string' || rule.text.length === 0) continue
+    // Already patched in this pass: an empty node keeps earlier copies out of
+    // the request, the first one carries the edited text.
+    const duplicate = patched.has(key)
+    if (!duplicate && (content.length !== 1 || content[0]?.type !== 'text')) continue
+    if (!duplicate && content[0].text === rule.text) {
+      patched.add(key)
+      continue
+    }
+    const replacement = duplicate ? [] : [{ ...content[0], text: rule.text }]
+    try {
+      session.append(
+        'user/message',
+        { ...message, content: replacement },
+        { surfaceOp: { op: 'replace', startSeq: event.seq, endSeq: event.seq }, sourceEventSeqs: [event.seq] }
+      )
+      patched.add(key)
+      changed = true
+    } catch {
+      // A node the surface refuses to rewrite keeps the text it was published with.
+    }
+  }
+  return changed
+}
+
+
+/**
  * Apply the saved overrides to one assembly. An entry switched off contributes
  * nothing: a section or context leaves the prompt, and a tool description
  * stays exactly as the preset registered it.
@@ -153,34 +402,45 @@ function applyOverrides(assembly, state) {
       sections.push(section)
     }
   }
-  const contexts = []
-  for (const context of assembly.contexts ?? []) {
-    const rule = state.contexts[context.name]
-    if (rule?.enabled === false) continue
-    try {
-      contexts.push(rule === undefined ? context : { ...context, text: applyRule(context.text, rule) })
-    } catch {
-      contexts.push(context)
-    }
-  }
+  // Contexts are not rewritten here: the loop resolves them again from the
+  // provider registry (`refreshContext`) after this waterfall, so an override
+  // kept only on the assembly would be replaced before the request is built.
+  // `ensureContextOverrides` registers the override on the Agent's own scope,
+  // which is what the registry reads back.
   const tools = (assembly.tools ?? []).map((tool) => {
     const rule = state.tools[tool.name]
     if (rule?.enabled === false || rule?.text === undefined) return tool
     return { ...tool, description: rule.text }
   })
-  return { ...assembly, sections, contexts, tools }
+  return { ...assembly, sections, tools }
 }
 
 export function apply(ctx) {
   let state = emptyState()
   const captures = new Map()
   let lastAgentId
+  /** Changes on every save; an Agent that has not seen the value yet restarts its series. */
+  let promptRevision = 0
+  const honoredRevision = new WeakMap()
 
   const ready = loadState().then((loaded) => {
     state = loaded
   })
 
+  // Writes are serialized: a discovery flushed by a step and a save from the
+  // settings page must not interleave their temporary files.
+  let writing = Promise.resolve()
+  const flush = async () => {
+    const snapshot = structuredClone(state)
+    const run = writing.then(() => persistState(snapshot))
+    writing = run.catch(() => {
+      // Keep the chain usable; the caller decides whether the failure matters.
+    })
+    await run
+  }
+
   const capture = (agentId, assembly) => {
+    if (agentId === undefined) return
     captures.delete(agentId)
     captures.set(agentId, { at: Date.now(), assembly })
     lastAgentId = agentId
@@ -189,7 +449,19 @@ export function apply(ctx) {
 
   const assembleFor = async (agent) => {
     try {
-      return { assembly: await agent.ctx.systemPrompt.assemble(), error: undefined }
+      // The inventory reads what the preset registered, before the overrides, so
+      // an entry that is switched off is still listed and can be switched back on.
+      // `scope` and `modelSelection` match the loop's `assemble()` call; without
+      // them the waterfall runs on the global layers and variables such as
+      // {{model}} would render from stale options or fail to interpolate.
+      const modelSelection = agent.model?.current()
+      const assembly = await agent.ctx.systemPrompt.assemble({
+        agent,
+        scope: agent,
+        ...modelSelection === undefined ? {} : { modelSelection },
+        [INSPECT]: true,
+      })
+      return { assembly, error: undefined }
     } catch (failure) {
       return {
         assembly: undefined,
@@ -198,21 +470,281 @@ export function apply(ctx) {
     }
   }
 
-  // Registered globally so overrides reach every Agent and subagent scope.
-  ctx.on('system-prompt/assemble', async (_assembly, { agent }, next) => {
+  // The loop resolves the reminder's contexts from the provider registry again
+  // after this waterfall (`refreshContext`), so an override stored only on the
+  // assembly is replaced before the request is built. A provider registered on
+  // the Agent's own scope shadows the global one (the nearest scope wins a
+  // name), which is what makes the edit survive that second pass.
+  const baseContexts = new Map()
+  const scopedContexts = new WeakMap()
+  const scopedCounts = new Map()
+
+  // `refreshContext` keeps the assembly's ordering but asks the registry for the
+  // text again, so a shadowing provider must reuse the slot it shadows. The
+  // registration table is the only place the numeric order still exists.
+  const findContextProvider = (systemPrompt, name) => {
+    try {
+      const layers = systemPrompt.layers
+      const direct = layers.global.contexts.get(name)
+      if (direct !== undefined) return direct
+      for (const layer of layers.scoped.values()) {
+        const found = layer.contexts.get(name)
+        if (found !== undefined) return found
+      }
+    } catch {
+      // An upstream layout change hides the table: the context stays editable
+      // as an assembly-level override only.
+    }
+    return undefined
+  }
+
+  const rememberContexts = (agentId, assembly, inspect) => {
+    if (agentId === undefined) return
+    let bases = baseContexts.get(agentId)
+    if (bases === undefined) {
+      bases = new Map()
+      baseContexts.set(agentId, bases)
+    }
+    for (const context of assembly?.contexts ?? []) {
+      if (typeof context?.name !== 'string') continue
+      // Once a provider shadows this context, the assembled text already
+      // carries the rule; remembering it would apply prepend/append twice.
+      if (!inspect && scopedCounts.has(context.name)) continue
+      bases.set(context.name, { text: context.text, interpolate: context.interpolate })
+    }
+  }
+
+  const ensureContextOverrides = (agent) => {
+    const systemPrompt = agent?.ctx?.systemPrompt
+    if (systemPrompt === undefined) return
+    const bases = baseContexts.get(agent.id)
+    if (bases === undefined) return
+    let registered = scopedContexts.get(agent)
+    if (registered === undefined) {
+      registered = new Map()
+      scopedContexts.set(agent, registered)
+    }
+    for (const [name, base] of bases) {
+      const rule = state.contexts[contextKey(name)]
+      const wanted = rule !== undefined && (rule.enabled === false || hasText(rule))
+      const existing = registered.get(name)
+      if (!wanted) {
+        if (existing !== undefined) {
+          existing()
+          registered.delete(name)
+          const left = (scopedCounts.get(name) ?? 1) - 1
+          if (left <= 0) scopedCounts.delete(name)
+          else scopedCounts.set(name, left)
+        }
+        continue
+      }
+      if (existing !== undefined) continue
+      const provider = findContextProvider(systemPrompt, name)
+      if (provider === undefined || !Number.isFinite(provider.order)) continue
+      try {
+        const dispose = systemPrompt.context({
+          name,
+          order: provider.order,
+          ...provider.required === true ? { required: true } : {},
+          interpolate: provider.interpolate ?? base.interpolate,
+          // Reading the rule lazily lets a later save take effect without
+          // registering a second provider; the inspection pass still sees the
+          // text the preset registered, which is what the editor starts from.
+          text: (context) => {
+            const source = baseContexts.get(agent.id)?.get(name)?.text ?? base.text
+            if (context?.[INSPECT] === true) return source
+            const saved = state.contexts[contextKey(name)]
+            if (saved?.enabled === false) return ''
+            if (!hasText(saved)) return source
+            try {
+              return applyRule(source, saved)
+            } catch {
+              return source
+            }
+          }
+        })
+        registered.set(name, dispose)
+        scopedCounts.set(name, (scopedCounts.get(name) ?? 0) + 1)
+      } catch {
+        // A scope that already defines this context keeps its own definition.
+      }
+    }
+  }
+
+  // A `complete` section is copied out before the waterfall and restored
+  // afterwards as the sole prompt, so a text override applied to the assembly
+  // never reaches the model. Assembly copies the merged definition, so the edit
+  // has to shadow that definition on the Agent's scope, keeping the flag.
+  const baseSections = new Map()
+  const scopedSections = new WeakMap()
+  const shadowedSections = new Set()
+
+  const rememberSections = (agentId, assembly, inspect) => {
+    if (agentId === undefined) return
+    let bases = baseSections.get(agentId)
+    if (bases === undefined) {
+      bases = new Map()
+      baseSections.set(agentId, bases)
+    }
+    for (const section of assembly?.sections ?? []) {
+      if (typeof section?.name !== 'string') continue
+      // A shadowed section assembles with the rule applied; recording that text
+      // would stack a second prepend on the next pass.
+      if (!inspect && shadowedSections.has(section.name)) continue
+      bases.set(section.name, { text: section.text, interpolate: section.interpolate })
+    }
+  }
+
+  const findSectionDefinition = (systemPrompt, scope, name) => {
+    try {
+      return systemPrompt.layers.merge(scope, (layer) => layer.sections).get(name)
+    } catch {
+      // An upstream layout change leaves the complete section read-only.
+      return undefined
+    }
+  }
+
+  const ensureSectionOverrides = (agent) => {
+    const systemPrompt = agent?.ctx?.systemPrompt
+    if (systemPrompt === undefined) return
+    const bases = baseSections.get(agent.id)
+    if (bases === undefined) return
+    let registered = scopedSections.get(agent)
+    if (registered === undefined) {
+      registered = new Map()
+      scopedSections.set(agent, registered)
+    }
+    for (const [name, base] of bases) {
+      const rule = state.sections[name]
+      const wanted = rule !== undefined && (rule.enabled === false || hasText(rule))
+      const existing = registered.get(name)
+      if (!wanted) {
+        if (existing !== undefined) {
+          existing()
+          registered.delete(name)
+          shadowedSections.delete(name)
+        }
+        continue
+      }
+      if (existing !== undefined) continue
+      const definition = findSectionDefinition(systemPrompt, agent, name)
+      // An ordinary section is already covered by `applyOverrides`.
+      if (definition?.complete !== true || !Number.isFinite(definition.order)) continue
+      try {
+        const dispose = agent.ctx.systemPrompt.section({
+          name,
+          order: definition.order,
+          ...definition.interpolate === undefined ? {} : { interpolate: definition.interpolate },
+          complete: true,
+          text: (context) => {
+            if (context?.[INSPECT] === true) return base.text
+            const saved = state.sections[name]
+            if (saved?.enabled === false) return ''
+            if (!hasText(saved)) return base.text
+            try {
+              return applyRule(base.text, saved)
+            } catch {
+              return base.text
+            }
+          }
+        })
+        registered.set(name, dispose)
+        shadowedSections.add(name)
+      } catch {
+        // A scope that already owns this section keeps its definition.
+      }
+    }
+  }
+
+  // Registered globally so overrides reach every Agent and subagent scope, and
+  // prepended so this listener is the outermost one: producers such as the time
+  // clock or the skill catalog append their message after awaiting `next()`, and
+  // only a listener that runs last can drop or rewrite it.
+  ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
     const assembly = await next()
     try {
-      capture(agent?.id ?? '', assembly)
+      capture(context?.agent?.id, assembly)
+      rememberContexts(context?.agent?.id, assembly, context?.[INSPECT] === true)
+      rememberSections(context?.agent?.id, assembly, context?.[INSPECT] === true)
     } catch {
       // Capturing is diagnostic only.
     }
+    if (context?.[INSPECT] === true) return assembly
     await ready
     try {
       return applyOverrides(assembly, state)
     } catch {
       return assembly
     }
-  })
+  }, { prepend: true })
+
+  // Injected reminders (skill catalog, workspace rules, the goal and plan
+  // notices) travel as decision messages instead of assembly entries, so they
+  // are edited here rather than in the assembly. A restart does not drop them
+  // from the inventory: their text is remembered in `known`.
+  //
+  // An edit only reaches the request's system field through a new series: the
+  // route keeps earlier prompts in history, so a changed prompt would otherwise
+  // be appended after the conversation and the first node would keep the old text.
+  ctx.on('agent/pre-step', async (payload, next) => {
+    const decision = await next()
+    if (decision?.kind !== 'enter') return decision
+    await ready
+    try {
+      ensureContextOverrides(payload?.agent)
+      ensureSectionOverrides(payload?.agent)
+    } catch {
+      // A scope that refuses the registration keeps the preset's context text.
+    }
+    let nextDecision = decision
+    try {
+      const applied = applyMessages(decision, state)
+      nextDecision = applied.decision
+      if (applied.discovered) {
+        // Remembering an injected message is a convenience for the editor; a
+        // failed write must not break the step the Agent is already running.
+        await flush().catch(() => {})
+      }
+    } catch {
+      // A malformed rule must not fail the step.
+    }
+    const agent = payload?.agent
+    if (agent === undefined) return nextDecision
+    if (honoredRevision.get(agent) === promptRevision) return nextDecision
+    honoredRevision.set(agent, promptRevision)
+    try {
+      // An edit also has to reach messages injected before it was saved; the
+      // producer stops re-injecting them, so their published text is the only
+      // copy the next request still carries.
+      await patchPublishedMessages(agent, state)
+    } catch {
+      // Rewriting published history is best effort.
+    }
+    return { ...nextDecision, startsRequestSeries: true }
+  }, { prepend: true })
+
+  const describeMessages = () => {
+    // Injected messages have no assembly entry: their text is what the last
+    // steps were handed, remembered under `known`. This is what makes the skill
+    // catalog editable even though it never appears in the assembly.
+    const effective = (base, rule) => {
+      if (!hasText(rule)) return base
+      try {
+        return applyRule(base, rule)
+      } catch {
+        return base
+      }
+    }
+    return Object.entries(state.known)
+      .map(([key, known]) => ({
+        name: key,
+        kind: known.kind,
+        text: effective(known.text, state.messages[key]),
+        overridden: hasText(state.messages[key]),
+        enabled: state.messages[key]?.enabled !== false
+      }))
+      .sort((left, right) => left.name.localeCompare(right.name))
+  }
 
   const describe = (assembly, source, error) => {
     // The editor must start from the text that is actually in effect, otherwise
@@ -234,13 +766,16 @@ export function apply(ctx) {
       overridden: hasText(state.sections[section.name]),
       enabled: state.sections[section.name]?.enabled !== false
     }))
-    const contexts = (assembly.contexts ?? []).map((context) => ({
-      name: context.name,
-      order: context.order,
-      text: effective(context.text, state.contexts[context.name]),
-      overridden: hasText(state.contexts[context.name]),
-      enabled: state.contexts[context.name]?.enabled !== false
-    }))
+    const contexts = (assembly.contexts ?? []).map((context) => {
+      const rule = state.contexts[contextKey(context.name)]
+      return {
+        name: context.name,
+        order: context.order,
+        text: effective(context.text, rule),
+        overridden: hasText(rule),
+        enabled: rule?.enabled !== false
+      }
+    })
     const tools = (assembly.tools ?? []).map((tool) => {
       const rule = state.tools[tool.name]
       const applied = rule?.enabled !== false && rule?.text !== undefined
@@ -252,7 +787,32 @@ export function apply(ctx) {
         enabled: rule?.enabled !== false
       }
     })
-    return { source, sections, contexts, tools, error }
+    // Injected messages are remembered per producer, independent of the
+    // assembly, so they stay listed even while the Agent is not running.
+    const messages = describeMessages()
+    return { source, sections, contexts, tools, messages, error }
+  }
+
+  /**
+   * Merge the injected messages still visible in the Agent's session surface:
+   * a resumed conversation already holds its skill catalog in the log, and its
+   * producer will not publish it again until the catalog changes.
+   */
+  const rememberSessionMessages = async (agent) => {
+    if (agent === undefined) return
+    let changed = false
+    try {
+      for (const entry of readSurfaceMessages(agent, state)) {
+        const previous = state.known[entry.key]
+        if (previous === undefined || previous.text !== entry.text || previous.kind !== entry.kind) {
+          state.known[entry.key] = { kind: entry.kind, text: entry.text }
+          changed = true
+        }
+      }
+    } catch {
+      // Reading a session while it appends is diagnostic only.
+    }
+    if (changed) await flush().catch(() => {})
   }
 
   const buildInventory = async (url) => {
@@ -266,6 +826,7 @@ export function apply(ctx) {
     }
     const agentId = requested ?? lastAgentId ?? agents.at(-1)?.id
     const agent = agentId === undefined ? undefined : agents.find((candidate) => candidate.id === agentId)
+    await rememberSessionMessages(agent)
 
     let assembly
     let source = 'none'
@@ -284,7 +845,17 @@ export function apply(ctx) {
       }
     }
     if (assembly === undefined) {
-      return { ready: false, source, agentId: agentId ?? null, sections: [], contexts: [], tools: [], presets: await listPresets(), error }
+      return {
+        ready: false,
+        source,
+        agentId: agentId ?? null,
+        sections: [],
+        contexts: [],
+        tools: [],
+        messages: describeMessages(),
+        presets: await listPresets(),
+        error
+      }
     }
     return {
       ready: true,
@@ -317,7 +888,13 @@ export function apply(ctx) {
     const target = body.target
     if (!TARGETS.includes(target)) throw new Error(`unknown target ${String(target)}`)
     const name = normalizeName(body.name)
-    const map = target === 'section' ? 'sections' : target === 'context' ? 'contexts' : 'tools'
+    const map = target === 'section'
+      ? 'sections'
+      : target === 'context'
+        ? 'contexts'
+        : target === 'message'
+          ? 'messages'
+          : 'tools'
     const next = {
       ...state,
       [map]: { ...state[map] }
@@ -329,8 +906,15 @@ export function apply(ctx) {
       else next[map][name] = merged
     } else if (body.rule === null || body.rule === undefined) delete next[map][name]
     else next[map][name] = normalizeRule(body.rule)
-    await persistState(next)
+    const previous = state
     state = next
+    promptRevision += 1
+    try {
+      await flush()
+    } catch (failure) {
+      state = previous
+      throw failure
+    }
     return {
       saved: true,
       overridden: hasText(next[map][name]),

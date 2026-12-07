@@ -18,16 +18,27 @@ window.__ModuleLoader__.load({
       { id: 'policy', label: 'tabsPolicy' },
       { id: 'tool', label: 'tabsTool' },
       { id: 'context', label: 'tabsContext' },
+      { id: 'message', label: 'tabsMessage' },
       { id: 'agent', label: 'tabsAgent' }
     ]
 
     // Owners are derived from the section name prefix: the assembly does not
-    // expose which plugin registered a contribution.
+    // expose which plugin registered a contribution. Injected messages carry
+    // their producer in `source.kind`, which the host uses as the owner.
     const OWNERS = {
       'system-prompt': 'ownerSystemPrompt',
       persona: 'ownerPersona',
       preset: 'ownerPreset',
-      mcp: 'ownerMcp'
+      mcp: 'ownerMcp',
+      'skill-catalog': 'ownerSkillCatalog',
+      'skill-invocation': 'ownerSkillInvocation',
+      'agent-instructions': 'ownerAgentInstructions',
+      goal: 'ownerGoal',
+      'plan-mode': 'ownerPlanMode',
+      'repeat-tool-reminder': 'ownerRepeatToolReminder',
+      'time-context': 'ownerTimeContext',
+      'working-directory': 'ownerWorkingDirectory',
+      'runtime-context': 'ownerRuntimeContext'
     }
 
     const STYLE = `
@@ -109,6 +120,17 @@ window.__ModuleLoader__.load({
 
     function itemsFor(data, tab) {
       if (data === null) return []
+      if (tab === 'message') {
+        return (data.messages ?? []).map((message) => ({
+          key: `message:${message.name}`,
+          kind: 'message',
+          name: message.name,
+          owner: message.kind,
+          text: message.text,
+          overridden: message.overridden === true,
+          enabled: message.enabled !== false
+        }))
+      }
       if (tab === 'tool') {
         return data.tools.map((tool) => ({
           key: `tool:${tool.name}`,
@@ -310,7 +332,7 @@ window.__ModuleLoader__.load({
           body
         )
       } else if (items.length === 0) {
-        body = React.createElement('p', { className: 'dshPsNote' }, t('empty'))
+        body = React.createElement('p', { className: 'dshPsNote' }, t(tab === 'message' ? 'emptyMessage' : 'empty'))
       } else {
         body = React.createElement(
           'ul',
@@ -332,8 +354,12 @@ window.__ModuleLoader__.load({
                     onClick: () => (open ? cancelEdit() : startEdit(item))
                   },
                   React.createElement('span', { className: 'dshPsName' }, item.name),
-                  item.owner !== null && OWNERS[item.owner] !== undefined
-                    ? React.createElement('span', { className: 'dshPsChip' }, t(OWNERS[item.owner]))
+                  item.owner !== null
+                    ? React.createElement(
+                      'span',
+                      { className: 'dshPsChip' },
+                      OWNERS[item.owner] !== undefined ? t(OWNERS[item.owner]) : item.owner
+                    )
                     : null,
                   item.overridden ? React.createElement('span', { className: 'dshPsChip dshPsChipOn' }, t('overridden')) : null,
                   item.enabled ? null : React.createElement('span', { className: 'dshPsChip dshPsChipOff' }, t('disabledChip'))
@@ -392,6 +418,7 @@ window.__ModuleLoader__.load({
         body,
         React.createElement('p', { className: 'dshPsNote' }, t('switchHint')),
         React.createElement('p', { className: 'dshPsNote' }, t('applyHint')),
+        tab === 'message' ? React.createElement('p', { className: 'dshPsNote' }, t('messageHint')) : null,
         data !== null && data.agentId ? React.createElement('p', { className: 'dshPsNote' }, `${t('agentHint')} ${data.agentId}`) : null
       )
     }
@@ -403,11 +430,21 @@ window.__ModuleLoader__.load({
       tabsPolicy: '行为与策略',
       tabsTool: '工具描述',
       tabsContext: '运行上下文',
+      tabsMessage: '注入消息',
       tabsAgent: 'Agent 预设',
       ownerSystemPrompt: 'system-prompt',
       ownerPersona: 'persona',
       ownerPreset: '预设贡献',
       ownerMcp: 'MCP 服务器',
+      ownerSkillCatalog: '技能目录',
+      ownerSkillInvocation: '技能调用',
+      ownerAgentInstructions: '工作区规则',
+      ownerGoal: '目标',
+      ownerPlanMode: '计划模式',
+      ownerRepeatToolReminder: '重复调用提醒',
+      ownerTimeContext: '时间',
+      ownerWorkingDirectory: '工作目录',
+      ownerRuntimeContext: '运行上下文',
       overridden: '已覆盖',
       disabledChip: '已禁用',
       enable: '启用',
@@ -415,7 +452,7 @@ window.__ModuleLoader__.load({
       enabledDone: '已启用，下一步生效。',
       disabledDone: '已禁用，下一步生效。',
       inventoryError: '读取清单时出错：',
-      switchHint: '开关控制这一项是否参与组装：段落和上下文关闭后不再注入提示词；工具描述关闭后使用内置原文。覆盖文本会保留。',
+      switchHint: '开关控制这一项是否参与组装：段落和上下文关闭后不再注入提示词；工具描述关闭后使用内置原文；注入消息关闭后会清空已经注入的副本，不再发给模型。覆盖文本会保留。',
       editorLabel: '提示词文本',
       save: '保存',
       saving: '保存中…',
@@ -428,11 +465,13 @@ window.__ModuleLoader__.load({
       retry: '重试',
       loading: '正在读取…',
       empty: '这个分类下没有条目。',
+      emptyMessage: '还没有采集到注入消息。先在任意会话里发一条消息，再回到这里。',
+      messageHint: '注入消息是 Agent 在步骤之间插入的 user 消息（例如技能目录、工作区规则）。保存全文后会同时改写已经注入过的同类消息；只做前缀或后缀追加的规则只影响之后注入的消息；关闭会同时清空历史里已注入的副本。',
       waitingForAssembly: '还没有可读的提示词组装结果。先在任意会话里发一条消息，再回到这里。',
       noPresets: '当前没有可用的 Agent 预设。',
       presetDefault: '默认',
       presetsHint: '预设定义 Agent 的工具与提示词组成，来自 YAML 组合而非运行时可写配置，因此这里只读展示。要改变某段提示词，请回到对应分类编辑该段落。',
-      applyHint: '覆盖保存在安装目录的 .desktop-prompt-studio.json，随应用升级保留；恢复默认会删除对应覆盖规则。',
+      applyHint: '覆盖保存在 Harness 数据目录的 .desktop-prompt-studio.json，随应用升级保留；恢复默认会删除对应覆盖规则。',
       agentHint: '当前展示的会话：'
     }
 
@@ -443,11 +482,21 @@ window.__ModuleLoader__.load({
       tabsPolicy: 'Behavior',
       tabsTool: 'Tool descriptions',
       tabsContext: 'Runtime context',
+      tabsMessage: 'Injected messages',
       tabsAgent: 'Agent presets',
       ownerSystemPrompt: 'system-prompt',
       ownerPersona: 'persona',
       ownerPreset: 'preset',
       ownerMcp: 'MCP server',
+      ownerSkillCatalog: 'skill catalog',
+      ownerSkillInvocation: 'skill invocation',
+      ownerAgentInstructions: 'workspace rules',
+      ownerGoal: 'goal',
+      ownerPlanMode: 'plan mode',
+      ownerRepeatToolReminder: 'repeat-tool reminder',
+      ownerTimeContext: 'time',
+      ownerWorkingDirectory: 'working directory',
+      ownerRuntimeContext: 'runtime context',
       overridden: 'overridden',
       disabledChip: 'disabled',
       enable: 'Enable',
@@ -455,7 +504,7 @@ window.__ModuleLoader__.load({
       enabledDone: 'Enabled; it applies on the next step.',
       disabledDone: 'Disabled; it applies on the next step.',
       inventoryError: 'Reading the inventory failed:',
-      switchHint: 'The switch decides whether an entry takes part in assembly: a disabled section or context is no longer injected, and a disabled tool description falls back to the built-in text. Saved text is kept.',
+      switchHint: 'The switch decides whether an entry takes part in assembly: a disabled section or context is no longer injected, a disabled tool description falls back to the built-in text, and a disabled injected message is also emptied in the log so it is no longer sent to the model. Saved text is kept.',
       editorLabel: 'Prompt text',
       save: 'Save',
       saving: 'Saving…',
@@ -468,11 +517,13 @@ window.__ModuleLoader__.load({
       retry: 'Retry',
       loading: 'Loading…',
       empty: 'No entries in this category.',
+      emptyMessage: 'No injected message has been observed yet. Send a message in any session, then come back.',
+      messageHint: 'Injected messages are user messages an Agent inserts between steps (skill catalog, workspace rules, …). Saving full text also rewrites copies that were already injected; prefix/suffix rules only affect messages injected later; disabling also empties copies already in the log.',
       waitingForAssembly: 'No assembled prompt is available yet. Send a message in any session, then come back.',
       noPresets: 'No Agent presets are available.',
       presetDefault: 'default',
       presetsHint: 'A preset defines the tools and prompt composition of an Agent. It comes from a YAML composition rather than writable runtime configuration, so this view is read-only. To change a text, edit that entry in its category.',
-      applyHint: 'Overrides are stored in .desktop-prompt-studio.json under the install directory and survive app upgrades. Restoring the default deletes that override.',
+      applyHint: 'Overrides are stored in .desktop-prompt-studio.json under the Harness data directory and survive app upgrades. Restoring the default deletes that override.',
       agentHint: 'Showing session:'
     }
 

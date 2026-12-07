@@ -5,6 +5,8 @@ import { join } from 'node:path'
 
 const plugin = await import('../../packages/dsh-desktop-prompt-studio/index.js')
 
+const INSPECT = Symbol.for('dsh-desktop-prompt-studio.inspect')
+
 const BASE = {
   sections: [
     { name: 'harness:identity', order: -1000, text: 'base identity' },
@@ -17,12 +19,58 @@ const BASE = {
 function createHarness(assembly) {
   const routes = new Map()
   const listeners = []
-  const agentCtx = {
-    systemPrompt: { assemble: async () => assembly }
+  const calls = []
+  const contexts = new Map()
+  const definitions = new Map()
+  let current = assembly
+  const agent = {
+    id: 'a1',
+    ctx: {
+      systemPrompt: {
+        // The Agent scope: a provider registered here shadows the preset's
+        // definition, which is how an override survives `refreshContext()`.
+        context(definition) {
+          contexts.set(definition.name, definition)
+          return () => contexts.delete(definition.name)
+        },
+        // A `complete` section is copied out before the waterfall and restored
+        // afterwards, so its shadow has to be a definition, not a rewritten
+        // assembly entry.
+        section(definition) {
+          definitions.set(definition.name, definition)
+          return () => definitions.delete(definition.name)
+        },
+        layers: {
+          // What the preset registered globally; the plugin's shadow lives in
+          // `contexts`/`definitions` and wins the merge, as the real registry does.
+          global: {
+            sections: definitions,
+            contexts: new Map([
+              ['working-directory', { name: 'working-directory', order: 100, text: 'C:\\work', required: true }]
+            ])
+          },
+          scoped: new Map(),
+          merge(_scope, pick) {
+            return pick({ sections: definitions, contexts })
+          }
+        },
+        // Reproduce the upstream waterfall: a listener sees the assembly the
+        // preset registered and may rewrite it before the loop renders a prompt.
+        async assemble(context = {}) {
+          calls.push(context)
+          let result = current
+          for (const entry of listeners) {
+            if (entry.name !== 'system-prompt/assemble') continue
+            result = await entry.listener(result, context, async () => result)
+          }
+          return result
+        }
+      }
+    }
   }
   const ctx = {
-    on(name, listener) {
-      listeners.push({ name, listener })
+    on(name, listener, options) {
+      listeners.push({ name, listener, options })
     },
     connection: {
       fetch: {
@@ -33,20 +81,51 @@ function createHarness(assembly) {
       }
     },
     agents: {
-      list: () => [{ id: 'a1', ctx: agentCtx }]
+      list: () => [agent]
     },
     agentPresets: {
       list: async () => [{ id: 'standard', name: 'Standard', order: 1 }],
       defaultId: 'standard'
     }
   }
-  return { ctx, routes, listeners, agentCtx }
+  return {
+    ctx,
+    routes,
+    listeners,
+    agent,
+    contexts,
+    definitions,
+    calls,
+    // `systemPrompt.refreshContext()` resolves every context through the
+    // provider registry again; this mirrors that second pass.
+    resolveContexts(assembly, context = {}) {
+      return (assembly.contexts ?? [])
+        .map((entry) => {
+          const provider = contexts.get(entry.name)
+          if (provider === undefined) return entry
+          const text = typeof provider.text === 'function' ? provider.text(context) : provider.text
+          return { ...entry, text }
+        })
+        .filter((entry) => entry.text.length > 0)
+    },
+    failAssembly(error) {
+      agent.ctx.systemPrompt.assemble = async () => {
+        throw error
+      }
+    }
+  }
 }
 
-async function runAssembly(listeners, assembly) {
-  const listener = listeners.find((entry) => entry.name === 'system-prompt/assemble').listener
+async function runAssembly(harness, assembly) {
+  const listener = harness.listeners.find((entry) => entry.name === 'system-prompt/assemble')?.listener
   if (!listener) throw new Error('plugin registered no assembly listener')
-  return listener(assembly, { agent: { id: 'a1' } }, async () => assembly)
+  return listener(assembly, { agent: { id: harness.agent.id } }, async () => assembly)
+}
+
+async function runPreStep(harness, decision, payload = { agent: harness.agent }) {
+  const listener = harness.listeners.find((entry) => entry.name === 'agent/pre-step')?.listener
+  if (!listener) throw new Error('plugin registered no pre-step listener')
+  return listener(payload, async () => decision)
 }
 
 let home
@@ -72,13 +151,19 @@ describe('prompt studio host', () => {
     expect(rule.methods).toEqual(['POST'])
     expect(rule.requestBody).toBe('buffered')
 
-    await runAssembly(harness.listeners, BASE)
+    await runAssembly(harness, BASE)
     const listed = await (await inventory.fetch()).json()
     expect(listed.ready).toBe(true)
     expect(listed.source).toBe('live')
     expect(listed.sections.map((section) => section.name)).toEqual(['harness:identity', 'tool:bash'])
     expect(listed.sections[0].kind).toBe('identity')
     expect(listed.tools[0].overridden).toBe(false)
+    // The inventory must read the same scope the loop assembles with, and must
+    // ask for the rules to be left out so it can list switched-off entries.
+    const context = harness.calls.at(-1)
+    expect(context.agent).toBe(harness.agent)
+    expect(context.scope).toBe(harness.agent)
+    expect(context[INSPECT]).toBe(true)
 
     const saved = await (await rule.fetch(new Request(`http://x${rule.path}`, {
       method: 'POST',
@@ -86,7 +171,7 @@ describe('prompt studio host', () => {
     }))).json()
     expect(saved).toEqual({ saved: true, overridden: true, enabled: true })
 
-    const assembly = await runAssembly(harness.listeners, BASE)
+    const assembly = await runAssembly(harness, BASE)
     expect(assembly.sections[0].text).toBe('overridden identity')
     // The page must show the text in effect so editing it again does not
     // silently fall back to the built-in version.
@@ -99,14 +184,14 @@ describe('prompt studio host', () => {
       method: 'POST',
       body: JSON.stringify({ target: 'tool', name: 'bash', rule: { text: 'Run a command, and never the dangerous kind.' } })
     }))).json()
-    const toolAssembly = await runAssembly(harness.listeners, BASE)
+    const toolAssembly = await runAssembly(harness, BASE)
     expect(toolAssembly.tools[0].description).toBe('Run a command, and never the dangerous kind.')
 
     await (await rule.fetch(new Request(`http://x${rule.path}`, {
       method: 'POST',
       body: JSON.stringify({ target: 'section', name: 'harness:identity', rule: null })
     }))).json()
-    const restored = await runAssembly(harness.listeners, BASE)
+    const restored = await runAssembly(harness, BASE)
     expect(restored.sections[0].text).toBe('base identity')
   })
 
@@ -116,49 +201,385 @@ describe('prompt studio host', () => {
     const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
     const inventory = harness.routes.get('/api/desktop-prompt-studio/inventory')
     const post = (body) => rule.fetch(new Request(`http://x${rule.path}`, { method: 'POST', body: JSON.stringify(body) }))
-    await runAssembly(harness.listeners, BASE)
+    await runAssembly(harness, BASE)
 
     expect(await (await post({ target: 'section', name: 'harness:identity', enabled: false })).json())
       .toEqual({ saved: true, overridden: false, enabled: false })
-    const dropped = await runAssembly(harness.listeners, BASE)
+    const dropped = await runAssembly(harness, BASE)
     expect(dropped.sections.map((section) => section.name)).toEqual(['tool:bash'])
     // Disabling without text still persists so the choice survives a restart.
     const stored = JSON.parse(await readFile(join(home, '.desktop-prompt-studio.json'), 'utf8'))
     expect(stored.sections['harness:identity']).toEqual({ enabled: false })
 
-    // The inventory still lists a switched-off entry so the page can turn it
-    // back on; it reports the flag rather than hiding the row.
+    // The model path drops the section, but the inventory keeps listing it so
+    // the page can turn it back on: it reports the flag instead of hiding the row.
     const listed = await (await inventory.fetch()).json()
+    expect(listed.source).toBe('live')
     expect(listed.sections.find((section) => section.name === 'harness:identity')).toMatchObject({
       enabled: false,
       text: 'base identity'
     })
 
     await post({ target: 'section', name: 'harness:identity', enabled: true })
-    const back = await runAssembly(harness.listeners, BASE)
+    const back = await runAssembly(harness, BASE)
     expect(back.sections.map((section) => section.name)).toEqual(['harness:identity', 'tool:bash'])
 
     await post({ target: 'context', name: 'working-directory', rule: { text: 'C:\\other' } })
+    // The override has to be registered on the Agent scope: the loop resolves
+    // contexts again after the pre-step and would drop an assembly-only edit.
+    await runPreStep(harness, { kind: 'enter', messages: [] })
+    expect(harness.resolveContexts(BASE)).toMatchObject([{ name: 'working-directory', text: 'C:\\other' }])
     await post({ target: 'context', name: 'working-directory', enabled: false })
-    const contextOff = await runAssembly(harness.listeners, BASE)
-    expect(contextOff.contexts).toEqual([])
+    expect(harness.resolveContexts(BASE)).toEqual([])
+    const contextListed = await (await inventory.fetch()).json()
+    expect(contextListed.contexts[0]).toMatchObject({ enabled: false, text: 'C:\\other' })
 
     await post({ target: 'tool', name: 'bash', rule: { text: 'custom description' } })
     await post({ target: 'tool', name: 'bash', enabled: false })
-    const toolOff = await runAssembly(harness.listeners, BASE)
+    const toolOff = await runAssembly(harness, BASE)
     expect(toolOff.tools[0].description).toBe('Run a command')
     const toolListed = await (await inventory.fetch()).json()
     expect(toolListed.tools[0]).toMatchObject({ overridden: true, enabled: false })
+  })
+
+  it('asks for a new request series after a save so the model reads the edit', async () => {
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
+    const post = (body) => rule.fetch(new Request(`http://x${rule.path}`, { method: 'POST', body: JSON.stringify(body) }))
+    const decision = { kind: 'enter', messages: [] }
+
+    // The route keeps prompts in history, so an unchanged step must not restart
+    // the series; the first step of an Agent baselines node 0 once.
+    expect(await runPreStep(harness, decision)).toEqual({ ...decision, startsRequestSeries: true })
+    expect(await runPreStep(harness, decision)).toBe(decision)
+    expect(await runPreStep(harness, { kind: 'reject' })).toEqual({ kind: 'reject' })
+    expect(await runPreStep(harness, decision, {})).toBe(decision)
+
+    await post({ target: 'section', name: 'harness:identity', rule: { text: 'overridden identity' } })
+    expect(await runPreStep(harness, decision)).toEqual({ ...decision, startsRequestSeries: true })
+    expect(await runPreStep(harness, decision)).toBe(decision)
+
+    await post({ target: 'section', name: 'harness:identity', enabled: false })
+    expect(await runPreStep(harness, decision)).toEqual({ ...decision, startsRequestSeries: true })
+  })
+
+  it('edits and disables injected messages such as the skill catalog', async () => {
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
+    const inventory = harness.routes.get('/api/desktop-prompt-studio/inventory')
+    const post = (body) => rule.fetch(new Request(`http://x${rule.path}`, { method: 'POST', body: JSON.stringify(body) }))
+    await runAssembly(harness, BASE)
+
+    const catalog = {
+      id: 'm-catalog',
+      role: 'user',
+      content: [{ type: 'text', text: '<system-reminder>catalog</system-reminder>' }],
+      source: { kind: 'skill-catalog', form: 'catalog', entries: [] }
+    }
+    const userMessage = {
+      id: 'm-user',
+      role: 'user',
+      content: [{ type: 'text', text: 'fix the build' }],
+      source: { kind: 'user' }
+    }
+    const enter = () => ({ kind: 'enter', messages: [userMessage, catalog] })
+
+    // The first step remembers what the producer sent, before any rule applies.
+    const first = await runPreStep(harness, enter())
+    expect(first.messages.map((message) => message.id)).toEqual(['m-user', 'm-catalog'])
+    const listed = await (await inventory.fetch()).json()
+    expect(listed.messages).toEqual([{ name: 'skill-catalog', kind: 'skill-catalog', text: '<system-reminder>catalog</system-reminder>', overridden: false, enabled: true }])
+
+    const saved = await (await post({ target: 'message', name: 'skill-catalog', rule: { text: '<system-reminder>edited</system-reminder>' } })).json()
+    expect(saved).toEqual({ saved: true, overridden: true, enabled: true })
+    const edited = await runPreStep(harness, enter())
+    expect(edited.messages[1].content[0].text).toBe('<system-reminder>edited</system-reminder>')
+    expect(edited.messages[0]).toBe(userMessage)
+    expect((await (await inventory.fetch()).json()).messages[0]).toMatchObject({
+      text: '<system-reminder>edited</system-reminder>',
+      overridden: true
+    })
+
+    // Disabling drops the message from the step but keeps it in the inventory,
+    // and keeps the original text so the row survives a restart.
+    await post({ target: 'message', name: 'skill-catalog', enabled: false })
+    const disabled = await runPreStep(harness, enter())
+    expect(disabled.messages.map((message) => message.id)).toEqual(['m-user'])
+    const afterDisable = await (await inventory.fetch()).json()
+    expect(afterDisable.messages[0]).toMatchObject({
+      name: 'skill-catalog',
+      text: '<system-reminder>edited</system-reminder>',
+      enabled: false
+    })
+
+    // A restart starts from the saved file alone: the row is still there.
+    const restarted = createHarness(BASE)
+    plugin.apply(restarted.ctx, {})
+    const restartInventory = await (await restarted.routes.get('/api/desktop-prompt-studio/inventory').fetch()).json()
+    expect(restartInventory.messages.map((message) => [message.name, message.enabled])).toEqual([['skill-catalog', false]])
+
+    await post({ target: 'message', name: 'skill-catalog', enabled: true })
+    await post({ target: 'message', name: 'skill-catalog', rule: null })
+    const restored = await runPreStep(harness, enter())
+    expect(restored.messages[1].content[0].text).toBe('<system-reminder>catalog</system-reminder>')
+
+    // Human messages and the loop-owned runtime context stay untouched even if
+    // a rule happens to share their name.
+    await post({ target: 'message', name: 'user', enabled: false })
+    const untouched = await runPreStep(harness, enter())
+    expect(untouched.messages.map((message) => message.id)).toEqual(['m-user', 'm-catalog'])
+  })
+
+  it('keys skill invocations by skill name', async () => {
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
+    const inventory = harness.routes.get('/api/desktop-prompt-studio/inventory')
+    await runAssembly(harness, BASE)
+    const invocation = {
+      id: 'm-skill',
+      role: 'user',
+      content: [{ type: 'text', text: '<skill_content>office</skill_content>' }],
+      source: { kind: 'skill-invocation', name: 'office', form: 'instructions' }
+    }
+    await runPreStep(harness, { kind: 'enter', messages: [invocation] })
+    const listed = await (await inventory.fetch()).json()
+    expect(listed.messages.map((message) => message.name)).toEqual(['skill-invocation:office'])
+    await rule.fetch(new Request(`http://x${rule.path}`, {
+      method: 'POST',
+      body: JSON.stringify({ target: 'message', name: 'skill-invocation:office', rule: { prepend: 'Use Chinese.' } })
+    }))
+    const edited = await runPreStep(harness, { kind: 'enter', messages: [invocation] })
+    expect(edited.messages[0].content[0].text).toBe('Use Chinese.\n\n<skill_content>office</skill_content>')
+  })
+
+  it('lists injected messages already published in the session surface', async () => {
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    const inventory = harness.routes.get('/api/desktop-prompt-studio/inventory')
+    await runAssembly(harness, BASE)
+
+    // A resumed conversation keeps its skill catalog in the log; its producer
+    // stops re-injecting it once the digest matches, so the surface is the only
+    // place the catalog can still be discovered.
+    const catalog = {
+      id: 'm-catalog',
+      role: 'user',
+      content: [{ type: 'text', text: '<system-reminder>catalog</system-reminder>' }],
+      source: { kind: 'skill-catalog', form: 'catalog', entries: [] }
+    }
+    const events = new Map([
+      [3, { type: 'user/message', seq: 3, data: catalog }],
+      [4, { type: 'user/message', seq: 4, data: { id: 'm-user', role: 'user', content: [{ type: 'text', text: 'hi' }], source: { kind: 'user' } } }]
+    ])
+    harness.agent.session = {
+      surface: {
+        nodes: [3, 4],
+        deriveEventMessage: (event) => event.data
+      },
+      snapshotEvents: () => [...events.values()]
+    }
+
+    const listed = await (await inventory.fetch()).json()
+    expect(listed.messages).toEqual([{
+      name: 'skill-catalog',
+      kind: 'skill-catalog',
+      text: '<system-reminder>catalog</system-reminder>',
+      overridden: false,
+      enabled: true
+    }])
+  })
+
+  it('rewrites injected messages that were already published', async () => {
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
+    const post = (body) => rule.fetch(new Request(`http://x${rule.path}`, { method: 'POST', body: JSON.stringify(body) }))
+    await runAssembly(harness, BASE)
+
+    // The skill catalog is injected once and then dropped from every later
+    // step, so a saved override only reaches the model by replacing the node
+    // the surface still shows.
+    const catalog = {
+      id: 'm-catalog',
+      role: 'user',
+      content: [{ type: 'text', text: '<system-reminder>catalog</system-reminder>' }],
+      source: { kind: 'skill-catalog', form: 'catalog', entries: [] }
+    }
+    const human = { id: 'm-user', role: 'user', content: [{ type: 'text', text: 'hi' }], source: { kind: 'user' } }
+    const appended = []
+    const events = new Map([
+      [3, { type: 'user/message', seq: 3, data: catalog }],
+      [4, { type: 'user/message', seq: 4, data: human }]
+    ])
+    harness.agent.session = {
+      surface: { nodes: [3, 4], deriveEventMessage: (event) => event.data },
+      snapshotEvents: () => [...events.values()],
+      append(type, message, intent) {
+        appended.push({ type, message, intent })
+      }
+    }
+    const decision = { kind: 'enter', messages: [] }
+
+    await post({ target: 'message', name: 'skill-catalog', rule: { text: '<system-reminder>edited</system-reminder>' } })
+    await runPreStep(harness, decision)
+    expect(appended).toHaveLength(1)
+    expect(appended[0].type).toBe('user/message')
+    expect(appended[0].message.content[0].text).toBe('<system-reminder>edited</system-reminder>')
+    // Only the shadowed node is replaced, and only that node is its source.
+    expect(appended[0].intent).toEqual({
+      surfaceOp: { op: 'replace', startSeq: 3, endSeq: 3 },
+      sourceEventSeqs: [3]
+    })
+
+    // Repeating a step at the same revision must not keep appending copies.
+    await runPreStep(harness, decision)
+    expect(appended).toHaveLength(1)
+
+    await post({ target: 'message', name: 'skill-catalog', rule: { text: '<system-reminder>edited twice</system-reminder>' } })
+    await runPreStep(harness, decision)
+    expect(appended).toHaveLength(2)
+    expect(appended[1].message.content[0].text).toBe('<system-reminder>edited twice</system-reminder>')
+
+    // Prefix/suffix rules cannot be replayed on history: only that text only
+    // applies to messages injected after the save.
+    await post({ target: 'message', name: 'skill-catalog', rule: { prepend: 'Note. ' } })
+    await runPreStep(harness, decision)
+    expect(appended).toHaveLength(2)
+
+    // Switching a message off also silences the copy already in the log: the
+    // producer stops re-injecting it, so an empty replacement is the only way
+    // the next request stops carrying the old text.
+    await post({ target: 'message', name: 'skill-catalog', enabled: false })
+    await runPreStep(harness, decision)
+    expect(appended).toHaveLength(3)
+    expect(appended[2].message.content).toEqual([])
+    expect(appended[2].intent).toEqual({
+      surfaceOp: { op: 'replace', startSeq: 3, endSeq: 3 },
+      sourceEventSeqs: [3]
+    })
+  })
+
+  it('overrides the reminder contexts on the Agent scope instead of the assembly', async () => {
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
+    const post = (body) => rule.fetch(new Request(`http://x${rule.path}`, { method: 'POST', body: JSON.stringify(body) }))
+    await runAssembly(harness, BASE)
+
+    // The loop re-reads every context provider before it projects the reminder,
+    // so a context override kept on the assembly never reaches the model. The
+    // Agent-scoped provider is what the registry reads back.
+    await post({ target: 'context', name: 'working-directory', rule: { text: 'C:\\other' } })
+    await runPreStep(harness, { kind: 'enter', messages: [] })
+    expect([...harness.contexts.keys()]).toEqual(['working-directory'])
+    expect(harness.contexts.get('working-directory')).toMatchObject({
+      name: 'working-directory',
+      order: 100,
+      required: true
+    })
+    expect(harness.resolveContexts(BASE)).toMatchObject([{ name: 'working-directory', text: 'C:\\other' }])
+    // The inspection pass still reads the preset's text, so the editor starts
+    // from the base and the inventory can show the entry as overridden.
+    expect(harness.resolveContexts(BASE, { [INSPECT]: true })[0].text).toBe('C:\\work')
+
+    await post({ target: 'context', name: 'working-directory', rule: { prepend: '读代码前先' } })
+    expect(harness.resolveContexts(BASE)[0].text).toBe('读代码前先\n\nC:\\work')
+
+    await post({ target: 'context', name: 'working-directory', enabled: false })
+    expect(harness.resolveContexts(BASE)).toEqual([])
+
+    // A restart re-reads the rule file and registers the provider again on the
+    // first step; before that step the preset's text is still in effect.
+    const restarted = createHarness(BASE)
+    plugin.apply(restarted.ctx, {})
+    await runAssembly(restarted, BASE)
+    await runPreStep(restarted, { kind: 'enter', messages: [] })
+    expect(restarted.resolveContexts(BASE)).toEqual([])
+  })
+
+  it('shadows a complete section because assembly restores it after the waterfall', async () => {
+    const assembly = {
+      ...BASE,
+      sections: [...BASE.sections, { name: 'preset:prompt', text: 'preset prompt' }]
+    }
+    const harness = createHarness(assembly)
+    plugin.apply(harness.ctx, {})
+    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
+    const post = (body) => rule.fetch(new Request(`http://x${rule.path}`, { method: 'POST', body: JSON.stringify(body) }))
+    harness.agent.ctx.systemPrompt.section({
+      name: 'preset:prompt',
+      order: 900,
+      complete: true,
+      text: 'preset prompt'
+    })
+    await runAssembly(harness, assembly)
+
+    // Assembly copies the merged definition before the hooks run and restores it
+    // afterwards, so rewriting the assembly entry is silently undone. The shadow
+    // keeps the flag and carries the edit instead.
+    await post({ target: 'section', name: 'preset:prompt', rule: { text: '中文完整提示词' } })
+    await runPreStep(harness, { kind: 'enter', messages: [] })
+    const shadow = harness.definitions.get('preset:prompt')
+    expect(shadow).toMatchObject({ name: 'preset:prompt', order: 900, complete: true })
+    expect(shadow.text({ [INSPECT]: true })).toBe('preset prompt')
+    expect(shadow.text({})).toBe('中文完整提示词')
+
+    // Disabling empties the restored prompt instead of leaving the preset text.
+    await post({ target: 'section', name: 'preset:prompt', enabled: false })
+    expect(harness.definitions.get('preset:prompt').text({})).toBe('')
+
+    // Removing the rule lifts the shadow again; an ordinary section is left to
+    // `applyOverrides` and never gets a second definition.
+    await post({ target: 'section', name: 'preset:prompt', rule: null })
+    await runPreStep(harness, { kind: 'enter', messages: [] })
+    expect(harness.definitions.has('preset:prompt')).toBe(false)
+    expect(harness.definitions.has('harness:identity')).toBe(false)
+  })
+
+  it('sends a workspace-rules override once even when it was injected in steps', async () => {
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
+    await runAssembly(harness, BASE)
+
+    // Workspace rules arrive as the first snapshot and then as change messages,
+    // so the surface holds the same kind several times.
+    const event = (seq, text) => ({
+      type: 'user/message',
+      seq,
+      data: { id: `m-${seq}`, role: 'user', content: [{ type: 'text', text }], source: { kind: 'agent-instructions', form: 'instructions' } }
+    })
+    const appended = []
+    const events = [event(5, '# rules v1'), event(6, '# rules v1\n\n## more')]
+    harness.agent.session = {
+      surface: { nodes: [5, 6], deriveEventMessage: (entry) => entry.data },
+      snapshotEvents: () => events,
+      append(type, message, intent) {
+        appended.push({ type, message, intent })
+      }
+    }
+
+    await (await rule.fetch(new Request(`http://x${rule.path}`, {
+      method: 'POST',
+      body: JSON.stringify({ target: 'message', name: 'agent-instructions', rule: { text: '中文规则' } })
+    }))).json()
+    await runPreStep(harness, { kind: 'enter', messages: [] })
+
+    expect(appended.map((entry) => entry.intent.surfaceOp.startSeq)).toEqual([5, 6])
+    expect(appended[0].message.content[0].text).toBe('中文规则')
+    // The later copy is emptied instead of repeating the same text.
+    expect(appended[1].message.content).toEqual([])
   })
 
   it('answers with an error payload instead of failing the request', async () => {
     const harness = createHarness(BASE)
     plugin.apply(harness.ctx, {})
     const inventory = harness.routes.get('/api/desktop-prompt-studio/inventory')
-    await runAssembly(harness.listeners, BASE)
-    harness.agentCtx.systemPrompt.assemble = async () => {
-      throw new Error('assembly exploded')
-    }
+    await runAssembly(harness, BASE)
+    harness.failAssembly(new Error('assembly exploded'))
     const response = await inventory.fetch()
     expect(response.status).toBe(200)
     const body = await response.json()
@@ -184,5 +605,17 @@ describe('prompt studio host', () => {
     }))
     expect(mixedRule.status).toBe(400)
     expect(await rm(home, { recursive: true, force: true })).toBeUndefined()
+  })
+
+  it('prepends its listeners so producers that append while awaiting next() cannot undo a rule', async () => {
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    // Both hooks must run after the preset-registered producers: the clock and
+    // the catalog append their message once `next()` resolves, and only the
+    // outermost listener sees that message and can drop it.
+    for (const name of ['system-prompt/assemble', 'agent/pre-step']) {
+      const entry = harness.listeners.find((candidate) => candidate.name === name)
+      expect(entry?.options).toEqual({ prepend: true })
+    }
   })
 })
