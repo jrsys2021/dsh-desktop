@@ -8,7 +8,51 @@ const { execFile, spawn } = require('node:child_process')
 const { promisify } = require('node:util')
 const { pathToFileURL } = require('node:url')
 const { runInNewContext } = require('node:vm')
-const { createServer } = require('node:http')
+const { createServer, request: httpRequest } = require('node:http')
+const { request: httpsRequest } = require('node:https')
+
+/** Minimal GET client for the probe: Electron's RunAsNode runtime is not guaranteed to install a global fetch. */
+function requestRaw(target, { headers = {}, timeoutMs = 10_000 } = {}) {
+  const url = typeof target === 'string' ? new URL(target) : target
+  return new Promise((resolve, reject) => {
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      reject(new Error(`Unsupported probe protocol: ${url.protocol}`))
+      return
+    }
+    // Same shape as fetch(url, { redirect: 'manual' }): node:http never follows a 3xx,
+    // so the caller reads status, location and set-cookie from the exchange itself.
+    const request = (url.protocol === 'https:' ? httpsRequest : httpRequest)(url, { method: 'GET', headers, timeout: timeoutMs }, response => {
+      const chunks = []
+      response.on('data', chunk => { chunks.push(chunk) })
+      response.on('error', reject)
+      response.on('end', () => {
+        const raw = response.rawHeaders
+        const setCookies = []
+        for (let index = 0; index < raw.length; index += 2) {
+          if (raw[index].toLowerCase() === 'set-cookie') setCookies.push(raw[index + 1])
+        }
+        const status = response.statusCode ?? 0
+        // Trimmed-down Headers: enough for content-type lookups and repeated set-cookie rows.
+        resolve({
+          status,
+          ok: status >= 200 && status < 300,
+          headers: {
+            get: name => {
+              const value = response.headers[name.toLowerCase()]
+              return Array.isArray(value) ? value.join(', ') : value
+            },
+            getSetCookie: () => setCookies
+          },
+          body: Buffer.concat(chunks).toString('utf8')
+        })
+      })
+    })
+    // A silent socket timeout must fail loudly instead of surfacing as "did not become ready".
+    request.on('timeout', () => request.destroy(new Error(`Probe request timed out after ${timeoutMs}ms: ${url.href}`)))
+    request.on('error', reject)
+    request.end()
+  })
+}
 
 /** Catch accidental reliance on a developer machine's npm in the shipped ASAR. */
 async function verifyRegistryMetadata(appRoot, executable) {
@@ -148,12 +192,12 @@ async function verifyHarness(appRoot, resources, executable) {
       await new Promise(resolve => setTimeout(resolve, 100))
     }
     if (!url) throw new Error('Packaged Harness did not become ready', { cause: failure })
-    const exchange = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10_000) })
+    const exchange = await requestRaw(url)
     const cookie = exchange.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
     if (!cookie) throw new Error('Packaged Harness token exchange did not create a session')
-    const response = await fetch(new URL('/', url), { headers: { Cookie: cookie }, signal: AbortSignal.timeout(10_000) })
+    const response = await requestRaw(new URL('/', url), { headers: { Cookie: cookie } })
     if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) throw new Error('Packaged Harness authenticated HTML failed')
-    const html = await response.text()
+    const html = response.body
     const parser = createRequire(path.join(appRoot, 'package.json')).resolve('parse5')
     const { parse } = await import(pathToFileURL(parser).href)
     const scripts = []
@@ -167,10 +211,10 @@ async function verifyHarness(appRoot, resources, executable) {
     if (!bootstrap) throw new Error('Packaged Harness bootstrap is missing from HTML')
     const scriptUrl = new URL(bootstrap, url)
     if (scriptUrl.origin !== new URL(url).origin) throw new Error('Packaged Harness bootstrap is not local')
-    const script = await fetch(scriptUrl, { headers: { Cookie: cookie }, signal: AbortSignal.timeout(10_000) })
+    const script = await requestRaw(scriptUrl, { headers: { Cookie: cookie } })
     if (!script.ok) throw new Error('Packaged Harness bootstrap request failed')
     const registrations = []
-    runInNewContext(await script.text(), { window: { __ModuleLoader__: { load: registration => registrations.push(registration) } } }, { timeout: 10_000 })
+    runInNewContext(script.body, { window: { __ModuleLoader__: { load: registration => registrations.push(registration) } } }, { timeout: 10_000 })
     if (!registrations.some(registration => registration.id === '@deepseek-ai/dsh-client-modules')) throw new Error('Packaged Harness bootstrap did not register')
   } catch (error) {
     throw new Error(`${error.message}\n${output.replace(/token=[^\s]+/gu, 'token=[redacted]')}`, { cause: error })
@@ -209,7 +253,7 @@ async function verifyPackagedHarness(context) {
     throw error
   }
 }
-module.exports = { prepareHarnessProbeProfile, verifyDependencyClosure, verifyTerminal, verifyHarness, verifyPackagedHarness }
+module.exports = { requestRaw, prepareHarnessProbeProfile, verifyDependencyClosure, verifyTerminal, verifyHarness, verifyPackagedHarness }
 if (require.main === module && process.argv[2] === '--verify-runtime') {
   const [appRoot, resources, ...executableParts] = process.argv.slice(3)
   const executable = executableParts.length ? executableParts.join(' ') : process.execPath
