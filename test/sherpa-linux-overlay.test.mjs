@@ -39,6 +39,8 @@ test('overlay gate verifies source/version, binary format, content hash and reta
     expect(() => verifySherpaOverlay(root)).toThrow('SHA256 mismatch')
     metadata.version = 'future'; save()
     expect(() => verifySherpaOverlay(root)).toThrow('source/version')
-    await expect(config.beforePack({ electronPlatformName: 'darwin', arch: 1 })).rejects.toThrow('Linux x64')
+    await expect(config.beforePack({ electronPlatformName: 'darwin', arch: 1 })).resolves.toBeUndefined()
+    rmSync(join(directory, 'rebuild.json'))
+    expect(() => verifySherpaOverlay(root)).not.toThrow()
   } finally { rmSync(root, { recursive: true, force: true }) }
 })

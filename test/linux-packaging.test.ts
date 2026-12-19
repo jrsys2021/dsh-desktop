@@ -16,10 +16,11 @@ describe('Linux native packaging', () => {
 
   it('requires the matching native runtime before building either channel', () => {
     for (const name of ['package:linux:x64', 'package:dev:linux:x64']) {
-      expect(manifest.scripts[name]).toMatch(new RegExp('^node scripts/verify/verify-target[.]mjs linux x64 && npm run build && electron-builder --linux deb --x64 --publish never'))
+      expect(manifest.scripts[name]).toMatch(new RegExp('^node scripts/verify/verify-target[.]mjs linux x64 && npm run build && '))
     }
     expect(manifest.scripts['package:dev:linux:x64']).toContain('--config electron-builder.linux-dev.cjs')
-    expect(manifest.scripts['package:linux:x64']).toContain('--config electron-builder.linux.cjs')
+    expect(manifest.scripts['package:linux:x64']).toContain('LINUX_NO_OFFICE_RUNTIME=1 electron-builder --linux deb --x64 --publish never')
+    expect(manifest.scripts['package:linux:x64']).toContain('-c.afterPack=scripts/release/linux-after-pack.cjs')
   })
 
   it('ships a deb with a stable executable and retains every runtime gate', () => {
