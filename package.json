@@ -307,6 +307,9 @@
     "saxes": "6.0.0",
     "ws": "^8.21.3"
   },
+  "optionalDependencies": {
+    "@img/sharp-wasm32": "0.35.5"
+  },
   "devDependencies": {
     "@babel/parser": "^7.29.11",
     "@babel/traverse": "^7.29.10",
@@ -376,6 +379,8 @@
       "!node_modules/dsh-ppt{,/**}",
       "!node_modules/dsh-desktop-office/sources{,/**}",
       "!node_modules/dsh-desktop-office/business-skills{,/**}",
+      "!**/sharp-linux*.node",
+      "!**/libvips-cpp.so.*",
       {
         "from": ".build/ppt-runtime/packages/dsh-ppt-composer",
         "to": "node_modules/dsh-ppt-composer",

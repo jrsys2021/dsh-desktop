@@ -35,6 +35,21 @@ describe('Linux native packaging', () => {
     expect(manifest.build.asarUnpack).toContain('node_modules/@deepseek-ai/libreoffice-kit-*/**/*')
   })
 
+  it('keeps sharp on its WebAssembly backend', () => {
+    const exclusions = ['!**/sharp-linux*.node', '!**/libvips-cpp.so.*']
+    expect(manifest.optionalDependencies).toEqual(expect.objectContaining({ '@img/sharp-wasm32': expect.any(String) }))
+    expect(manifest.build.files).toEqual(expect.arrayContaining(exclusions))
+
+    // electron-builder merges the string groups around file-set objects; the
+    // exclusions must follow node_modules and precede the object entries.
+    const files = manifest.build.files as unknown[]
+    const firstFileSet = files.findIndex(entry => typeof entry === 'object' && entry !== null)
+    for (const exclusion of exclusions) {
+      expect(files.indexOf(exclusion)).toBeGreaterThan(files.indexOf('node_modules/**/*'))
+      expect(files.indexOf(exclusion)).toBeLessThan(firstFileSet)
+    }
+  })
+
   it('keeps development executable and desktop identity separate', () => {
     expect(development.appId).not.toBe(manifest.build.appId)
     expect(development.linux.executableName).toBe('dsh-desktop-dev')
