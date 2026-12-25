@@ -106,7 +106,8 @@ describe('explicit Desktop product plugin selection', () => {
       ])
       const disabledHostPlugins = ['dsh-desktop-office', 'dsh-desktop-enterprise', 'dsh-desktop-client-ui']
       const normal = await writeDesktopProductPatch(home, 'desktop', declared, { disabledHostPlugins })
-      expect(insertRows(loadOverlayPatches('test', normal)).map(row => row.name)).toEqual([
+      const normalEntries = loadOverlayPatches('test', normal)
+      expect(insertRows(normalEntries).map(row => row.name)).toEqual([
         'dsh-desktop-client-ui',
         '@example/desktop-plugin',
         'dsh-desktop-workbenches',
@@ -114,8 +115,16 @@ describe('explicit Desktop product plugin selection', () => {
         'dsh-ppt-composer',
         'dsh-desktop-llm-trace'
       ])
+      // The web app mounts the official Office skills independently of the
+      // desktop Office plugin; switching Office off has to disable that row too.
+      expect(normalEntries).toContainEqual({ id: 'skill-office', disabled: true })
       const safe = await writeDesktopProductPatch(home, 'safe', declared, { disabledHostPlugins })
-      expect(insertRows(loadOverlayPatches('test', safe)).map(row => row.name)).toEqual(['dsh-desktop-client-ui'])
+      const safeEntries = loadOverlayPatches('test', safe)
+      expect(insertRows(safeEntries).map(row => row.name)).toEqual(['dsh-desktop-client-ui'])
+      expect(safeEntries).not.toContainEqual({ id: 'skill-office', disabled: true })
+
+      const enabled = parse(buildDesktopProductPatch(declared), { logLevel: 'silent' }) as unknown[]
+      expect(enabled).not.toContainEqual({ id: 'skill-office', disabled: true })
     } finally {
       await rm(home, { recursive: true, force: true })
     }

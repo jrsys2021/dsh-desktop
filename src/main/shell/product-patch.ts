@@ -121,9 +121,16 @@ function desktopPatchEntries(
   const insertRows: DesktopInsertRow[] = mode === 'safe'
     ? [DESKTOP_CLIENT_UI_ROW]
     : [DESKTOP_CLIENT_UI_ROW, ...switchableHostRows(metadata).filter(row => !disabled.has(row.name))]
+  // The official skill-office row is mounted by the web app's own patch and
+  // only lists the Office skills; the desktop Office plugin adds the business
+  // skills. Switching Office off has to silence both, not just the inserted row.
+  const officeDisabledEntries: DesktopPatchEntry[] = mode === 'desktop' && disabled.has('dsh-desktop-office')
+    ? [{ id: 'skill-office', disabled: true }]
+    : []
   return [
     ...DESKTOP_PRODUCT_PATCH_BASE_ENTRIES,
     { insert: insertRows },
+    ...officeDisabledEntries,
     ...(options?.skipBlockingHmr === true ? [WINDOWS_DEV_HMR_DISABLE_ENTRY] : [])
   ]
 }
