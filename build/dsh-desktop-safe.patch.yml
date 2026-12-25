@@ -17,6 +17,12 @@
 - id: ui-account-notifications
   disabled: true
 
+# Desktop never uploads Session Log with official model API requests.
+- id: session-log-deepseek
+  disabled: true
+- id: ui-settings-session-log
+  disabled: true
+
 - id: agent-default-model
   disabled: false
 

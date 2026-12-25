@@ -130,6 +130,24 @@ describe('explicit Desktop product plugin selection', () => {
     }
   })
 
+  it('disables official model API session-log upload and its setting in every profile', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'desktop-product-selection-'))
+    try {
+      for (const entries of [
+        parse(buildDesktopProductPatch(declared), { logLevel: 'silent' }) as unknown[],
+        parse(DESKTOP_SAFE_PRODUCT_PATCH) as unknown[]
+      ]) {
+        expect(entries).toContainEqual({ id: 'session-log-deepseek', disabled: true })
+        expect(entries).toContainEqual({ id: 'ui-settings-session-log', disabled: true })
+      }
+      const safeEntries = loadOverlayPatches('test', await writeDesktopProductPatch(home, 'safe', declared))
+      expect(safeEntries).toContainEqual({ id: 'session-log-deepseek', disabled: true })
+      expect(safeEntries).toContainEqual({ id: 'ui-settings-session-log', disabled: true })
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
   it('writes the declared normal profile, keeps Safe Mode independent, and supports HMR disable', async () => {
     const home = await mkdtemp(join(tmpdir(), 'desktop-product-selection-'))
     try {

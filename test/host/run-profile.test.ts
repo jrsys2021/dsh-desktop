@@ -85,7 +85,6 @@ const DESKTOP_ENABLED_PLUGINS: readonly string[] = [
   'include:session',
   'include:session-checkpoint-policy',
   'include:session-controller',
-  'include:session-log-deepseek',
   'include:session-log-download',
   'include:session-persistence-jsonl',
   'include:session-projection',
@@ -158,7 +157,6 @@ const DESKTOP_ENABLED_PLUGINS: readonly string[] = [
   'include:ui-settings-models',
   'include:ui-settings-plugin-inventory',
   'include:ui-settings-plugins',
-  'include:ui-settings-session-log',
   'include:ui-settings-shell',
   'include:ui-settings-subagent',
   'include:ui-settings-web-search',
@@ -264,7 +262,6 @@ const SAFE_MODE_ENABLED_PLUGINS: readonly string[] = [
   'include:session',
   'include:session-checkpoint-policy',
   'include:session-controller',
-  'include:session-log-deepseek',
   'include:session-log-download',
   'include:session-persistence-jsonl',
   'include:session-projection',
@@ -337,7 +334,6 @@ const SAFE_MODE_ENABLED_PLUGINS: readonly string[] = [
   'include:ui-settings-models',
   'include:ui-settings-plugin-inventory',
   'include:ui-settings-plugins',
-  'include:ui-settings-session-log',
   'include:ui-settings-shell',
   'include:ui-settings-subagent',
   'include:ui-settings-web-search',
@@ -375,7 +371,9 @@ const DISABLED_PRODUCT_IDS = [
   'include:ui-settings-account',
   'include:product-analytics',
   'include:desktop-product-telemetry',
-  'include:ui-brand-official'
+  'include:ui-brand-official',
+  'include:session-log-deepseek',
+  'include:ui-settings-session-log'
 ]
 
 // dsh-base enables pwsh-sandbox on Windows and bash-sandbox on other platforms.

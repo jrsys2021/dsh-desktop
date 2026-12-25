@@ -80,7 +80,7 @@ npm run package:mac:arm64
 | Safe Mode 管理页 | 官方 Safe Mode 不载入这套产品页。新壳用现有 `safe-mode.html` 盖住整个窗口，包括侧边栏，管理普通 `desktop` profile 的第三方插件 | 菜单「以安全模式重启…」，或启动失败对话框里的同一次重启。页上可以「停用所选插件」、重新启用、「一键升级」、打开或恢复或删除卸载备份，再「重启并验证」退出。已经在 Safe Mode 时菜单不再显示这一项。Safe Mode 自己的启动失败仍是短对话框 | `npm test -- test/shell/safe-mode-manager.test.ts test/safe-mode.test.ts`。窗口还没点停用、升级或恢复备份 |
 | 修复代理 | 官方没有这套维修会话。草稿放进输入框，不会自动发送 | 侧边栏「进入维修模式」。Safe Mode 页也可以打开。启动修复页若点到维修，会提示等重启后从侧边栏或 Safe Mode 页进入 | `npm test -- test/shell/repair-session.test.ts test/repair-agent.test.ts test/repair-drafts.test.ts test/repair-navigation.test.ts`。窗口还没打开维修会话 |
 | 鲸鱼启动页 | 不使用官方欢迎窗。Host 就绪前显示现有 `build/splash.html` | 启动先看到标题「DSH Desktop」的鲸鱼页，随后进入 `dsh-app://app/`。网页版导入询问会暂时盖住它，决定之后回到鲸鱼页 | `npm test -- test/shell/splash-page.test.ts`。2026-11-06 窗口导航先是 `splash.html`，随后才是应用页。没有截图 |
-| 产品补丁 | 官方 `desktop` profile 会带上产品分析、账号页和官方品牌。新壳在启动 Host 前写 `desktop-product.patch.yml`，关掉 `desktop-product-telemetry`、`product-analytics`、`ui-settings-account`、`ui-brand-official`，把 `deepseek-account` 的 `desktopPlatform` 留空，并挂上 `dsh-desktop-client-ui`。用量页和充值页不接收账号会话 | 普通启动后侧边栏是产品品牌，设置里没有官方账号页。Safe Mode 仍保留这份账号和品牌覆盖，但不挂工作台、市场、Office 和 PPT | `npm test -- test/host/run-profile.test.ts`。2026-11-06 窗口没有登录页 |
+| 产品补丁 | 官方 `desktop` profile 会带上产品分析、账号页和官方品牌。新壳在启动 Host 前写 `desktop-product.patch.yml`，关掉 `desktop-product-telemetry`、`product-analytics`、`ui-settings-account`、`ui-brand-official`、`session-log-deepseek` 和 `ui-settings-session-log`，把 `deepseek-account` 的 `desktopPlatform` 留空，并挂上 `dsh-desktop-client-ui`。用量页和充值页不接收账号会话 | 普通启动后侧边栏是产品品牌，设置里没有官方账号页。Safe Mode 仍保留这份账号和品牌覆盖，但不挂工作台、市场、Office 和 PPT | `npm test -- test/host/run-profile.test.ts`。2026-11-06 窗口没有登录页 |
 | 窗口装饰与文件夹面板 | 官方标题栏会把侧边栏收起按钮挤到下一行。macOS 使用 `hiddenInset`，红绿灯画在侧边栏那一行。添加工作区用应用自己的文件夹面板，标题跟随桌面语言，不用只有英文界面的 `osascript` | macOS 上关闭按钮与侧边栏收起按钮同一行。添加工作区时面板标题是「选择工作区目录」 | `npm test -- test/shell/window-chrome.test.ts`。窗口还没单独核对红绿灯位置 |
 | 已记住的会话 | 官方界面靠 `desktop-storage.json` 打开已记住的会话。新壳在页面脚本之前把当前 profile 的这份存储交给 `localStorage`，避免在已有工作区新建空会话 | 用带会话的 profile 副本启动后，标题应是已有会话，而不是新建空会话 | `npm test -- test/shell/desktop-storage-bridge.test.ts`。2026-11-06 用未启动过的正式 Profile 副本启动，标题是「你好 — DeepSeek Harness」，44 个会话文件新增 0、改动 0 |
 
@@ -130,6 +130,7 @@ Windows 的 PowerShell profile 捕获和子进程隐藏是旧壳为修 bug 写�
 | 欢迎窗、账号登录、`dsh` 命令注册 | 没有欢迎窗，没有账号页，不注册 `dsh` 命令 | 产品补丁测试；2026-11-06 窗口没有登录页 |
 | 飞书测试鉴权 | 安装包里没有官方内部飞书登录 | 基线 `skipped`，没有单独的窗口步骤 |
 | 产品分析 | 不接入已发布的 `dsh-client-product-analytics`。补丁把它和 `desktop-product-telemetry` 关掉 | `npm test -- test/host/run-profile.test.ts` |
+| 会话日志上传 | 不随官方模型 API 请求上传 Session Log。补丁关掉 `session-log-deepseek` 和设置项 `ui-settings-session-log` | `npm test -- test/shell/product-patch-selection.test.ts test/host/run-profile.test.ts` |
 
 依赖方向由 `npx vitest run test/verify/import-direction.test.ts` 检查：Host 不导入 Electron 或主进程，`recovery/fatal-entry.ts` 不导入 Electron 或壳窗口，壳可以导入更新、恢复入口和侧边栏浏览器，不导入 `src/main/index.ts` 和强制更新。它随 `npm test` 执行。
 

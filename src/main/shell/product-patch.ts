@@ -27,8 +27,9 @@ function declaredHostPluginRows(metadata: unknown): DesktopInsertRow[] {
 }
 
 /**
- * Desktop profile overlay. Analytics and the official account page stay off.
- * The official sidebar brand is replaced by the product client UI.
+ * Desktop profile overlay. Analytics, the official account page, and official
+ * model API session-log upload stay off. The official sidebar brand is replaced
+ * by the product client UI.
  * The normal profile also mounts workbenches, the plugin market installer,
  * Office, and PPT. Safe Mode keeps the account and brand overlay only.
  */
@@ -38,6 +39,8 @@ const DESKTOP_PRODUCT_PATCH_BASE_ENTRIES: readonly DesktopPatchEntry[] = [
   { id: 'ui-settings-account', disabled: true },
   { id: 'ui-account-notifications', disabled: true },
   { id: 'ui-brand-official', disabled: true },
+  { id: 'session-log-deepseek', disabled: true },
+  { id: 'ui-settings-session-log', disabled: true },
   { id: 'deepseek-account', config: { desktopPlatform: null } }
 ]
 

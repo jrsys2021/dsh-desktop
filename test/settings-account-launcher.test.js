@@ -19,6 +19,8 @@ describe('Desktop account UI composition', () => {
       const entries = composeEntries([web, desktop])
       expect(entries.find((entry) => entry.id === 'ui-settings-account')?.disabled).toBe(true)
       expect(entries.find((entry) => entry.id === 'ui-account-notifications')?.disabled).toBe(true)
+      expect(desktop).toContainEqual({ id: 'session-log-deepseek', disabled: true })
+      expect(entries.find((entry) => entry.id === 'ui-settings-session-log')?.disabled).toBe(true)
       for (const name of ['@deepseek-ai/dsh-client-ui-settings-general', '@deepseek-ai/dsh-client-ui-settings-models']) {
         expect(entries.filter((entry) => entry.name === name && !entry.disabled)).toHaveLength(1)
       }
@@ -39,6 +41,8 @@ describe('Desktop account UI composition', () => {
       expect(entries.find((entry) => entry.id === 'desktop-product-telemetry')?.disabled).toBe(true)
       expect(entries.find((entry) => entry.id === 'product-analytics')?.disabled).toBe(true)
       expect(entries.find((entry) => entry.id === 'ui-brand-official')?.disabled).toBe(true)
+      expect(entries.find((entry) => entry.id === 'session-log-deepseek')?.disabled).toBe(true)
+      expect(entries.find((entry) => entry.id === 'ui-settings-session-log')?.disabled).toBe(true)
       expect(entries.find((entry) => entry.id === 'dsh-desktop-client-ui')?.name).toBe('dsh-desktop-client-ui')
       expect(entries.find((entry) => entry.id === 'dsh-desktop-workbenches')).toMatchObject({
         name: 'dsh-desktop-workbenches',
@@ -61,6 +65,8 @@ describe('Desktop account UI composition', () => {
       const safePatch = await writeDesktopProductPatch(home, 'safe')
       const safeEntries = composeEntries([base, web, loadOverlayPatches('test', safePatch)])
       expect(safeEntries.find((entry) => entry.id === 'ui-account-notifications')?.disabled).toBe(true)
+      expect(safeEntries.find((entry) => entry.id === 'session-log-deepseek')?.disabled).toBe(true)
+      expect(safeEntries.find((entry) => entry.id === 'ui-settings-session-log')?.disabled).toBe(true)
       expect(safeEntries.find((entry) => entry.id === 'dsh-desktop-workbenches')).toBeUndefined()
       expect(safeEntries.find((entry) => entry.id === 'dsh-desktop-market-installer')).toBeUndefined()
       expect(safeEntries.find((entry) => entry.id === 'dsh-desktop-office')).toBeUndefined()

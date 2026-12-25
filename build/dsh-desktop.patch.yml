@@ -24,6 +24,12 @@
 - id: ui-account-notifications
   disabled: true
 
+# Desktop never uploads Session Log with official model API requests.
+- id: session-log-deepseek
+  disabled: true
+- id: ui-settings-session-log
+  disabled: true
+
 # Desktop keeps the existing web Profile; upstream only enables this for a
 # Profile named desktop. Enable the shipped browser in the Desktop overlay.
 - id: ui-sidebar-browser
