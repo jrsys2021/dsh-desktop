@@ -121,15 +121,21 @@ window.__ModuleLoader__.load({
     function itemsFor(data, tab) {
       if (data === null) return []
       if (tab === 'message') {
-        return (data.messages ?? []).map((message) => ({
-          key: `message:${message.name}`,
-          kind: 'message',
-          name: message.name,
-          owner: message.kind,
-          text: message.text,
-          overridden: message.overridden === true,
-          enabled: message.enabled !== false
-        }))
+        return (data.messages ?? []).map((message) => {
+          const ruleKey = message.key ?? message.name
+          return {
+            key: `message:${ruleKey}`,
+            kind: 'message',
+            name: message.name,
+            ruleKey,
+            owner: message.kind,
+            scopeLabel: message.scopeLabel ?? null,
+            scope: message.scope ?? null,
+            text: message.text,
+            overridden: message.overridden === true,
+            enabled: message.enabled !== false
+          }
+        })
       }
       if (tab === 'tool') {
         return data.tools.map((tool) => ({
@@ -210,7 +216,7 @@ window.__ModuleLoader__.load({
       }, [editing])
 
       const startEdit = useCallback((item) => {
-        setEditing({ kind: item.kind, name: item.name })
+        setEditing({ kind: item.kind, name: item.ruleKey ?? item.name })
         setDraft(item.text)
         setNotice(null)
       }, [])
@@ -259,7 +265,7 @@ window.__ModuleLoader__.load({
         setBusyKey(item.key)
         setNotice(null)
         try {
-          await writeRule(item.kind, item.name, { enabled: !item.enabled })
+          await writeRule(item.kind, item.ruleKey ?? item.name, { enabled: !item.enabled })
           setBusyKey(null)
           setNotice({ ok: true, toggled: !item.enabled })
           setReloadToken((value) => value + 1)
@@ -338,7 +344,7 @@ window.__ModuleLoader__.load({
           'ul',
           { className: 'dshPsList' },
           items.map((item) => {
-            const open = editing !== null && editing.kind === item.kind && editing.name === item.name
+            const open = editing !== null && editing.kind === item.kind && editing.name === (item.ruleKey ?? item.name)
             return React.createElement(
               'li',
               { key: item.key, className: 'dshPsRow', 'data-enabled': item.enabled ? 'true' : 'false' },
@@ -359,6 +365,13 @@ window.__ModuleLoader__.load({
                       'span',
                       { className: 'dshPsChip' },
                       OWNERS[item.owner] !== undefined ? t(OWNERS[item.owner]) : item.owner
+                    )
+                    : null,
+                  item.scopeLabel !== null && item.scopeLabel !== undefined
+                    ? React.createElement(
+                      'span',
+                      { className: 'dshPsChip', title: item.scope ?? undefined },
+                      item.scopeLabel
                     )
                     : null,
                   item.overridden ? React.createElement('span', { className: 'dshPsChip dshPsChipOn' }, t('overridden')) : null,
@@ -466,7 +479,7 @@ window.__ModuleLoader__.load({
       loading: '正在读取…',
       empty: '这个分类下没有条目。',
       emptyMessage: '还没有采集到注入消息。先在任意会话里发一条消息，再回到这里。',
-      messageHint: '注入消息是 Agent 在步骤之间插入的 user 消息（例如技能目录、工作区规则）。保存全文后会同时改写已经注入过的同类消息；只做前缀或后缀追加的规则只影响之后注入的消息；关闭会同时清空历史里已注入的副本。',
+      messageHint: '注入消息是 Agent 在步骤之间插入的 user 消息（例如技能目录、工作区规则）。工作区规则按项目隔离，只作用于当前工作区；保存全文后会同时改写已经注入过的同类消息；只做前缀或后缀追加的规则只影响之后注入的消息；关闭会同时清空历史里已注入的副本。',
       waitingForAssembly: '还没有可读的提示词组装结果。先在任意会话里发一条消息，再回到这里。',
       noPresets: '当前没有可用的 Agent 预设。',
       presetDefault: '默认',
@@ -518,7 +531,7 @@ window.__ModuleLoader__.load({
       loading: 'Loading…',
       empty: 'No entries in this category.',
       emptyMessage: 'No injected message has been observed yet. Send a message in any session, then come back.',
-      messageHint: 'Injected messages are user messages an Agent inserts between steps (skill catalog, workspace rules, …). Saving full text also rewrites copies that were already injected; prefix/suffix rules only affect messages injected later; disabling also empties copies already in the log.',
+      messageHint: 'Injected messages are user messages an Agent inserts between steps (skill catalog, workspace rules, …). Workspace rules are scoped to one project and only apply to the current workspace; saving full text also rewrites copies that were already injected; prefix/suffix rules only affect messages injected later; disabling also empties copies already in the log.',
       waitingForAssembly: 'No assembled prompt is available yet. Send a message in any session, then come back.',
       noPresets: 'No Agent presets are available.',
       presetDefault: 'default',

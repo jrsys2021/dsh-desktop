@@ -28,13 +28,13 @@
  * are remembered under `known`, so a switched-off message keeps a row in the
  * inventory after a restart instead of vanishing with the message itself.
  */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 export const name = 'dsh-desktop-prompt-studio'
 
-export const inject = ['connection', 'systemPrompt', 'agents', 'agentPresets']
+export const inject = ['connection', 'systemPrompt', 'agents', 'agentPresets', 'workingDirectory']
 
 const ROUTE = '/api/desktop-prompt-studio'
 const STATE_FILE = '.desktop-prompt-studio.json'
@@ -111,6 +111,13 @@ function normalizeState(value) {
     const source = value[map]
     if (!isRecord(source)) continue
     for (const [name, rule] of Object.entries(source)) {
+      // Older versions stored workspace-rules overrides under a global key,
+      // which rewrote every project's instructions. Ignore that key; a scoped
+      // key is the only valid form now.
+      if (map === 'messages' && (
+        name === AGENT_INSTRUCTIONS_KIND
+        || (name.startsWith(`${AGENT_INSTRUCTIONS_KIND}:`) && !SCOPED_AGENT_INSTRUCTIONS_KEY.test(name))
+      )) continue
       try {
         state[map][normalizeName(name)] = normalizeRule(rule)
       } catch {
@@ -122,10 +129,13 @@ function normalizeState(value) {
   if (isRecord(known)) {
     for (const [name, entry] of Object.entries(known)) {
       if (!isRecord(entry) || typeof entry.text !== 'string') continue
-      state.known[normalizeName(name)] = {
-        kind: typeof entry.kind === 'string' ? entry.kind : 'unknown',
-        text: entry.text
+      const kind = typeof entry.kind === 'string' ? entry.kind : 'unknown'
+      const rawScope = typeof entry.scope === 'string' && entry.scope.length > 0 ? normalizeScope(entry.scope) : undefined
+      if (kind === AGENT_INSTRUCTIONS_KIND) {
+        // Drop the legacy global entry and keep only a scope whose hash matches.
+        if (rawScope === undefined || name !== agentInstructionsScopeKey(rawScope)) continue
       }
+      state.known[normalizeName(name)] = knownEntry(kind, entry.text, rawScope)
     }
   }
   return state
@@ -176,19 +186,131 @@ const READ_ONLY_SOURCES = new Set(['user', 'runtime-context'])
 /** Saved contexts may still carry the `context:` prefix the page once wrote. */
 const CONTEXT_KEY_PREFIX = 'context:'
 
+/**
+ * Workspace rules belong to one workspace: the same producer injects a
+ * different baseline per project, and a global override would rewrite all of
+ * them. Their rules are keyed by a hash of the absolute project root.
+ */
+const AGENT_INSTRUCTIONS_KIND = 'agent-instructions'
+const SCOPED_AGENT_INSTRUCTIONS_KEY = /^agent-instructions:[0-9a-f]{16}$/
+
 function contextKey(name) {
   return name.startsWith(CONTEXT_KEY_PREFIX) ? name.slice(CONTEXT_KEY_PREFIX.length) : name
 }
 
+function normalizeScope(scope) {
+  return resolve(scope)
+}
+
+function sameScope(left, right) {
+  if (left === right) return true
+  return process.platform === 'win32' && left.toLowerCase() === right.toLowerCase()
+}
+
+function agentInstructionsScopeKey(scope) {
+  const identity = process.platform === 'win32' ? scope.toLowerCase() : scope
+  const digest = createHash('sha256').update(identity).digest('hex').slice(0, 16)
+  return `${AGENT_INSTRUCTIONS_KIND}:${digest}`
+}
+
+/** Absolute project root recorded in a workspace-rules baseline identity. */
+function baselineScope(message, cwd) {
+  const source = message?.source
+  if (!isRecord(source) || source.kind !== AGENT_INSTRUCTIONS_KIND) return undefined
+  if (typeof source.baselineIdentity !== 'string' || source.baselineIdentity.length === 0) return undefined
+  if (typeof cwd !== 'string' || cwd.length === 0) return undefined
+  try {
+    const identity = JSON.parse(source.baselineIdentity)
+    if (!isRecord(identity) || typeof identity.projectRoot !== 'string') return undefined
+    return normalizeScope(resolve(cwd, identity.projectRoot))
+  } catch {
+    return undefined
+  }
+}
+
+function sessionCwd(ctx, agent) {
+  const session = agent?.session
+  try {
+    const cwd = ctx?.workingDirectory?.get?.(session)
+    if (typeof cwd === 'string' && cwd.length > 0) return cwd
+  } catch {
+    // Fall back to the immutable session header when the projection is unavailable.
+  }
+  const header = session?.header?.cwd
+  return typeof header === 'string' && header.length > 0 ? header : undefined
+}
+
+/**
+ * Walk session events in order, tracking the working directory and the project
+ * root of each workspace-rules baseline, so a delta message can be attributed
+ * to the workspace whose baseline preceded it.
+ */
+function sessionScopes(ctx, agent) {
+  const session = agent?.session
+  const surface = session?.surface
+  if (session === undefined || surface === undefined) return undefined
+  let snapshot
+  let nodes
+  try {
+    snapshot = session.snapshotEvents()
+    nodes = new Set(surface.nodes)
+  } catch {
+    return undefined
+  }
+  if (!Array.isArray(snapshot)) return undefined
+  let cwd = sessionCwd(ctx, agent) ?? session.header?.cwd
+  let scope
+  const entries = []
+  for (const event of snapshot) {
+    if (event?.type === 'working-directory/change' && typeof event.data?.cwd === 'string') {
+      cwd = event.data.cwd
+      continue
+    }
+    if (event?.type !== 'user/message') continue
+    let message = event.data?.message ?? event.data
+    try {
+      message = surface.deriveEventMessage(event) ?? message
+    } catch {
+      // Keep the raw record when a projection cannot be derived.
+    }
+    if (message === undefined || message === null) continue
+    const baseline = baselineScope(message, cwd)
+    if (baseline !== undefined) scope = baseline
+    if (!nodes.has(event.seq)) continue
+    const messageScope = message.source?.kind === AGENT_INSTRUCTIONS_KIND ? baseline ?? scope : undefined
+    entries.push({ event, message, scope: messageScope })
+  }
+  return { entries, cwd, scope }
+}
+
 /** Stable inventory key for an injected message, derived from its producer. */
-function messageKey(message) {
+function messageKey(message, scope) {
   const source = message?.source
   if (!isRecord(source) || typeof source.kind !== 'string') return undefined
   if (READ_ONLY_SOURCES.has(source.kind)) return undefined
+  if (source.kind === AGENT_INSTRUCTIONS_KIND) {
+    if (typeof scope !== 'string' || scope.length === 0) return undefined
+    return agentInstructionsScopeKey(scope)
+  }
   if (source.kind === 'skill-invocation' && typeof source.name === 'string' && source.name.length > 0) {
     return `${source.kind}:${source.name}`
   }
   return source.kind
+}
+
+function knownEntry(kind, text, scope) {
+  return {
+    kind,
+    text,
+    ...scope === undefined ? {} : { scope }
+  }
+}
+
+function sameKnown(previous, next) {
+  return previous !== undefined
+    && previous.text === next.text
+    && previous.kind === next.kind
+    && previous.scope === next.scope
 }
 
 /** The text an injected message contributes, or undefined when it carries no text. */
@@ -218,14 +340,37 @@ function overrideMessage(message, rule) {
  * its message was dropped. Returns the decision to hand back and whether the
  * remembered set changed (which needs a write).
  */
-function applyMessages(decision, state) {
+function applyMessages(decision, state, ctx, agent) {
   const messages = decision?.messages
   if (!Array.isArray(messages) || messages.length === 0) return { decision, discovered: false }
   let discovered = false
   let changed = false
   const patched = []
+  let cwd
+  let currentScope
+  let scopesReady = false
+  const ensureScopes = () => {
+    if (scopesReady) return
+    scopesReady = true
+    const scanned = agent === undefined ? undefined : sessionScopes(ctx, agent)
+    cwd = sessionCwd(ctx, agent) ?? scanned?.cwd
+    currentScope = scanned?.scope
+  }
   for (const message of messages) {
-    const key = messageKey(message)
+    let scope
+    if (message?.source?.kind === AGENT_INSTRUCTIONS_KIND) {
+      ensureScopes()
+      const baseline = baselineScope(message, cwd)
+      if (baseline !== undefined) currentScope = baseline
+      scope = baseline ?? currentScope
+      // A workspace-rules message with no identifiable project cannot be
+      // matched to any saved rule; leave it exactly as the producer sent it.
+      if (scope === undefined) {
+        patched.push(message)
+        continue
+      }
+    }
+    const key = messageKey(message, scope)
     if (key === undefined) {
       patched.push(message)
       continue
@@ -233,9 +378,10 @@ function applyMessages(decision, state) {
     const text = messageText(message)
     if (text !== undefined) {
       const kind = message.source.kind
-      const previous = state.known[key]
-      if (previous === undefined || previous.text !== text || previous.kind !== kind) {
-        state.known[key] = { kind, text }
+      const entryScope = kind === AGENT_INSTRUCTIONS_KIND ? scope : undefined
+      const entry = knownEntry(kind, text, entryScope)
+      if (!sameKnown(state.known[key], entry)) {
+        state.known[key] = entry
         discovered = true
       }
     }
@@ -269,34 +415,19 @@ function applyMessages(decision, state) {
  * The visible text may already carry an override, so a key with a text rule is
  * not re-recorded as the base text.
  */
-function readSurfaceMessages(agent, state) {
+function readSurfaceMessages(ctx, agent, state) {
   const session = agent?.session
   const surface = session?.surface
   if (session === undefined || surface === undefined) return []
-  let snapshot
-  let nodes
-  try {
-    snapshot = session.snapshotEvents()
-    nodes = new Set(surface.nodes)
-  } catch {
-    return []
-  }
-  if (!Array.isArray(snapshot)) return []
+  const scanned = sessionScopes(ctx, agent)
+  if (scanned === undefined) return []
   const found = []
-  for (const event of snapshot) {
-    if (!nodes.has(event.seq) || event.type !== 'user/message') continue
-    let message = event.data?.message
-    try {
-      message = surface.deriveEventMessage(event) ?? message
-    } catch {
-      // Keep the raw record when a projection cannot be derived.
-    }
-    if (message === undefined || message === null) continue
-    const key = messageKey(message)
+  for (const { message, scope } of scanned.entries) {
+    const key = messageKey(message, scope)
     if (key === undefined || hasText(state.messages[key])) continue
     const text = messageText(message)
     if (text === undefined) continue
-    found.push({ key, kind: message.source.kind, text })
+    found.push({ key, kind: message.source.kind, text, scope })
   }
   return found
 }
@@ -314,31 +445,16 @@ function readSurfaceMessages(agent, state) {
  * send the override once per copy, so later copies are emptied and only the
  * first visible one carries the edited text.
  */
-async function patchPublishedMessages(agent, state) {
+async function patchPublishedMessages(ctx, agent, state) {
   const session = agent?.session
   const surface = session?.surface
   if (session === undefined || surface === undefined) return false
-  let snapshot
-  let nodes
-  try {
-    snapshot = session.snapshotEvents()
-    nodes = new Set(surface.nodes)
-  } catch {
-    return false
-  }
-  if (!Array.isArray(snapshot)) return false
+  const scanned = sessionScopes(ctx, agent)
+  if (scanned === undefined) return false
   const patched = new Set()
   let changed = false
-  for (const event of snapshot) {
-    if (!nodes.has(event.seq) || event.type !== 'user/message') continue
-    let message = event.data
-    try {
-      message = surface.deriveEventMessage(event) ?? message
-    } catch {
-      // Keep the raw record when a projection cannot be derived.
-    }
-    if (message === undefined || message === null) continue
-    const key = messageKey(message)
+  for (const { event, message, scope } of scanned.entries) {
+    const key = messageKey(message, scope)
     if (key === undefined) continue
     const rule = state.messages[key]
     const content = Array.isArray(message.content) ? message.content : undefined
@@ -697,8 +813,9 @@ export function apply(ctx) {
       // A scope that refuses the registration keeps the preset's context text.
     }
     let nextDecision = decision
+    const agent = payload?.agent
     try {
-      const applied = applyMessages(decision, state)
+      const applied = applyMessages(decision, state, ctx, agent)
       nextDecision = applied.decision
       if (applied.discovered) {
         // Remembering an injected message is a convenience for the editor; a
@@ -708,7 +825,6 @@ export function apply(ctx) {
     } catch {
       // A malformed rule must not fail the step.
     }
-    const agent = payload?.agent
     if (agent === undefined) return nextDecision
     if (honoredRevision.get(agent) === promptRevision) return nextDecision
     honoredRevision.set(agent, promptRevision)
@@ -716,14 +832,14 @@ export function apply(ctx) {
       // An edit also has to reach messages injected before it was saved; the
       // producer stops re-injecting them, so their published text is the only
       // copy the next request still carries.
-      await patchPublishedMessages(agent, state)
+      await patchPublishedMessages(ctx, agent, state)
     } catch {
       // Rewriting published history is best effort.
     }
     return { ...nextDecision, startsRequestSeries: true }
   }, { prepend: true })
 
-  const describeMessages = () => {
+  const describeMessages = (scope) => {
     // Injected messages have no assembly entry: their text is what the last
     // steps were handed, remembered under `known`. This is what makes the skill
     // catalog editable even though it never appears in the assembly.
@@ -736,17 +852,36 @@ export function apply(ctx) {
       }
     }
     return Object.entries(state.known)
-      .map(([key, known]) => ({
-        name: key,
-        kind: known.kind,
-        text: effective(known.text, state.messages[key]),
-        overridden: hasText(state.messages[key]),
-        enabled: state.messages[key]?.enabled !== false
-      }))
-      .sort((left, right) => left.name.localeCompare(right.name))
+      .filter(([, known]) => {
+        if (known.kind !== AGENT_INSTRUCTIONS_KIND && known.scope === undefined) return true
+        // Workspace rules belong to one project: only show the rules of the
+        // workspace the requested session is actually working in.
+        return scope !== undefined && known.scope !== undefined && sameScope(known.scope, scope)
+      })
+      .map(([key, known]) => {
+        const entry = {
+          name: key,
+          kind: known.kind,
+          text: effective(known.text, state.messages[key]),
+          overridden: hasText(state.messages[key]),
+          enabled: state.messages[key]?.enabled !== false
+        }
+        if (known.scope === undefined) return entry
+        return {
+          ...entry,
+          name: known.kind,
+          key,
+          scope: known.scope,
+          scopeLabel: basename(known.scope) || known.scope
+        }
+      })
+      .sort((left, right) => {
+        const byName = left.name.localeCompare(right.name)
+        return byName !== 0 ? byName : (left.scopeLabel ?? '').localeCompare(right.scopeLabel ?? '')
+      })
   }
 
-  const describe = (assembly, source, error) => {
+  const describe = (assembly, source, error, scope) => {
     // The editor must start from the text that is actually in effect, otherwise
     // saving an already-overridden entry would silently restore the base text.
     const effective = (base, rule) => {
@@ -789,7 +924,7 @@ export function apply(ctx) {
     })
     // Injected messages are remembered per producer, independent of the
     // assembly, so they stay listed even while the Agent is not running.
-    const messages = describeMessages()
+    const messages = describeMessages(scope)
     return { source, sections, contexts, tools, messages, error }
   }
 
@@ -802,10 +937,10 @@ export function apply(ctx) {
     if (agent === undefined) return
     let changed = false
     try {
-      for (const entry of readSurfaceMessages(agent, state)) {
-        const previous = state.known[entry.key]
-        if (previous === undefined || previous.text !== entry.text || previous.kind !== entry.kind) {
-          state.known[entry.key] = { kind: entry.kind, text: entry.text }
+      for (const entry of readSurfaceMessages(ctx, agent, state)) {
+        const next = knownEntry(entry.kind, entry.text, entry.scope)
+        if (!sameKnown(state.known[entry.key], next)) {
+          state.known[entry.key] = next
           changed = true
         }
       }
@@ -827,6 +962,8 @@ export function apply(ctx) {
     const agentId = requested ?? lastAgentId ?? agents.at(-1)?.id
     const agent = agentId === undefined ? undefined : agents.find((candidate) => candidate.id === agentId)
     await rememberSessionMessages(agent)
+    const scannedScope = agent === undefined ? undefined : sessionScopes(ctx, agent)?.scope
+    const scope = scannedScope ?? (agent === undefined ? undefined : sessionCwd(ctx, agent))
 
     let assembly
     let source = 'none'
@@ -852,7 +989,7 @@ export function apply(ctx) {
         sections: [],
         contexts: [],
         tools: [],
-        messages: describeMessages(),
+        messages: describeMessages(scope),
         presets: await listPresets(),
         error
       }
@@ -860,7 +997,7 @@ export function apply(ctx) {
     return {
       ready: true,
       agentId: agent?.id ?? agentId ?? null,
-      ...describe(assembly, source, error),
+      ...describe(assembly, source, error, scope),
       presets: await listPresets()
     }
   }
@@ -888,6 +1025,11 @@ export function apply(ctx) {
     const target = body.target
     if (!TARGETS.includes(target)) throw new Error(`unknown target ${String(target)}`)
     const name = normalizeName(body.name)
+    if (target === 'message'
+      && (name === AGENT_INSTRUCTIONS_KIND || name.startsWith(`${AGENT_INSTRUCTIONS_KIND}:`))
+      && !SCOPED_AGENT_INSTRUCTIONS_KEY.test(name)) {
+      throw new Error('workspace rules must be saved for a specific workspace')
+    }
     const map = target === 'section'
       ? 'sections'
       : target === 'context'

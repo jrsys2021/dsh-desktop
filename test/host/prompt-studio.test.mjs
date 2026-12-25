@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -82,6 +82,9 @@ function createHarness(assembly) {
     },
     agents: {
       list: () => [agent]
+    },
+    workingDirectory: {
+      get: (session) => session?.header?.cwd
     },
     agentPresets: {
       list: async () => [{ id: 'standard', name: 'Standard', order: 1 }],
@@ -539,39 +542,144 @@ describe('prompt studio host', () => {
     expect(harness.definitions.has('harness:identity')).toBe(false)
   })
 
-  it('sends a workspace-rules override once even when it was injected in steps', async () => {
-    const harness = createHarness(BASE)
-    plugin.apply(harness.ctx, {})
-    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
-    await runAssembly(harness, BASE)
-
-    // Workspace rules arrive as the first snapshot and then as change messages,
-    // so the surface holds the same kind several times.
-    const event = (seq, text) => ({
-      type: 'user/message',
-      seq,
-      data: { id: `m-${seq}`, role: 'user', content: [{ type: 'text', text }], source: { kind: 'agent-instructions', form: 'instructions' } }
-    })
+  function workspaceSession(cwd, events) {
     const appended = []
-    const events = [event(5, '# rules v1'), event(6, '# rules v1\n\n## more')]
-    harness.agent.session = {
-      surface: { nodes: [5, 6], deriveEventMessage: (entry) => entry.data },
+    return {
+      appended,
+      header: { cwd },
+      surface: { nodes: events.map((entry) => entry.seq), deriveEventMessage: (entry) => entry.data },
       snapshotEvents: () => events,
       append(type, message, intent) {
         appended.push({ type, message, intent })
       }
     }
+  }
+
+  it('sends a workspace-rules override once even when it was injected in steps', async () => {
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
+    const inventory = harness.routes.get('/api/desktop-prompt-studio/inventory')
+    await runAssembly(harness, BASE)
+
+    // Workspace rules arrive as the first snapshot and then as change messages,
+    // so the surface holds the same kind several times. Both belong to one
+    // project, identified by the baseline's identity and the working directory.
+    const event = (seq, text, baselineIdentity) => ({
+      type: 'user/message',
+      seq,
+      data: {
+        id: `m-${seq}`,
+        role: 'user',
+        content: [{ type: 'text', text }],
+        source: {
+          kind: 'agent-instructions',
+          form: 'instructions',
+          ...baselineIdentity === undefined ? {} : { baseline: true, baselineIdentity }
+        }
+      }
+    })
+    const identity = JSON.stringify({ projectRoot: '.' })
+    const events = [event(5, '# rules v1', identity), event(6, '# rules v1\n\n## more')]
+    harness.agent.session = workspaceSession('/work/app', events)
+
+    const listed = await (await inventory.fetch()).json()
+    const workspaceRule = listed.messages.find((message) => message.kind === 'agent-instructions')
+    expect(workspaceRule).toMatchObject({
+      name: 'agent-instructions',
+      scope: '/work/app',
+      scopeLabel: 'app',
+      text: '# rules v1\n\n## more'
+    })
+    expect(workspaceRule.key).toMatch(/^agent-instructions:[0-9a-f]{16}$/)
+
+    // The legacy unscoped name is refused: a workspace rule must name its project.
+    const unscoped = await rule.fetch(new Request(`http://x${rule.path}`, {
+      method: 'POST',
+      body: JSON.stringify({ target: 'message', name: 'agent-instructions', rule: { text: '中文规则' } })
+    }))
+    expect(unscoped.status).toBe(400)
 
     await (await rule.fetch(new Request(`http://x${rule.path}`, {
       method: 'POST',
-      body: JSON.stringify({ target: 'message', name: 'agent-instructions', rule: { text: '中文规则' } })
+      body: JSON.stringify({ target: 'message', name: workspaceRule.key, rule: { text: '中文规则' } })
     }))).json()
     await runPreStep(harness, { kind: 'enter', messages: [] })
 
-    expect(appended.map((entry) => entry.intent.surfaceOp.startSeq)).toEqual([5, 6])
-    expect(appended[0].message.content[0].text).toBe('中文规则')
+    expect(harness.agent.session.appended.map((entry) => entry.intent.surfaceOp.startSeq)).toEqual([5, 6])
+    expect(harness.agent.session.appended[0].message.content[0].text).toBe('中文规则')
     // The later copy is emptied instead of repeating the same text.
-    expect(appended[1].message.content).toEqual([])
+    expect(harness.agent.session.appended[1].message.content).toEqual([])
+  })
+
+  it('keeps workspace rules scoped to their own project', async () => {
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
+    const inventory = harness.routes.get('/api/desktop-prompt-studio/inventory')
+    await runAssembly(harness, BASE)
+
+    const identity = JSON.stringify({ projectRoot: '.' })
+    const baseline = (seq, text) => ({
+      type: 'user/message',
+      seq,
+      data: {
+        id: `m-${seq}`,
+        role: 'user',
+        content: [{ type: 'text', text }],
+        source: { kind: 'agent-instructions', form: 'instructions', baseline: true, baselineIdentity: identity }
+      }
+    })
+    harness.agent.session = workspaceSession('/work/app', [baseline(1, '# app rules')])
+    const first = await (await inventory.fetch()).json()
+    const appRule = first.messages.find((message) => message.kind === 'agent-instructions')
+    expect(appRule.scope).toBe('/work/app')
+
+    const saved = await rule.fetch(new Request(`http://x${rule.path}`, {
+      method: 'POST',
+      body: JSON.stringify({ target: 'message', name: appRule.key, rule: { text: '应用规则' } })
+    }))
+    expect(saved.status).toBe(200)
+
+    // A different project has its own baseline and must not inherit that rule.
+    harness.agent.session = workspaceSession('/work/other', [baseline(2, '# other rules')])
+    const decision = await runPreStep(harness, {
+      kind: 'enter',
+      messages: [baseline(2, '# other rules').data]
+    })
+    expect(decision.messages[0].content[0].text).toBe('# other rules')
+
+    const second = await (await inventory.fetch()).json()
+    const otherRule = second.messages.find((message) => message.kind === 'agent-instructions')
+    expect(otherRule.scope).toBe('/work/other')
+    expect(otherRule.key).not.toBe(appRule.key)
+    expect(otherRule.text).toBe('# other rules')
+    expect(otherRule.overridden).toBe(false)
+  })
+
+  it('ignores legacy unscoped workspace-rules overrides', async () => {
+    await writeFile(join(home, '.desktop-prompt-studio.json'), JSON.stringify({
+      schemaVersion: 1,
+      messages: { 'agent-instructions': { text: '旧规则' } },
+      known: { 'agent-instructions': { kind: 'agent-instructions', text: '# old rules' } }
+    }))
+    const harness = createHarness(BASE)
+    plugin.apply(harness.ctx, {})
+    await runAssembly(harness, BASE)
+    const identity = JSON.stringify({ projectRoot: '.' })
+    const message = {
+      id: 'm-1',
+      role: 'user',
+      content: [{ type: 'text', text: '# current rules' }],
+      source: { kind: 'agent-instructions', form: 'instructions', baseline: true, baselineIdentity: identity }
+    }
+    harness.agent.session = workspaceSession('/work/app', [{ type: 'user/message', seq: 1, data: message }])
+    const decision = await runPreStep(harness, { kind: 'enter', messages: [message] })
+    expect(decision.messages[0].content[0].text).toBe('# current rules')
+
+    const listed = await (await harness.routes.get('/api/desktop-prompt-studio/inventory').fetch()).json()
+    expect(listed.messages.filter((entry) => entry.kind === 'agent-instructions')).toHaveLength(1)
+    expect(listed.messages[0]).toMatchObject({ name: 'agent-instructions', text: '# current rules', scope: '/work/app' })
   })
 
   it('answers with an error payload instead of failing the request', async () => {
