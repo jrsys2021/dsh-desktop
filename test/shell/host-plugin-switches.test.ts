@@ -31,8 +31,7 @@ describe('Desktop built-in plugin switches', () => {
       'dsh-desktop-workbenches',
       'dsh-desktop-market-installer',
       'dsh-desktop-office',
-      'dsh-ppt-composer',
-      'dsh-desktop-llm-trace'
+      'dsh-ppt-composer'
     ])
     expect(snapshot.entries.every(entry => entry.enabled && entry.loaded)).toBe(true)
     expect(snapshot.entries.find(entry => entry.name === 'dsh-desktop-office')?.description).toBe('Office tools')

@@ -60,11 +60,6 @@
       config:
         root: !!js dshHomePath('kimi-ppt')
 
-    # Live trace of model requests, token streams and raw provider HTTP.
-    # Recording is off at every start and kept only in Host memory.
-    - id: dsh-desktop-llm-trace
-      name: dsh-desktop-llm-trace
-
 # Harness creates the full Cordis HMR service after boot when no `hmr` service
 # exists, and that service throws without Node's internal module loader —
 # which a packaged Electron app cannot provide, so every signed macOS launch

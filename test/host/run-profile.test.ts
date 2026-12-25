@@ -37,7 +37,6 @@ const DESKTOP_ENABLED_PLUGINS: readonly string[] = [
   'include:deliverable-file-references',
   'include:directory-picker',
   'include:dsh-desktop-client-ui',
-  'include:dsh-desktop-llm-trace',
   'include:dsh-desktop-market-installer',
   'include:dsh-desktop-office',
   'include:dsh-desktop-workbenches',
@@ -390,7 +389,7 @@ function expectEnabledBoundaries(ids: readonly string[] | undefined, mode: 'desk
   expect(ids.filter(id => id === 'include:skill-office')).toHaveLength(1)
   expect(ids.filter(id => id === 'include:workspace-dependencies')).toHaveLength(mode === 'desktop' ? 1 : 0)
   expect(ids.filter(id => id.includes('cua') || id.includes('chat-import'))).toEqual([])
-  for (const id of ['include:dsh-desktop-office', 'include:dsh-ppt-composer', 'include:dsh-desktop-workbenches', 'include:dsh-desktop-market-installer', 'include:dsh-desktop-llm-trace']) {
+  for (const id of ['include:dsh-desktop-office', 'include:dsh-ppt-composer', 'include:dsh-desktop-workbenches', 'include:dsh-desktop-market-installer']) {
     expect(ids.includes(id)).toBe(mode === 'desktop')
   }
   expect(ids).toContain('include:dsh-desktop-client-ui')
@@ -455,7 +454,6 @@ it('boots runProfile on a temporary home and redirects the authenticated documen
     const injections = JSON.stringify(ready.injections)
     expect(injections).toContain('dsh-desktop-office')
     expect(injections).toContain('dsh-ppt-composer')
-    expect(injections).toContain('dsh-desktop-llm-trace')
     expectEnabledBoundaries(ready.enabledPlugins, 'desktop')
     expect(ready.enabledPlugins).toEqual(expectedEnabledPlugins(DESKTOP_ENABLED_PLUGINS))
   } finally {
@@ -487,7 +485,6 @@ it('boots safe mode without creating the shared profile modules directory', asyn
     const injections = JSON.stringify(ready.injections)
     expect(injections).not.toContain('dsh-desktop-office')
     expect(injections).not.toContain('dsh-ppt-composer')
-    expect(injections).not.toContain('dsh-desktop-llm-trace')
     expectEnabledBoundaries(ready.enabledPlugins, 'safe')
     expect(ready.enabledPlugins).toEqual(expectedEnabledPlugins(SAFE_MODE_ENABLED_PLUGINS))
   } finally {

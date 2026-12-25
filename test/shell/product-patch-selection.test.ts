@@ -101,8 +101,7 @@ describe('explicit Desktop product plugin selection', () => {
         'dsh-desktop-workbenches',
         'dsh-desktop-market-installer',
         'dsh-desktop-office',
-        'dsh-ppt-composer',
-        'dsh-desktop-llm-trace'
+        'dsh-ppt-composer'
       ])
       const disabledHostPlugins = ['dsh-desktop-office', 'dsh-desktop-enterprise', 'dsh-desktop-client-ui']
       const normal = await writeDesktopProductPatch(home, 'desktop', declared, { disabledHostPlugins })
@@ -112,8 +111,7 @@ describe('explicit Desktop product plugin selection', () => {
         '@example/desktop-plugin',
         'dsh-desktop-workbenches',
         'dsh-desktop-market-installer',
-        'dsh-ppt-composer',
-        'dsh-desktop-llm-trace'
+        'dsh-ppt-composer'
       ])
       // The web app mounts the official Office skills independently of the
       // desktop Office plugin; switching Office off has to disable that row too.

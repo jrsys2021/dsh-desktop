@@ -289,7 +289,6 @@
     "@deepseek-ai/schemastery": "3.19.0",
     "dsh-desktop-client-ui": "file:packages/dsh-desktop-client-ui",
     "dsh-desktop-hmr-fallback": "file:packages/dsh-desktop-hmr-fallback",
-    "dsh-desktop-llm-trace": "file:packages/dsh-desktop-llm-trace",
     "dsh-desktop-log-bridge": "file:packages/dsh-desktop-log-bridge",
     "dsh-desktop-market-installer": "file:packages/dsh-desktop-market-installer",
     "dsh-desktop-office": "file:packages/dsh-desktop-office",

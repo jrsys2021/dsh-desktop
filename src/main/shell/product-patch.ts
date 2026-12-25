@@ -73,11 +73,6 @@ function desktopNormalRows(): DesktopInsertRow[] {
       id: 'dsh-ppt-composer',
       name: 'dsh-ppt-composer',
       config: { root: jsExpr("dshHomePath('kimi-ppt')") }
-    },
-    // Model call trace: off at every start, in-memory only.
-    {
-      id: 'dsh-desktop-llm-trace',
-      name: 'dsh-desktop-llm-trace'
     }
   ]
 }
