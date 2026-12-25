@@ -198,6 +198,72 @@ describe('prompt studio host', () => {
     expect(restored.sections[0].text).toBe('base identity')
   })
 
+  it('renders the complete prompt from effective rules and latest injection order', async () => {
+    const assembly = {
+      sections: [
+        { name: 'harness:identity', order: -1000, text: 'identity for {{model}}' },
+        { name: 'tool:bash', order: 1000, text: '' }
+      ],
+      contexts: [
+        { name: 'working-directory', order: 100, text: '{{cwd}}', required: true },
+        { name: 'time-context', order: 200, text: '2026-12-25' }
+      ],
+      tools: [{ name: 'bash', description: 'Run a command', parameters: { type: 'object' } }],
+      variables: { model: 'deepseek', cwd: 'C:\\work' }
+    }
+    const harness = createHarness(assembly)
+    plugin.apply(harness.ctx, {})
+    const rule = harness.routes.get('/api/desktop-prompt-studio/rule')
+    const inventory = harness.routes.get('/api/desktop-prompt-studio/inventory')
+    const post = (body) => rule.fetch(new Request(`http://x${rule.path}`, { method: 'POST', body: JSON.stringify(body) }))
+    await runAssembly(harness, assembly)
+
+    const userMessage = { id: 'm-user', role: 'user', content: [{ type: 'text', text: 'fix it' }], source: { kind: 'user' } }
+    const catalog = {
+      id: 'm-catalog',
+      role: 'user',
+      content: [{ type: 'text', text: '<system-reminder>catalog</system-reminder>' }],
+      source: { kind: 'skill-catalog', form: 'catalog', entries: [] }
+    }
+    const goal = {
+      id: 'm-goal',
+      role: 'user',
+      content: [{ type: 'text', text: '<goal>ship it</goal>' }],
+      source: { kind: 'goal' }
+    }
+    // The inventory sorts messages by name (`goal` before `skill-catalog`);
+    // the preview must retain the order the step actually hands to the loop.
+    await runPreStep(harness, { kind: 'enter', messages: [userMessage, catalog, goal] })
+
+    const listed = await (await inventory.fetch()).json()
+    expect(listed.preview.system).toBe('identity for deepseek')
+    expect(listed.preview.tools).toEqual([{ name: 'bash', description: 'Run a command', parameters: { type: 'object' } }])
+    expect(listed.preview.context).toBe(
+      'Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\nC:\\work\n\n2026-12-25'
+    )
+    expect(listed.preview.messages.map((message) => message.name)).toEqual(['skill-catalog', 'goal'])
+
+    await post({ target: 'section', name: 'harness:identity', rule: { text: 'edited {{model}}' } })
+    await post({ target: 'context', name: 'working-directory', enabled: false })
+    await post({ target: 'tool', name: 'bash', rule: { text: 'custom description' } })
+    await post({ target: 'tool', name: 'bash', enabled: false })
+    await post({ target: 'message', name: 'skill-catalog', rule: { text: '<system-reminder>edited</system-reminder>' } })
+    await post({ target: 'message', name: 'goal', enabled: false })
+
+    const overridden = await (await inventory.fetch()).json()
+    expect(overridden.preview.system).toBe('edited deepseek')
+    expect(overridden.preview.context).toBe(
+      'Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\n2026-12-25'
+    )
+    // Disabling a tool description falls back to the preset text; the tool itself stays in the request.
+    expect(overridden.preview.tools[0].description).toBe('Run a command')
+    expect(overridden.preview.messages).toEqual([{
+      name: 'skill-catalog',
+      kind: 'skill-catalog',
+      text: '<system-reminder>edited</system-reminder>'
+    }])
+  })
+
   it('switches a section, context or tool off and back on', async () => {
     const harness = createHarness(BASE)
     plugin.apply(harness.ctx, {})

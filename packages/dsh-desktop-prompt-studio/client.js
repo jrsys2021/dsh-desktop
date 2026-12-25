@@ -14,6 +14,7 @@ window.__ModuleLoader__.load({
     const STYLE_ID = 'dsh-desktop-prompt-studio-style'
 
     const TABS = [
+      { id: 'prompt', label: 'tabsPrompt' },
       { id: 'identity', label: 'tabsIdentity' },
       { id: 'policy', label: 'tabsPolicy' },
       { id: 'tool', label: 'tabsTool' },
@@ -79,6 +80,12 @@ window.__ModuleLoader__.load({
       .dshPsCardTitle{display:flex;align-items:center;gap:8px}
       .dshPsCardName{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary);line-height:20px}
       .dshPsCardBody{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);white-space:pre-wrap;word-break:break-word}
+      .dshPsPre{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto;border:1px solid var(--dsw-alias-border-secondary);border-radius:8px;background:var(--dsw-alias-bg-base,var(--dsw-alias-bg-layer-1));padding:10px}
+      .dshPsTool{display:flex;flex-direction:column;gap:6px}
+      .dshPsTool+.dshPsTool{border-top:1px solid var(--dsw-alias-border-secondary);padding-top:10px}
+      .dshPsDetails{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+      .dshPsDetails summary{cursor:pointer}
+      .dshPsDetails .dshPsPre{margin-top:6px}
       @media (prefers-reduced-motion:reduce){.dshPsTab{transition:none}}
     `
 
@@ -184,7 +191,7 @@ window.__ModuleLoader__.load({
       const [data, setData] = useState(null)
       const [loading, setLoading] = useState(true)
       const [error, setError] = useState(false)
-      const [tab, setTab] = useState('identity')
+      const [tab, setTab] = useState('prompt')
       const [editing, setEditing] = useState(null)
       const [draft, setDraft] = useState('')
       const [saving, setSaving] = useState(false)
@@ -310,6 +317,86 @@ window.__ModuleLoader__.load({
         )
       } else if (!ready) {
         body = React.createElement('p', { className: 'dshPsNote' }, t('waitingForAssembly'))
+      } else if (tab === 'prompt') {
+        const preview = data.preview ?? null
+        if (preview === null) {
+          body = React.createElement('p', { className: 'dshPsNote' }, t('waitingForAssembly'))
+        } else if (typeof preview.error === 'string' && preview.error.length > 0) {
+          body = React.createElement('p', { className: 'dshPsStatus dshPsError', role: 'alert' }, `${t('previewFailed')} ${preview.error}`)
+        } else {
+          const tools = Array.isArray(preview.tools) ? preview.tools : []
+          const messages = Array.isArray(preview.messages) ? preview.messages : []
+          const empty = (text) => React.createElement('p', { className: 'dshPsNote' }, text)
+          body = React.createElement(
+            'div',
+            { className: 'dshPsRoot' },
+            React.createElement('p', { className: 'dshPsNote' }, t('previewHint')),
+            React.createElement(
+              'section',
+              { className: 'dshPsCard' },
+              React.createElement('div', { className: 'dshPsCardTitle' }, React.createElement('span', { className: 'dshPsCardName' }, t('previewSystem'))),
+              preview.system ? React.createElement('pre', { className: 'dshPsPre' }, preview.system) : empty(t('previewEmpty'))
+            ),
+            React.createElement(
+              'section',
+              { className: 'dshPsCard' },
+              React.createElement(
+                'div',
+                { className: 'dshPsCardTitle' },
+                React.createElement('span', { className: 'dshPsCardName' }, t('previewTools')),
+                React.createElement('span', { className: 'dshPsChip' }, String(tools.length))
+              ),
+              tools.length === 0
+                ? empty(t('previewNoTools'))
+                : tools.map((tool) => React.createElement(
+                    'div',
+                    { key: tool.name, className: 'dshPsTool' },
+                    React.createElement('span', { className: 'dshPsName' }, tool.name),
+                    tool.description ? React.createElement('pre', { className: 'dshPsPre' }, tool.description) : empty(t('previewEmpty')),
+                    tool.parameters
+                      ? React.createElement(
+                          'details',
+                          { className: 'dshPsDetails' },
+                          React.createElement('summary', {}, t('previewParameters')),
+                          React.createElement('pre', { className: 'dshPsPre' }, JSON.stringify(tool.parameters, null, 2))
+                        )
+                      : null
+                  ))
+            ),
+            React.createElement(
+              'section',
+              { className: 'dshPsCard' },
+              React.createElement('div', { className: 'dshPsCardTitle' }, React.createElement('span', { className: 'dshPsCardName' }, t('previewContext'))),
+              preview.context ? React.createElement('pre', { className: 'dshPsPre' }, preview.context) : empty(t('previewEmpty'))
+            ),
+            React.createElement(
+              'section',
+              { className: 'dshPsCard' },
+              React.createElement(
+                'div',
+                { className: 'dshPsCardTitle' },
+                React.createElement('span', { className: 'dshPsCardName' }, t('previewMessages')),
+                React.createElement('span', { className: 'dshPsChip' }, String(messages.length))
+              ),
+              messages.length === 0
+                ? empty(t('previewNoMessages'))
+                : messages.map((message, index) => React.createElement(
+                    'div',
+                    { key: `${message.name}-${index}`, className: 'dshPsTool' },
+                    React.createElement(
+                      'div',
+                      { className: 'dshPsRowHead' },
+                      React.createElement('span', { className: 'dshPsName' }, message.name),
+                      message.kind && message.kind !== message.name
+                        ? React.createElement('span', { className: 'dshPsChip' }, OWNERS[message.kind] !== undefined ? t(OWNERS[message.kind]) : message.kind)
+                        : null,
+                      message.scopeLabel ? React.createElement('span', { className: 'dshPsChip' }, message.scopeLabel) : null
+                    ),
+                    message.text ? React.createElement('pre', { className: 'dshPsPre' }, message.text) : empty(t('previewEmpty'))
+                  ))
+            )
+          )
+        }
       } else if (tab === 'agent') {
         const presets = Array.isArray(data.presets) ? data.presets : []
         body = presets.length === 0
@@ -439,6 +526,7 @@ window.__ModuleLoader__.load({
     const zh = {
       nav: '提示词',
       intro: '列出当前 Agent 实际组装的提示词内容。选择一项即可编辑文本并保存；保存的是覆盖规则，不修改任何内置源码。',
+      tabsPrompt: '完整提示词',
       tabsIdentity: '身份与人格',
       tabsPolicy: '行为与策略',
       tabsTool: '工具描述',
@@ -485,12 +573,23 @@ window.__ModuleLoader__.load({
       presetDefault: '默认',
       presetsHint: '预设定义 Agent 的工具与提示词组成，来自 YAML 组合而非运行时可写配置，因此这里只读展示。要改变某段提示词，请回到对应分类编辑该段落。',
       applyHint: '覆盖保存在 Harness 数据目录的 .desktop-prompt-studio.json，随应用升级保留；恢复默认会删除对应覆盖规则。',
+      previewHint: '这是按当前覆盖规则渲染、即将发送给模型的完整提示词内容（不包含对话历史和用户输入）：系统提示词、工具定义、运行时上下文与注入消息。',
+      previewSystem: '系统提示词',
+      previewTools: '工具定义',
+      previewContext: '运行时上下文',
+      previewMessages: '注入消息',
+      previewEmpty: '（空）',
+      previewNoTools: '没有工具。',
+      previewNoMessages: '当前步骤没有注入消息。',
+      previewParameters: '参数 Schema',
+      previewFailed: '无法渲染完整提示词：',
       agentHint: '当前展示的会话：'
     }
 
     const en = {
       nav: 'Prompts',
       intro: 'Lists the prompt content this Agent actually assembles. Pick an entry to edit its text and save; the save stores an override rule and never rewrites built-in sources.',
+      tabsPrompt: 'Complete prompt',
       tabsIdentity: 'Identity',
       tabsPolicy: 'Behavior',
       tabsTool: 'Tool descriptions',
@@ -537,6 +636,16 @@ window.__ModuleLoader__.load({
       presetDefault: 'default',
       presetsHint: 'A preset defines the tools and prompt composition of an Agent. It comes from a YAML composition rather than writable runtime configuration, so this view is read-only. To change a text, edit that entry in its category.',
       applyHint: 'Overrides are stored in .desktop-prompt-studio.json under the Harness data directory and survive app upgrades. Restoring the default deletes that override.',
+      previewHint: 'The complete prompt content that will be sent to the model under the current rules (conversation history and user input excluded): system prompt, tool definitions, runtime context and injected messages.',
+      previewSystem: 'System prompt',
+      previewTools: 'Tool definitions',
+      previewContext: 'Runtime context',
+      previewMessages: 'Injected messages',
+      previewEmpty: '(empty)',
+      previewNoTools: 'No tools.',
+      previewNoMessages: 'This step injects no messages.',
+      previewParameters: 'Parameter schema',
+      previewFailed: 'Could not render the complete prompt:',
       agentHint: 'Showing session:'
     }
 

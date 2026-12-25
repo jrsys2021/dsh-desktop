@@ -31,6 +31,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
+import { joinContextSections, renderContextSections, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 
 export const name = 'dsh-desktop-prompt-studio'
 
@@ -342,9 +343,10 @@ function overrideMessage(message, rule) {
  */
 function applyMessages(decision, state, ctx, agent) {
   const messages = decision?.messages
-  if (!Array.isArray(messages) || messages.length === 0) return { decision, discovered: false }
+  if (!Array.isArray(messages) || messages.length === 0) return { decision, discovered: false, order: [] }
   let discovered = false
   let changed = false
+  const order = []
   const patched = []
   let cwd
   let currentScope
@@ -375,6 +377,7 @@ function applyMessages(decision, state, ctx, agent) {
       patched.push(message)
       continue
     }
+    order.push(key)
     const text = messageText(message)
     if (text !== undefined) {
       const kind = message.source.kind
@@ -402,8 +405,8 @@ function applyMessages(decision, state, ctx, agent) {
     changed = true
     patched.push(next)
   }
-  if (!changed) return { decision, discovered }
-  return { decision: { ...decision, messages: patched }, discovered }
+  if (!changed) return { decision, discovered, order }
+  return { decision: { ...decision, messages: patched }, discovered, order }
 }
 
 /**
@@ -534,6 +537,8 @@ function applyOverrides(assembly, state) {
 export function apply(ctx) {
   let state = emptyState()
   const captures = new Map()
+  /** Injection order of the latest step, so the preview follows the request rather than the sorted inventory. */
+  const lastInjected = new Map()
   let lastAgentId
   /** Changes on every save; an Agent that has not seen the value yet restarts its series. */
   let promptRevision = 0
@@ -817,6 +822,7 @@ export function apply(ctx) {
     try {
       const applied = applyMessages(decision, state, ctx, agent)
       nextDecision = applied.decision
+      if (agent !== undefined) lastInjected.set(agent.id, applied.order)
       if (applied.discovered) {
         // Remembering an injected message is a convenience for the editor; a
         // failed write must not break the step the Agent is already running.
@@ -929,6 +935,83 @@ export function apply(ctx) {
   }
 
   /**
+   * Build the read-only complete prompt preview. It uses the same view as the
+   * inventory (effective rules) and upstream renderers, so interpolation and
+   * blank-line placement match what the loop sends. Disabled entries are
+   * omitted; a disabled tool keeps the preset description just like the real
+   * request. `lastInjected` restores the injection order of the latest step,
+   * which the sorted inventory loses.
+   */
+  const renderPreview = (assembly, described, agentId) => {
+    const sectionByName = new Map((assembly.sections ?? []).map((section) => [section.name, section]))
+    const contextByName = new Map((assembly.contexts ?? []).map((context) => [context.name, context]))
+    const effectiveAssembly = {
+      ...assembly,
+      variables: assembly.variables ?? {},
+      sections: described.sections
+        .filter((section) => section.enabled)
+        .map((section) => {
+          const source = sectionByName.get(section.name)
+          return {
+            name: section.name,
+            text: section.text,
+            ...source?.interpolate === undefined ? {} : { interpolate: source.interpolate }
+          }
+        }),
+      contexts: described.contexts
+        .filter((context) => context.enabled)
+        .map((context) => {
+          const source = contextByName.get(context.name)
+          return {
+            name: context.name,
+            text: context.text,
+            ...source?.interpolate === undefined ? {} : { interpolate: source.interpolate }
+          }
+        })
+    }
+    try {
+      const byKey = new Map(described.messages.map((message) => [message.key ?? message.name, message]))
+      const orderedKeys = agentId === null || agentId === undefined ? undefined : lastInjected.get(agentId)
+      const messages = []
+      const seen = new Set()
+      const append = (message) => {
+        if (message === undefined || message.enabled === false || seen.has(message.key ?? message.name)) return
+        seen.add(message.key ?? message.name)
+        messages.push({
+          name: message.name,
+          kind: message.kind,
+          text: message.text,
+          ...message.scopeLabel === undefined ? {} : { scopeLabel: message.scopeLabel }
+        })
+      }
+      if (orderedKeys === undefined) {
+        for (const message of described.messages) append(message)
+      } else {
+        for (const key of orderedKeys) append(byKey.get(key))
+      }
+      return {
+        system: renderPrompt(effectiveAssembly),
+        tools: described.tools.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          parameters: tool.parameters
+        })),
+        context: joinContextSections(renderContextSections(effectiveAssembly)),
+        messages,
+        error: null
+      }
+    } catch (failure) {
+      return {
+        system: '',
+        tools: [],
+        context: '',
+        messages: [],
+        error: failure instanceof Error ? failure.message : String(failure)
+      }
+    }
+  }
+
+  /**
    * Merge the injected messages still visible in the Agent's session surface:
    * a resumed conversation already holds its skill catalog in the log, and its
    * producer will not publish it again until the catalog changes.
@@ -982,6 +1065,7 @@ export function apply(ctx) {
       }
     }
     if (assembly === undefined) {
+      const messages = describeMessages(scope)
       return {
         ready: false,
         source,
@@ -989,15 +1073,18 @@ export function apply(ctx) {
         sections: [],
         contexts: [],
         tools: [],
-        messages: describeMessages(scope),
+        messages,
+        preview: null,
         presets: await listPresets(),
         error
       }
     }
+    const described = describe(assembly, source, error, scope)
     return {
       ready: true,
       agentId: agent?.id ?? agentId ?? null,
-      ...describe(assembly, source, error, scope),
+      ...described,
+      preview: renderPreview(assembly, described, agent?.id ?? agentId),
       presets: await listPresets()
     }
   }
