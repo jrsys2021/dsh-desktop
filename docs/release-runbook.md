@@ -27,6 +27,18 @@ The `Release desktop installers` Run workflow form has five inputs:
 
 Official releases still start by pushing a `v*` tag. The form is not an alternative to creating the official tag. `target` is honored: macOS-only runs do not build Windows and Windows-only runs do not build macOS.
 
+## Local release helper
+
+`scripts/release/release.mjs` 自动递增 `patch` 版本并同步 `package-lock.json`：
+
+```bash
+npm run release -- local    # 生成 Linux .deb，保留未提交的版本修改
+npm run release -- publish  # 校验后打包、提交版本、打 v* tag 并 push 触发 CI
+npm run release -- publish --dry-run
+```
+
+`publish` 要求当前在干净工作区的 `main` 分支，会先运行 `typecheck`、全量测试和本地 Linux 打包，再提交 `package.json` / `package-lock.json` 并推送 `main` 与 `v*` tag。正式发布仍按本文件后续流程等待飞书人工确认。
+
 The former `signed_version`, `prerelease_tag` and `release_tag` fields are now `version`; `unsigned_run_id` is now `source_run_id`. Update saved CLI/API dispatch commands accordingly. The four `windows_*` diagnostic booleans are replaced by `checks=extended`; individual diagnostic toggles are no longer exposed.
 
 Popup generation and Chinese-to-English translation use Copilot `--available-tools=` (empty tool list) and `--disable-builtin-mcps`. A bare `--deny-tool '*'` is rejected by Copilot CLI 1.0.105 before model execution.
