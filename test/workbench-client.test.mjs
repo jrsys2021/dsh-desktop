@@ -3093,6 +3093,7 @@ describe('workbench market screenshot and metadata display', () => {
     expect(service.packageEvidence).toEqual({ helper: { origin: 'market' } })
     expect(service.native).toMatchObject({ status: 'ready', bundles: { helper: { enabled: false } }, plugins: [{ id: 'helper:main', name: 'helper' }] })
     expect(ctx.remote.pluginManager.listBundles).toHaveBeenCalledOnce()
+    expect(ctx.remote.pluginManager.listBundles).toHaveBeenCalledWith({})
     expect(ctx.remote.pluginManager.listPlugins).toHaveBeenCalledOnce()
   })
 

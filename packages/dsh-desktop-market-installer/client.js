@@ -192,7 +192,7 @@ window.__ModuleLoader__.load({
         if (disposed) return
         const current = ++ticket
         try {
-          const bundles = unwrap(await ctx.remote.pluginManager.listBundles())
+          const bundles = unwrap(await ctx.remote.pluginManager.listBundles({}))
           if (!Array.isArray(bundles)) throw new Error('Invalid plugin inventory')
           if (disposed || current !== ticket) return
           const bundle = bundles.find(item => item?.name === MARKET_PACKAGE)

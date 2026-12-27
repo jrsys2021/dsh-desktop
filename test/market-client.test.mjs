@@ -214,6 +214,7 @@ describe('recommended market ordinary PluginManager client', () => {
     expect(app.manager.removeBundle).toHaveBeenCalledExactlyOnceWith('dshmarket')
     pending.resolve(); await removing
     expect(app.controller.getSnapshot().status.application).toBe('restart-required')
+    expect(app.manager.listBundles.mock.calls.every(call => JSON.stringify(call) === '[{}]')).toBe(true)
     expect(uninstallMarket).not.toHaveBeenCalled()
     app.dispose()
   })
