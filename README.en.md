@@ -104,7 +104,7 @@ open -a "DSH Desktop" --args --safe-mode
 | macOS Intel | Signed and notarized DMG/ZIP | Supported |
 | Windows x64 | Code-signed NSIS installer | Supported |
 | Windows ARM64 | — | Not currently supported |
-| Linux | — | Not currently supported |
+| Linux x64 | Unsigned .deb package | Supported (no in-app auto-update) |
 
 Harness includes target-native dependencies, so every release artifact is built on the matching operating system and architecture.
 

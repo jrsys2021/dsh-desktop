@@ -34,7 +34,7 @@ class SourceTests(unittest.TestCase):
         return validate_source(self.repo, self.tag, '42', self.api)
 
     def test_failed_publish_with_successful_builds_is_accepted(self):
-        self.assertEqual(self.validate(), {'sha': self.sha, 'artifact_ids': '1,2,3',
+        self.assertEqual(self.validate(), {'sha': self.sha, 'artifact_ids': '1,2,3,4',
                                           'source_run_id': '42', 'release_tag': self.tag})
 
     def test_annotated_tag_is_peeled(self):
@@ -84,7 +84,7 @@ class SourceTests(unittest.TestCase):
         first = copy.deepcopy(self.artifacts)
         self.artifacts = [{'name': f'irrelevant-{i}'} for i in range(100)]
         self.paths[base + '2'] = lambda: {'artifacts': first}
-        self.assertEqual(self.validate()['artifact_ids'], '1,2,3')
+        self.assertEqual(self.validate()['artifact_ids'], '1,2,3,4')
         with self.assertRaises(RuntimeError):
             validate_source(self.repo, self.tag, '42', lambda _: (_ for _ in ()).throw(RuntimeError('API unavailable')))
 

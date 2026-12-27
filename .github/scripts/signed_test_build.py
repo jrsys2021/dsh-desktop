@@ -35,13 +35,20 @@ INSTALLERS = {
         ("macOS Intel", "dsh-desktop-mac-x64.dmg"),
     ],
     "windows": [("Windows x64", "dsh-desktop-windows-x64-setup.exe")],
+    "linux": [("Linux x64", "dsh-desktop-linux-amd64-{version}.deb")],
 }
 
 
-def installer_paths(directory: Path, target: str, prefix: str = "dsh-desktop") -> list[tuple[str, Path]]:
+def installer_paths(directory: Path, target: str, version: str, prefix: str = "dsh-desktop") -> list[tuple[str, Path]]:
     prefix = artifact_prefix(prefix)
-    platforms = ["macos", "windows"] if target == "all" else [target]
-    installers = [(label, directory / (prefix + name[len("dsh-desktop"):])) for platform in platforms for label, name in INSTALLERS[platform]]
+    if not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", version):
+        raise ValueError("installer version must be a non-v semver")
+    platforms = ["macos", "windows", "linux"] if target == "all" else [target]
+    installers = [
+        (label, directory / (prefix + name[len("dsh-desktop"):].format(version=version)))
+        for platform in platforms
+        for label, name in INSTALLERS[platform]
+    ]
     for _, file in installers:
         if not file.is_file() or file.stat().st_size == 0:
             raise ValueError(f"Missing or empty signed installer: {file.name}")
@@ -169,7 +176,7 @@ def build_notification(version: str, installers: list[tuple[str, Path]], repo_id
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, required=True)
-    parser.add_argument("--target", choices=["all", "macos", "windows"], required=True)
+    parser.add_argument("--target", choices=["all", "macos", "windows", "linux"], required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--artifact-prefix", type=artifact_prefix, default="dsh-desktop")
@@ -181,7 +188,7 @@ def main() -> None:
     webhook = os.environ["FEISHU_RELEASE_WEBHOOK"]
     if not token or not webhook:
         raise ValueError("ModelScope token and Feishu webhook are required for signed test builds")
-    installers = installer_paths(args.directory, args.target, args.artifact_prefix)
+    installers = installer_paths(args.directory, args.target, args.version, args.artifact_prefix)
     repository_url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
     changes = build_test_changes(repository_url)
     changes_file = args.directory / "test-changes.md"

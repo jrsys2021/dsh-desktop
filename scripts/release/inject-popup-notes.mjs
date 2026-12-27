@@ -29,7 +29,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const approved = JSON.parse(await readFile('.github/release-artifacts/approved-popup.json', 'utf8'))
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
   // Validate both documents before modifying either. Archive and latest receive identical metadata.
-  const paths = ['release-assets/latest.yml', 'release-assets/latest-mac.yml']
+  const paths = ['release-assets/latest.yml', 'release-assets/latest-linux.yml', 'release-assets/latest-mac.yml']
   const results = await Promise.all(paths.map(async path => stringify(injectPopupNotes(parse(await readFile(path, 'utf8')), approved, process.env, date))))
   for (const [index, path] of paths.entries()) await writeFile(path, results[index])
 }

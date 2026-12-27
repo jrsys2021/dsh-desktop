@@ -12,7 +12,7 @@ function enabled(job, inputs = {}, results = {}, ref = 'refs/heads/main', event 
   return runInNewContext(expression, {
     github: { event_name: event, ref },
     inputs: { mode: 'development', target: 'all', version: '', ...inputs },
-    needs: Object.fromEntries(['validate-dispatch', 'macos', 'windows-x64', 'sign-windows'].map(name =>
+    needs: Object.fromEntries(['validate-dispatch', 'macos', 'windows-x64', 'linux-x64', 'sign-windows'].map(name =>
       [name, { result: results[name] ?? 'success' }])),
     always: () => true,
     startsWith: (value, prefix) => value.startsWith(prefix)
@@ -29,29 +29,36 @@ describe('official release publication recovery', () => {
 
   it('reuses the existing publish job and never schedules build or sign jobs', () => {
     for (const ref of ['refs/heads/main', 'refs/tags/v1.2.3']) {
-      for (const job of ['macos', 'windows-x64', 'sign-windows']) {
+      for (const job of ['macos', 'windows-x64', 'linux-x64', 'sign-windows']) {
         expect(enabled(job, { mode: 'publish' }, {}, ref)).toBe(false)
       }
       expect(enabled('publish', { mode: 'publish' }, { macos: 'skipped', 'sign-windows': 'skipped' }, ref)).toBe(true)
     }
     expect(enabled('publish', { mode: 'publish' }, { 'validate-dispatch': 'failure' })).toBe(false)
     expect(jobs.publish.needs).toContain('validate-dispatch')
+    expect(jobs.publish.needs).toContain('linux-x64')
+    expect(jobs['publish-prerelease'].needs).toContain('linux-x64')
+    expect(jobs['publish-signed-test'].needs).toContain('linux-x64')
     expect(step('Download verified signed artifacts from original run').with['artifact-ids']).toBe('${{ steps.source.outputs.artifact_ids }}')
     expect(jobs.publish.steps.filter(item => item.uses === 'actions/download-artifact@v4' && !item.with['artifact-ids'])
       .every(item => item.if === "inputs.mode != 'publish'")).toBe(true)
   })
 
   it.each(['development', 'signed', 'prerelease', 'resign'])('preserves native scheduling for %s', mode => {
-    for (const target of ['all', 'macos', 'windows']) {
-      expect(enabled('macos', { mode, target })).toBe(target !== 'windows')
-      expect(enabled('windows-x64', { mode, target })).toBe(mode !== 'resign' && target !== 'macos')
-      expect(enabled('sign-windows', { mode, target }, { 'windows-x64': mode === 'resign' ? 'skipped' : 'success' }))
-        .toBe(mode !== 'development')
+    for (const target of ['all', 'macos', 'windows', 'linux']) {
+      expect(enabled('macos', { mode, target })).toBe(target !== 'windows' && target !== 'linux')
+      expect(enabled('windows-x64', { mode, target })).toBe(mode !== 'resign' && target !== 'macos' && target !== 'linux')
+      expect(enabled('linux-x64', { mode, target })).toBe(mode !== 'resign' && target !== 'macos' && target !== 'windows')
+      const windowsResult = mode === 'resign' || target === 'macos' || target === 'linux' ? 'skipped' : 'success'
+      expect(enabled('sign-windows', { mode, target }, { 'windows-x64': windowsResult }))
+        .toBe(mode === 'resign' || (mode !== 'development' && target !== 'macos' && target !== 'linux'))
       expect(enabled('publish', { mode, target })).toBe(false)
     }
     expect(enabled('publish', { mode }, {}, 'refs/tags/v1.2.3', 'push')).toBe(true)
     expect(enabled('publish', { mode }, { 'sign-windows': 'failure' }, 'refs/tags/v1.2.3', 'push')).toBe(false)
+    expect(enabled('publish', { mode }, { 'linux-x64': 'failure' }, 'refs/tags/v1.2.3', 'push')).toBe(false)
     expect(enabled('windows-x64', { mode }, {}, 'refs/pull/1/merge', 'pull_request')).toBe(true)
+    expect(enabled('linux-x64', { mode }, {}, 'refs/pull/1/merge', 'pull_request')).toBe(true)
   })
 
   it('validates the five-field form for every operation and rejects mismatched inputs', () => {
@@ -65,6 +72,7 @@ describe('official release publication recovery', () => {
       { SOURCE_RUN_ID: '0' }, { VERSION: '1.2.3' }, { CHECKS: 'invalid' }, { MODE: 'unknown' }]) expect(validate(input)).toBe(1)
     expect(validate({ MODE: 'development', VERSION: '', SOURCE_RUN_ID: '' })).toBe(0)
     expect(validate({ MODE: 'development' })).toBe(1)
+    expect(validate({ MODE: 'development', TARGET: 'linux', VERSION: '', SOURCE_RUN_ID: '' })).toBe(0)
     for (const mode of ['signed', 'prerelease']) {
       expect(validate({ MODE: mode, VERSION: '1.2.3-test.1', SOURCE_RUN_ID: '' })).toBe(0)
       expect(validate({ MODE: mode, VERSION: '', SOURCE_RUN_ID: '' })).toBe(1)

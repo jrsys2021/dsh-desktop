@@ -293,6 +293,7 @@ describe('GitHub release contract', () => {
       'latest-mac-arm64.yml',
       'latest-mac-x64.yml',
       'latest-mac.yml',
+      'latest-linux.yml',
       'latest.yml',
       'dsh-desktop-mac-${{ matrix.arch }}.zip.blockmap',
       'dsh-desktop-windows-x64-setup.exe.blockmap'
@@ -390,6 +391,7 @@ describe('GitHub release contract', () => {
     expect(workflow).toContain('runner: macos-15')
     expect(workflow).toContain('runner: macos-15-intel')
     expect(workflow).toContain('runs-on: windows-2022')
+    expect(workflow).toContain('runs-on: ubuntu-24.04')
     expect(workflow).toContain('--publish never --config electron-builder.dev.cjs')
     expect(workflow).toContain('Smoke test packaged Windows Harness')
     expect(workflow).toContain('$sourceExecutable = Get-Item $env:SMOKE_EXE')
@@ -412,6 +414,10 @@ describe('GitHub release contract', () => {
     expect(workflow).not.toContain('signed_version:')
     expect(workflow).toContain('mode:')
     expect(workflow).toContain('--prerelease')
+    expect(workflow).toContain('--config electron-builder.linux-dev.cjs')
+    expect(workflow).toContain('scripts/release/linux-after-pack.cjs')
+    expect(workflow).toContain('dist/dsh-desktop-linux-amd64-*.deb')
+    expect(workflow).toContain('dist-dev/dsh-desktop-dev-linux-amd64-*.deb')
     expect(workflow).toContain('name: windows-x64-dev')
     expect(workflow).toContain('dist-dev/dsh-desktop-dev-windows-x64-setup.exe')
     expect(workflow).toContain('dsh-desktop-mac-${{ matrix.arch }}.dmg')
@@ -420,7 +426,7 @@ describe('GitHub release contract', () => {
       workflow.match(
         /npm version --no-git-tag-version --allow-same-version "\$\{\{ github\.ref_name \}\}"/g
       )
-    ).toHaveLength(3)
+    ).toHaveLength(4)
   })
 
   it('signs and notarizes both macOS architectures on tag releases', async () => {
@@ -464,7 +470,7 @@ describe('GitHub release contract', () => {
     const workflow = parse(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
       jobs: Record<string, { steps: Array<{ run?: string; uses?: string; with?: Record<string, unknown> }> }>
     }
-    for (const name of ['macos', 'windows-x64']) {
+    for (const name of ['macos', 'windows-x64', 'linux-x64']) {
       const steps = workflow.jobs[name]?.steps ?? []
       const buildIndex = steps.findIndex(step => step.run === 'npm run build')
       const testIndex = steps.findIndex(step => step.run?.startsWith('npx --no-install vitest run'))
@@ -539,6 +545,7 @@ describe('GitHub release contract', () => {
     for (const name of ['publish', 'publish-prerelease', 'publish-signed-test']) {
       expect(jobs[name]?.needs).toContain('macos')
       expect(jobs[name]?.needs).toContain('sign-windows')
+      expect(jobs[name]?.needs).toContain('linux-x64')
     }
   })
 
@@ -559,7 +566,7 @@ describe('GitHub release contract', () => {
       expect(setup?.with?.cache).toBeUndefined()
       expect(setup?.['timeout-minutes']).toBe(5)
     }
-    for (const name of ['macos', 'windows-x64']) {
+    for (const name of ['macos', 'windows-x64', 'linux-x64']) {
       const setup = jobs[name]?.steps.find(step => step.uses?.startsWith('actions/setup-node@'))
       expect(setup?.with?.cache).toBe('npm')
     }
@@ -587,6 +594,7 @@ describe('GitHub release contract', () => {
       for (const asset of releaseAssets) {
         expect(readme).not.toContain(`releases/latest/download/${asset}`)
       }
+      expect(readme).not.toContain('releases/latest/download/dsh-desktop-linux-amd64-')
     }
   })
 })
@@ -638,7 +646,7 @@ describe('prerelease parity workflow', () => {
       yml.match(
         /npm version --no-git-tag-version --allow-same-version "\$\{\{ inputs\.version \}\}"/g
       )
-    ).toHaveLength(6)
+    ).toHaveLength(8)
   })
 
   it('mirrors a prerelease to an isolated ModelScope directory', async () => {

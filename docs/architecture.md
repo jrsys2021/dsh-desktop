@@ -124,7 +124,7 @@ The public tunnel is optional and forwards only the paired mobile surface; it do
 
 Installed macOS and Windows builds use `electron-updater`. The app checks shortly after startup, every six hours, and after a long system resume. A newly available version is offered before download. Download begins only after user consent, and installation begins only when the user chooses to restart and install. Users can skip one version without suppressing later releases.
 
-Update metadata and artifacts are produced by the native release workflow. macOS arm64 and x64 metadata is merged for the generic provider; the signed Windows installer has its blockmap and metadata regenerated after signing.
+Update metadata and artifacts are produced by the native release workflow. macOS arm64 and x64 metadata is merged for the generic provider; the signed Windows installer has its blockmap and metadata regenerated after signing. Linux x64 produces a Debian package and `latest-linux.yml`, but in-app automatic updates remain disabled there; Linux upgrades are manual.
 
 How this host differs from upstream `apps/desktop` and from anywhere-labs/dsh-desktop, and the plan to migrate onto the upstream `apps/desktop` and `apps/desktop-host` sources, are in [三套 Desktop 架构对照与迁移方案](three-desktop-architecture.zh.md).
 

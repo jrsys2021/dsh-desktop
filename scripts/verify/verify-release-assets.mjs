@@ -6,30 +6,37 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { parse } from 'yaml'
 
-function releaseAssetManifest(artifactPrefix = 'dsh-desktop') {
+const RELEASE_VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/
+
+function releaseAssetManifest(artifactPrefix = 'dsh-desktop', version = '0.0.0') {
   if (typeof artifactPrefix !== 'string' || artifactPrefix.length > 64 ||
       artifactPrefix.trim() !== artifactPrefix || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(artifactPrefix) ||
       /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(artifactPrefix)) {
     throw new Error('Invalid portable release artifact prefix')
   }
+  if (typeof version !== 'string' || !RELEASE_VERSION.test(version)) {
+    throw new Error('Invalid release version')
+  }
   const macArm64Zip = `${artifactPrefix}-mac-arm64.zip`
   const macX64Zip = `${artifactPrefix}-mac-x64.zip`
   const windowsSetupExe = `${artifactPrefix}-windows-x64-setup.exe`
+  const linuxDeb = `${artifactPrefix}-linux-amd64-${version}.deb`
   return {
     macArm64Zip,
     macX64Zip,
     windowsSetupExe,
+    linuxDeb,
     all: [
       `${artifactPrefix}-mac-arm64.dmg`, macArm64Zip, `${macArm64Zip}.blockmap`,
       `${artifactPrefix}-mac-x64.dmg`, macX64Zip, `${macX64Zip}.blockmap`,
       windowsSetupExe, `${windowsSetupExe}.blockmap`,
-      'latest-mac.yml', 'latest.yml'
+      linuxDeb, 'latest-linux.yml', 'latest-mac.yml', 'latest.yml'
     ]
   }
 }
 
-export function releaseAssetNames(artifactPrefix = 'dsh-desktop') {
-  return releaseAssetManifest(artifactPrefix).all
+export function releaseAssetNames(artifactPrefix = 'dsh-desktop', version = '0.0.0') {
+  return releaseAssetManifest(artifactPrefix, version).all
 }
 
 // A complete DSH Desktop runtime is substantially larger than these floors.
@@ -38,6 +45,7 @@ const DEFAULT_MINIMUM_BYTES = {
   dmg: 100 * 1024 * 1024,
   zip: 100 * 1024 * 1024,
   exe: 100 * 1024 * 1024,
+  deb: 100 * 1024 * 1024,
   blockmap: 1024,
   yml: 64
 }
@@ -58,12 +66,13 @@ function assetKind(name) {
   if (name.endsWith('.dmg')) return 'dmg'
   if (name.endsWith('.zip')) return 'zip'
   if (name.endsWith('.exe')) return 'exe'
+  if (name.endsWith('.deb')) return 'deb'
   if (name.endsWith('.yml')) return 'yml'
   throw new Error(`Unsupported release asset: ${name}`)
 }
 
 async function assertFileHeader(file, kind, size) {
-  if (kind !== 'exe' && kind !== 'zip' && kind !== 'dmg') return
+  if (kind !== 'exe' && kind !== 'zip' && kind !== 'dmg' && kind !== 'deb') return
   const handle = await open(file, 'r')
   try {
     if (kind === 'exe' || kind === 'zip') {
@@ -74,6 +83,14 @@ async function assertFileHeader(file, kind, size) {
         throw new Error(
           `${basename(file)} is not a ${kind === 'exe' ? 'PE executable' : 'ZIP archive'}`
         )
+      }
+      return
+    }
+    if (kind === 'deb') {
+      const header = Buffer.alloc(8)
+      const { bytesRead } = await handle.read(header, 0, header.length, 0)
+      if (bytesRead !== header.length || !header.equals(Buffer.from('!<arch>\n'))) {
+        throw new Error(`${basename(file)} is not a Debian package`)
       }
       return
     }
@@ -90,10 +107,7 @@ async function assertFileHeader(file, kind, size) {
 }
 
 async function assertUpdateEntry(root, metadataName, version, assetName) {
-  const metadata = parse(await readFile(join(root, metadataName), 'utf8'))
-  if (!metadata || metadata.version !== version || !Array.isArray(metadata.files)) {
-    throw new Error(`${metadataName} does not describe release ${version}`)
-  }
+  const metadata = await readUpdateMetadata(root, metadataName, version)
 
   const entry = metadata.files.find((file) => file?.url === assetName)
   if (!entry || typeof entry.sha512 !== 'string' || typeof entry.size !== 'number') {
@@ -108,10 +122,32 @@ async function assertUpdateEntry(root, metadataName, version, assetName) {
   }
 }
 
+async function readUpdateMetadata(root, metadataName, version) {
+  let text
+  try {
+    text = await readFile(join(root, metadataName), 'utf8')
+  } catch {
+    throw new Error(`Missing required release asset: ${metadataName}`)
+  }
+  const metadata = parse(text)
+  if (!metadata || metadata.version !== version || !Array.isArray(metadata.files)) {
+    throw new Error(`${metadataName} does not describe release ${version}`)
+  }
+  return metadata
+}
+
 export async function verifyReleaseAssets(releaseDir, version, options = {}) {
-  const assets = releaseAssetManifest(options.artifactPrefix)
+  const assets = releaseAssetManifest(options.artifactPrefix, version)
   const root = resolve(releaseDir)
   const minimumBytes = { ...DEFAULT_MINIMUM_BYTES, ...options.minimumBytes }
+
+  for (const metadataName of ['latest.yml', 'latest-mac.yml', 'latest-linux.yml']) {
+    const present = await stat(join(root, metadataName)).then(
+      fileStat => fileStat.isFile(),
+      () => false
+    )
+    if (present) await readUpdateMetadata(root, metadataName, version)
+  }
 
   for (const name of assets.all) {
     const kind = assetKind(name)
@@ -127,12 +163,13 @@ export async function verifyReleaseAssets(releaseDir, version, options = {}) {
   await assertUpdateEntry(root, 'latest.yml', version, assets.windowsSetupExe)
   await assertUpdateEntry(root, 'latest-mac.yml', version, assets.macArm64Zip)
   await assertUpdateEntry(root, 'latest-mac.yml', version, assets.macX64Zip)
+  await assertUpdateEntry(root, 'latest-linux.yml', version, assets.linuxDeb)
 }
 
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { 'artifact-prefix': { type: 'string' } } })
   const [releaseDir, version] = positionals
-  if (positionals.length !== 2 || !releaseDir || !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version ?? '')) {
+  if (positionals.length !== 2 || !releaseDir || !RELEASE_VERSION.test(version ?? '')) {
     throw new Error('Usage: node scripts/verify/verify-release-assets.mjs <release-dir> <semver> [--artifact-prefix dsh-desktop]')
   }
   await verifyReleaseAssets(releaseDir, version, { artifactPrefix: values['artifact-prefix'] })

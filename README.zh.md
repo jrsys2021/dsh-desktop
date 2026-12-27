@@ -104,7 +104,7 @@ open -a "DSH Desktop" --args --safe-mode
 | macOS Intel | 已签名并通过公证的 DMG/ZIP | 支持 |
 | Windows x64 | 已完成代码签名的 NSIS 安装包 | 支持 |
 | Windows ARM64 | — | 当前不支持 |
-| Linux | — | 当前不支持 |
+| Linux x64 | 未签名的 .deb 安装包 | 支持（不支持应用内自动更新） |
 
 Harness 包含目标平台原生依赖，因此每一种正式安装包都在对应操作系统与架构上构建。
 

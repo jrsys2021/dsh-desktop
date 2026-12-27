@@ -8,26 +8,27 @@ import { describe, expect, it } from 'vitest'
 import { releaseAssetNames, verifyReleaseAssets } from '../scripts/verify/verify-release-assets.mjs'
 import { buildJsignArgs } from '../scripts/release/sign-windows-unpacked.mjs'
 
-const minimumBytes = { dmg: 1, zip: 1, exe: 1, blockmap: 1, yml: 1 }
+const minimumBytes = { dmg: 1, zip: 1, exe: 1, deb: 1, blockmap: 1, yml: 1 }
 const invalidPrefixes = ['', '../other', 'foo/bar', 'foo\\bar', 'https://user:password@example.org', 'foo:bar', 'foo.bar', 'UPPER', 'foo--bar', '-foo', 'foo-', 'foo\n', 'nul', 'com1', 'x'.repeat(65)]
 async function fixture(directory, prefix) {
   const entries = []
-  for (const name of releaseAssetNames(prefix).filter(name => !name.endsWith('.yml'))) {
-    const content = Buffer.from(name.endsWith('.exe') ? 'MZ-fixture' : name.endsWith('.zip') ? 'PK-fixture' : name.endsWith('.dmg') ? 'koly' : 'blockmap')
+  for (const name of releaseAssetNames(prefix, '1.2.3').filter(name => !name.endsWith('.yml'))) {
+    const content = Buffer.from(name.endsWith('.exe') ? 'MZ-fixture' : name.endsWith('.zip') ? 'PK-fixture' : name.endsWith('.dmg') ? 'koly' : name.endsWith('.deb') ? '!<arch>\n' : 'blockmap')
     await writeFile(path.join(directory, name), content)
     entries.push({ url: name, size: content.length, sha512: createHash('sha512').update(content).digest('base64') })
   }
-  for (const [name, suffix] of [['latest.yml', '.exe'], ['latest-mac.yml', '.zip']]) {
+  for (const [name, suffix] of [['latest.yml', '.exe'], ['latest-linux.yml', '.deb'], ['latest-mac.yml', '.zip']]) {
     await writeFile(path.join(directory, name), stringify({ version: '1.2.3', files: entries.filter(entry => entry.url.endsWith(suffix)) }))
   }
 }
 
 describe('generic release product API', () => {
   it('retains exact default names and accepts a separate portable product prefix', () => {
-    expect(releaseAssetNames()).toEqual([
+    expect(releaseAssetNames('dsh-desktop', '1.2.3')).toEqual([
       'dsh-desktop-mac-arm64.dmg', 'dsh-desktop-mac-arm64.zip', 'dsh-desktop-mac-arm64.zip.blockmap',
       'dsh-desktop-mac-x64.dmg', 'dsh-desktop-mac-x64.zip', 'dsh-desktop-mac-x64.zip.blockmap',
-      'dsh-desktop-windows-x64-setup.exe', 'dsh-desktop-windows-x64-setup.exe.blockmap', 'latest-mac.yml', 'latest.yml'
+      'dsh-desktop-windows-x64-setup.exe', 'dsh-desktop-windows-x64-setup.exe.blockmap',
+      'dsh-desktop-linux-amd64-1.2.3.deb', 'latest-linux.yml', 'latest-mac.yml', 'latest.yml'
     ])
     expect(releaseAssetNames('example-desktop-2')[0]).toBe('example-desktop-2-mac-arm64.dmg')
     for (const prefix of invalidPrefixes) expect(() => releaseAssetNames(prefix), JSON.stringify(prefix)).toThrow('prefix')
@@ -51,14 +52,14 @@ describe('generic release product API', () => {
         await writeFile(feed, stringify(metadata))
         await expect(verifyReleaseAssets(root, '1.2.3', options)).rejects.toThrow()
       }
-      for (const name of releaseAssetNames(options.artifactPrefix).filter(name => !name.endsWith('.yml'))) {
+      for (const name of releaseAssetNames(options.artifactPrefix, '1.2.3').filter(name => !name.endsWith('.yml'))) {
         await fixture(root, options.artifactPrefix)
         await rm(path.join(root, name))
         await expect(verifyReleaseAssets(root, '1.2.3', options)).rejects.toThrow('Missing required release asset')
       }
-      for (const [suffix, message] of [['.exe', 'PE executable'], ['.zip', 'ZIP archive'], ['.dmg', 'UDIF disk image']]) {
+      for (const [suffix, message] of [['.exe', 'PE executable'], ['.zip', 'ZIP archive'], ['.dmg', 'UDIF disk image'], ['.deb', 'Debian package']]) {
         await fixture(root, options.artifactPrefix)
-        await writeFile(path.join(root, releaseAssetNames(options.artifactPrefix).find(name => name.endsWith(suffix))), 'wrong-header')
+        await writeFile(path.join(root, releaseAssetNames(options.artifactPrefix, '1.2.3').find(name => name.endsWith(suffix))), 'wrong-header')
         await expect(verifyReleaseAssets(root, '1.2.3', options)).rejects.toThrow(message)
       }
     } finally { await rm(root, { recursive: true, force: true }) }
@@ -129,9 +130,9 @@ for value in ['', '../Product', 'Sample ', 'Bad\nName', '[link](https://host)', 
 with tempfile.TemporaryDirectory() as work:
     root = Path(work)
     for names in build.INSTALLERS.values():
-        for _, name in names: (root / name.replace('dsh-desktop', 'sample-desktop')).write_bytes(b'fixture')
-    for target, count in [('all', 3), ('macos', 2), ('windows', 1)]:
-        assert len(build.installer_paths(root, target, 'sample-desktop')) == count
+        for _, name in names: (root / name.replace('dsh-desktop', 'sample-desktop').format(version='1.2.3-test.1')).write_bytes(b'fixture')
+    for target, count in [('all', 4), ('macos', 2), ('windows', 1), ('linux', 1)]:
+        assert len(build.installer_paths(root, target, '1.2.3-test.1', 'sample-desktop')) == count
     events = []
     api = MagicMock()
     api.upload_file.side_effect = lambda **kw: events.append(('upload', kw['path_in_repo']))

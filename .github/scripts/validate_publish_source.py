@@ -5,8 +5,8 @@ import re
 import subprocess
 
 
-ARTIFACTS = ('macos-apple-silicon', 'macos-intel', 'windows-x64')
-JOBS = ('macOS Apple Silicon', 'macOS Intel', 'Windows x64', 'Sign Windows package locally with UKey')
+ARTIFACTS = ('macos-apple-silicon', 'macos-intel', 'windows-x64', 'linux-x64')
+JOBS = ('macOS Apple Silicon', 'macOS Intel', 'Windows x64', 'Linux x64', 'Sign Windows package locally with UKey')
 
 
 def github_api(path):

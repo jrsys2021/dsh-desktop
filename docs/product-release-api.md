@@ -10,11 +10,11 @@ Release helpers preserve their default DSH Desktop contract and accept explicit 
 node scripts/verify/verify-release-assets.mjs release-assets 1.2.3 --artifact-prefix sample-desktop
 ~~~
 
-The exported verifyReleaseAssets(directory, version, { artifactPrefix }) uses the same prefix. Omission retains dsh-desktop. releaseAssetNames(prefix) exposes the exact inventory: DMG, ZIP and ZIP blockmap for Mac arm64/x64, Windows x64 setup EXE and blockmap, plus latest-mac.yml and latest.yml.
+The exported verifyReleaseAssets(directory, version, { artifactPrefix }) uses the same prefix. Omission retains dsh-desktop. releaseAssetNames(prefix, version) exposes the exact inventory: DMG, ZIP and ZIP blockmap for Mac arm64/x64, Windows x64 setup EXE and blockmap, the Linux x64 versioned `.deb`, plus latest-mac.yml, latest.yml and latest-linux.yml.
 
 Prefixes must be 1–64 lowercase ASCII letters/digits in nonempty hyphen-separated segments. Path separators, dots, whitespace, credentials/URLs and Windows reserved device names are rejected. Unknown CLI options, extra positionals and a missing flag value fail. CLI verification retains production minimum sizes; only the existing library fixture option minimumBytes remains available to unit tests.
 
-The same selected names drive all required-file checks and the three updater metadata entries. Existing format headers, minimum sizes, exact release version, file size and streaming SHA-512 checks remain mandatory. An alternate prefix does not accept default-brand files or a metadata URL naming a different file. Downstream workflows should derive the prefix from their builder artifactName when possible and assert that their upload paths match that configuration.
+The same selected names drive all required-file checks and all updater metadata entries. Existing format headers (including the Debian ar magic), minimum sizes, exact release version, file size and streaming SHA-512 checks remain mandatory. An alternate prefix does not accept default-brand files or a metadata URL naming a different file. Downstream workflows should derive the prefix from their builder artifactName when possible and assert that their upload paths match that configuration.
 
 ## Windows signing metadata
 

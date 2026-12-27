@@ -18,10 +18,10 @@ with tempfile.TemporaryDirectory() as work:
     directory = Path(work)
     for names in build.INSTALLERS.values():
         for _, name in names:
-            (directory / name).write_bytes(b'installer')
+            (directory / name.format(version='1.0.0-test.1')).write_bytes(b'installer')
     (directory / 'latest.yml').write_text('not an installer')
-    for target, count in [('all', 3), ('macos', 2), ('windows', 1)]:
-        files = build.installer_paths(directory, target)
+    for target, count in [('all', 4), ('macos', 2), ('windows', 1), ('linux', 1)]:
+        files = build.installer_paths(directory, target, '1.0.0-test.1')
         assert len(files) == count
         notes = build.build_notification('1.0.0-test.1', files, 'example/desktop', 'test/1.0.0-test.1/42', 'https://github.com/example/desktop/actions/runs/42')
         assert notes.count('/resolve/master/test/') == count
@@ -39,13 +39,14 @@ with tempfile.TemporaryDirectory() as work:
             raise AssertionError('invalid path accepted')
     (directory / 'dsh-desktop-mac-arm64.dmg').unlink()
     try:
-        build.installer_paths(directory, 'all')
+        build.installer_paths(directory, 'all', '1.0.0-test.1')
     except ValueError:
         pass
     else:
         raise AssertionError('missing installer accepted')
     # A Windows-only run does not need the omitted macOS installer.
-    assert len(build.installer_paths(directory, 'windows')) == 1
+    assert len(build.installer_paths(directory, 'windows', '1.0.0-test.1')) == 1
+    assert build.installer_paths(directory, 'linux', '1.0.0-test.1')[0][1].name == 'dsh-desktop-linux-amd64-1.0.0-test.1.deb'
 
     events = []
     api = MagicMock()
@@ -170,10 +171,11 @@ print('model summary behavior passed')
     const yaml = require('js-yaml') as { load(source: string): { jobs: Record<string, { needs: string[]; if: string }> } }
     const workflow = yaml.load(readFileSync('.github/workflows/release.yml', 'utf8'))
     const job = workflow.jobs['publish-signed-test']
-    expect(job?.needs).toEqual(['macos', 'sign-windows'])
+    expect(job?.needs).toEqual(['macos', 'linux-x64', 'sign-windows'])
     expect(job?.if).toContain("inputs.mode == 'signed'")
-    expect(job?.if).toContain("inputs.target == 'windows' || needs.macos.result == 'success'")
-    expect(job?.if).toContain("inputs.target == 'macos' || needs.sign-windows.result == 'success'")
+    expect(job?.if).toContain("inputs.target == 'windows' || inputs.target == 'linux' || needs.macos.result == 'success'")
+    expect(job?.if).toContain("inputs.target == 'windows' || inputs.target == 'macos' || needs.linux-x64.result == 'success'")
+    expect(job?.if).toContain("inputs.target == 'macos' || inputs.target == 'linux' || needs.sign-windows.result == 'success'")
   })
 
   it('lists features and descriptions since the nearest reachable tag using real git history', () => {

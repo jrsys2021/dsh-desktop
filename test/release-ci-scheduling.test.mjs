@@ -59,21 +59,26 @@ describe('release CI scheduling', () => {
     expect(jobs['validate-shared-runtime']).toBeUndefined()
     expect(jobs.macos.needs).toBe('validate-dispatch')
     expect(jobs['windows-x64'].needs).toBe('validate-dispatch')
+    expect(jobs['linux-x64'].needs).toBe('validate-dispatch')
   })
 
   it.each([
-    [{ target: 'all' }, true, false, true],
-    [{ target: 'macos' }, true, false, false],
-    [{ target: 'windows' }, false, true, false],
-    [{ event: 'pull_request' }, false, true, false],
-    [{ event: 'push', ref: 'refs/tags/v1.0.0' }, true, false, true]
-  ])('runs shared checks exactly once for %j', (input, macFull, winFull, winFocused) => {
+    [{ target: 'all' }, true, false, true, false, false],
+    [{ target: 'macos' }, true, false, false, false, false],
+    [{ target: 'windows' }, false, true, false, false, false],
+    [{ target: 'linux' }, false, false, false, true, false],
+    [{ event: 'pull_request' }, false, true, false, false, true],
+    [{ event: 'push', ref: 'refs/tags/v1.0.0' }, true, false, true, false, false]
+  ])('runs shared checks exactly once for %j', (input, macFull, winFull, winFocused, linuxFull, linuxFocused) => {
     expect(scheduled('macos', 'Run shared tests on macOS', input)).toBe(macFull)
     expect(scheduled('windows-x64', 'Run complete Windows test suite', input)).toBe(winFull)
     expect(scheduled('windows-x64', 'Run focused Windows regressions', input)).toBe(winFocused)
+    expect(scheduled('linux-x64', 'Run shared tests on Linux', input)).toBe(linuxFull)
+    expect(scheduled('linux-x64', 'Run focused Linux packaging regressions', input)).toBe(linuxFocused)
     expect(scheduled('macos', 'Typecheck shared code on macOS', input)).toBe(macFull)
     expect(scheduled('windows-x64', 'Typecheck shared code on Windows', input)).toBe(winFull)
-    expect(Number(macFull) + Number(winFull)).toBe(1)
+    expect(scheduled('linux-x64', 'Typecheck shared code on Linux', input)).toBe(linuxFull)
+    expect(Number(macFull) + Number(winFull) + Number(linuxFull)).toBe(1)
     expect(scheduled('macos', 'Run shared tests on macOS', { ...input, arch: 'x64' })).toBe(false)
   })
 
@@ -82,12 +87,16 @@ describe('release CI scheduling', () => {
     expect(scheduled('macos', 'Run shared tests on macOS', input)).toBe(true)
     expect(scheduled('windows-x64', 'Run complete Windows test suite', input)).toBe(true)
     expect(scheduled('windows-x64', 'Run focused Windows regressions', input)).toBe(false)
+    expect(scheduled('linux-x64', 'Run shared tests on Linux', input)).toBe(false)
+    expect(scheduled('linux-x64', 'Run focused Linux packaging regressions', input)).toBe(false)
   })
 
   it('shares only generated assets across platforms and lets input fingerprints invalidate stale outputs', () => {
     const mac = step('macos', 'Cache generated Office and PPT assets')
     const windows = step('windows-x64', 'Cache generated Office and PPT assets')
+    const linux = step('linux-x64', 'Cache generated Office and PPT assets')
     expect(mac.with).toEqual(windows.with)
+    expect(mac.with).toEqual(linux.with)
     expect(mac.with.enableCrossOsArchive).toBe(true)
     expect(mac.with.path).toContain('.build/ppt-runtime')
     expect(mac.with.path).toContain('.build/office-template-cache')
@@ -132,7 +141,7 @@ describe('release CI scheduling', () => {
   })
 
   it('restores Electron before ci and retains install scripts plus timing evidence', () => {
-    for (const name of ['macos', 'windows-x64']) {
+    for (const name of ['macos', 'windows-x64', 'linux-x64']) {
       const steps = jobs[name].steps
       const installIndex = steps.findIndex(candidate => candidate.name === 'Install dependencies with timings')
       const configIndex = steps.findIndex(candidate => candidate.name === 'Configure native download caches before dependency installation')
@@ -162,6 +171,7 @@ describe('release CI scheduling', () => {
     const input = { mode: 'resign', target: 'windows' }
     expect(enabled(jobs.macos.if, input)).toBe(false)
     expect(enabled(jobs['windows-x64'].if, input)).toBe(false)
+    expect(enabled(jobs['linux-x64'].if, input)).toBe(false)
     expect(jobs['sign-windows'].needs).toEqual(['validate-dispatch', 'windows-x64'])
     expect(jobs['sign-windows'].if).toContain('always()')
     expect(jobs['sign-windows'].if).toContain("inputs.mode == 'resign'")
