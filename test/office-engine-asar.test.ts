@@ -46,9 +46,9 @@ async function selectionFixture(bundle: 'index.js' | 'cli.js', native: 'absent' 
   ].join('\n'))
   const wasm = join(app, 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm')
   await mkdir(wasm, { recursive: true })
-  await writeFile(join(wasm, 'package.json'), JSON.stringify({ name: '@deepseek-ai/libreoffice-kit-wasm', version: '0.2.3' }))
+  await writeFile(join(wasm, 'package.json'), JSON.stringify({ name: '@deepseek-ai/libreoffice-kit-wasm', version: '0.2.4', platform: 'wasm' }))
   await writeFile(join(wasm, 'prebuilds.json'), JSON.stringify({
-    schemaVersion: 1, version: '0.2.3', status: 'built', platform: 'wasm',
+    schemaVersion: 1, version: '0.2.4', status: 'built', platform: 'wasm',
     engine: { kind: 'wasm', loader: 'loader.js', wasm: 'engine.wasm', data: 'engine.data', metadata: 'metadata.json', programDirectory: 'program' },
   }))
   for (const asset of ['loader.js', 'engine.wasm', 'engine.data', 'metadata.json']) await writeFile(join(wasm, asset), '')

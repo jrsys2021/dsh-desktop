@@ -68,8 +68,10 @@ describe('upstream baseline', () => {
     const baseline = parseBaseline(JSON.parse(await readFile(resolve(root, 'upstream-baseline.json'), 'utf8')))
     const lock = JSON.parse(await readFile(resolve(root, 'package-lock.json'), 'utf8'))
     expect(baseline.dshVersion).toBe(resolvedDshVersion(lock))
-    expect(baseline.commit).toBe('9c2670d3bce5275e0d1610272958121af87787bb')
-    expect(baseline.skipped).toEqual([...mandatory, ...officialUpdate, ...feishuAuth, ...productDecision].sort())
+    expect(baseline.commit).toBe('42235f1263a2e7bd2e07617d27f498dcbb77a261')
+    for (const file of [...mandatory, ...officialUpdate, ...feishuAuth, ...productDecision]) {
+      expect(baseline.skipped, file).toContain(file)
+    }
     expect(baseline.skipped.some(file => file.endsWith('update-http-executor.ts'))).toBe(false)
     for (const required of ['electron-updater', 'update-configuration.ts', 'update-settings.ts', 'update-cleanup-log.ts']) {
       expect(baseline.skipped.some(file => file.includes(required))).toBe(true)

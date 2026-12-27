@@ -51,6 +51,7 @@ function fixture() {
   service.sessionOpener = null
   service.sessionReuseFilter = null
   service.view = { markSessionRead: vi.fn() }
+  service.recentViews = { show: vi.fn(), start: () => () => {} }
   service.sessionFilter = null
   service.sessionFilterUnsubscribe = null
   service.workspaceFilter = null
@@ -282,7 +283,7 @@ describe('native Workspace navigation with workbench routing', () => {
   it('opens the initially connected workspace when no later navigation intervenes', async () => {
     const { service, listeners } = fixture()
     const cleanup = service.watchNavigation()
-    await vi.waitFor(() => expect(service.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView' }))
+    await vi.waitFor(() => expect(service.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView', facets: { conversation: true } }))
     expect(service.sessions.create).toHaveBeenCalledWith({ workspaceId: 'project' })
     cleanup()
     expect(listeners.size).toBe(0)
@@ -320,7 +321,7 @@ describe('native Workspace navigation with workbench routing', () => {
     expect(() => service.registerSessionOpener(() => true)).toThrow('already registered')
     sessionState.byId['ordinary-session'] = { id: 'ordinary-session', sessionId: 'ordinary-session' }
     service.openSession('ordinary-session')
-    expect(service.sessions.retain).toHaveBeenCalledWith('ordinary-session', { source: 'mainView' })
+    expect(service.sessions.retain).toHaveBeenCalledWith('ordinary-session', { source: 'mainView', facets: { conversation: true } })
     expect(service.ctx.layout.selectPanel).toHaveBeenCalledWith(null)
     second()
   })
@@ -333,7 +334,7 @@ describe('native Workspace navigation with workbench routing', () => {
     await service.openWorkspace('project')
 
     expect(handler).toHaveBeenCalledWith('new-session', 'workspace', { workspaceId: 'project', created: true })
-    expect(service.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView' })
+    expect(service.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView', facets: { conversation: true } })
   })
 
   it('keeps native mode when switching to a workspace whose blank session belongs to a workbench', async () => {
@@ -347,13 +348,13 @@ describe('native Workspace navigation with workbench routing', () => {
     controller.state.sessionBindings[bound] = 'media-workbench'
 
     await uiWorkspace.openWorkspace('project')
-    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView' }))
+    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView', facets: { conversation: true } }))
 
     expect(uiWorkspace.sessions.create).toHaveBeenCalledWith({ workspaceId: 'project' })
     expect(mainViewOf(sessionState)).toBe('new-session')
     expect(controller.state.active).toBeNull()
     expect(controller.state.sessionBindings['new-session']).toBeUndefined()
-    expect(uiWorkspace.sessions.retain).not.toHaveBeenCalledWith(bound, { source: 'mainView' })
+    expect(uiWorkspace.sessions.retain).not.toHaveBeenCalledWith(bound, { source: 'mainView', facets: { conversation: true } })
     dispose()
   })
 
@@ -374,7 +375,7 @@ describe('native Workspace navigation with workbench routing', () => {
     expect(uiWorkspace.sessions.create).toHaveBeenCalledWith({ workspaceId: 'project', sessionId: ordinary })
     expect(mainViewOf(sessionState)).toBe(ordinary)
     expect(controller.state.active).toBeNull()
-    expect(uiWorkspace.sessions.retain).not.toHaveBeenCalledWith(bound, { source: 'mainView' })
+    expect(uiWorkspace.sessions.retain).not.toHaveBeenCalledWith(bound, { source: 'mainView', facets: { conversation: true } })
     dispose()
   })
 
@@ -400,7 +401,7 @@ describe('native Workspace navigation with workbench routing', () => {
     }
     controller.ready = true
     await controller.newSession('target-project')
-    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView' }))
+    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView', facets: { conversation: true } }))
     await controller.queue
 
     expect(uiWorkspace.sessions.create).toHaveBeenCalledTimes(1)
@@ -408,7 +409,7 @@ describe('native Workspace navigation with workbench routing', () => {
     expect(controller.state.sessionBindings['new-session']).toBe(workbenchId)
     expect(controller.state.recentSessions[workbenchId]).toBe('new-session')
     expect(controller.state.active).toBe(workbenchId)
-    expect(uiWorkspace.sessions.retain).not.toHaveBeenCalledWith('old-recent', { source: 'mainView' })
+    expect(uiWorkspace.sessions.retain).not.toHaveBeenCalledWith('old-recent', { source: 'mainView', facets: { conversation: true } })
   })
 
   it('does not reuse a blank session already bound to a workbench when native New Session is clicked', async () => {
@@ -419,9 +420,9 @@ describe('native Workspace navigation with workbench routing', () => {
     workspaceState.items[0].sessionIds.push(blankId)
     service.registerSessionReuseFilter(id => id !== blankId)
     service.startSession('project')
-    await vi.waitFor(() => expect(service.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView' }))
+    await vi.waitFor(() => expect(service.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView', facets: { conversation: true } }))
     expect(service.sessions.create).toHaveBeenCalledWith({ workspaceId: 'project' })
-    expect(service.sessions.retain).not.toHaveBeenCalledWith(blankId, { source: 'mainView' })
+    expect(service.sessions.retain).not.toHaveBeenCalledWith(blankId, { source: 'mainView', facets: { conversation: true } })
     expect(sessionState.byId['new-session']).toMatchObject({ blank: true, cwd: '/project' })
     expect(workspaceState.items[0].sessionIds).toContain('new-session')
   })
@@ -490,7 +491,7 @@ describe('native Workspace navigation with workbench routing', () => {
     const handler = vi.fn(() => false)
     service.registerSessionStarter(handler)
     service.startSession('project')
-    await vi.waitFor(() => expect(service.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView' }))
+    await vi.waitFor(() => expect(service.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView', facets: { conversation: true } }))
     expect(handler).toHaveBeenCalledWith('project')
     expect(service.sessions.create).toHaveBeenCalledWith({ workspaceId: 'project' })
     expect(service.ctx.layout.selectPanel).toHaveBeenCalledWith(null)
@@ -548,7 +549,7 @@ describe('native Workspace navigation with workbench routing', () => {
     await controller.queue
 
     expect(uiWorkspace.sessions.create).toHaveBeenCalledWith({ workspaceId: 'project', sessionId: removedSession })
-    expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith(removedSession, { source: 'mainView' })
+    expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith(removedSession, { source: 'mainView', facets: { conversation: true } })
     expect(mainViewOf(sessionState)).toBe(removedSession)
     expect(controller.state.active).toBeNull()
     expect(controller.state.sessionBindings[removedSession]).toBe('research-notebook')
@@ -570,7 +571,7 @@ describe('native Workspace navigation with workbench routing', () => {
     controller.state.recentSessions.huaxue = bound
 
     await uiWorkspace.openWorkspace('project')
-    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView' }))
+    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView', facets: { conversation: true } }))
 
     expect(uiWorkspace.sessions.create).toHaveBeenCalledOnce()
     expect(mainViewOf(sessionState)).toBe('new-session')
@@ -592,7 +593,7 @@ describe('native Workspace navigation with workbench routing', () => {
     controller.state.recentSessions.huaxue = bound
 
     await uiWorkspace.openWorkspace('project')
-    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView' }))
+    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView', facets: { conversation: true } }))
 
     expect(uiWorkspace.sessions.create).toHaveBeenCalledWith({ workspaceId: 'project' })
     expect(mainViewOf(sessionState)).toBe('new-session')
@@ -608,7 +609,7 @@ describe('native Workspace navigation with workbench routing', () => {
     const { controller, dispose } = attachWorkbenchRouting(uiWorkspace, sessionState, workspaceState)
 
     await uiWorkspace.openWorkspace('empty-project')
-    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView' }))
+    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView', facets: { conversation: true } }))
 
     expect(uiWorkspace.sessions.create).toHaveBeenCalledWith({ workspaceId: 'empty-project' })
     expect(uiWorkspace.sessions.create).toHaveBeenCalledOnce()
@@ -629,7 +630,7 @@ describe('native Workspace navigation with workbench routing', () => {
     controller.state.recentSessions['media-workbench'] = owned
 
     await uiWorkspace.openWorkspace('project')
-    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView' }))
+    await vi.waitFor(() => expect(uiWorkspace.sessions.retain).toHaveBeenCalledWith('new-session', { source: 'mainView', facets: { conversation: true } }))
 
     expect(uiWorkspace.sessions.create).toHaveBeenCalledWith({ workspaceId: 'project' })
     expect(controller.state.sessionBindings[owned]).toBe('media-workbench')

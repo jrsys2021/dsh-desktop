@@ -29,7 +29,7 @@ describe('Office composition seam', () => {
     await composeOffice(ctx, { resources: payload, cli }, modes, runtime)
     expect(runtime.workspaceDependencies.resolvePrimaryRuntime).toHaveBeenCalledWith(primaryRuntime)
     expect(ctx.plugin).toHaveBeenNthCalledWith(1, runtime.workspaceDependencies, { source: primaryRuntime })
-    expect(ctx.plugin).toHaveBeenNthCalledWith(2, runtime.officeSkills, expect.objectContaining({ cli }))
+    expect(ctx.plugin).toHaveBeenNthCalledWith(2, runtime.officeSkills, {})
     expect(ctx.inject.mock.calls[0][0]).not.toContain('officeModes')
     expect(registerOfficeContext).toHaveBeenLastCalledWith(scoped, {}, modes)
     expect(registerOfficeRoutes).toHaveBeenLastCalledWith(routes, {}, modes)

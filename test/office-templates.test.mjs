@@ -270,7 +270,7 @@ it('keeps business providers separate from the official Office provider', async 
   expect(provider.name).toBe('dsh-desktop-office-business')
   expect((await provider.list()).map(item => item.name)).toEqual(['gov-doc-writing', 'meeting-recap', 'work-report-writer', 'research-writer', 'saas-metrics-coach', 'dataset-health-audit', 'data-viz-gen'])
   const skill = await provider.get({ name: 'meeting-recap' })
-  expect(skill.content).toContain('office-docx')
+  expect(skill.content).toContain('office')
   expect(skill.content).toContain('当前用户材料提供事实')
 })
 
@@ -310,7 +310,7 @@ it('restores selected Office context after compaction and retires it when switch
   expect((await run()).messages).toHaveLength(0)
   surface.nodes.clear(); expect((await run()).messages).toHaveLength(1)
   surface.nodes.add(1); await f.modes.select(id, 'excel')
-  const switched = await run(); expect(switched.messages[0].content[0].text).toContain('office-xlsx')
+  const switched = await run(); expect(switched.messages[0].content[0].text).toContain('office')
   expect(surface.nodes.has(1)).toBe(false)
 })
 
@@ -341,7 +341,7 @@ it('binds the reviewed meeting to built-in business and Office skills and copies
   } } }, library, f.modes)
   const result = await hook({ agent: { id, session: { header: { cwd: f.root }, surface: { nodes: new Set() } } },
     signal: new AbortController().signal }, async () => ({ kind: 'enter', messages: [] }))
-  expect(loaded).toEqual(['office-docx', 'meeting-recap'])
+  expect(loaded).toEqual(['office', 'meeting-recap'])
   expect(result.messages[0].content[0].text).toContain('office_template(template_id="meeting-minutes")')
   const prepared = await library.prepare(item.id, { id: item.id, mode: item.mode, revision: item.revision })
   const directory = `office-templates/meeting-minutes-${randomUUID()}`

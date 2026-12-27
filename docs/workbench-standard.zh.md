@@ -179,7 +179,7 @@ window.__ModuleLoader__.load({
 - 模型完成构建和包校验后，直接调用 `install_local_workbench({ path: "<本机 .tgz 绝对路径>", replace: false })`，内部统一使用 Plugin Manager 的 `installBundle`，无需用户填写路径或操作安装页面。更新用户已授权修改的同名工作台时传 `replace: true`。读取 `application`：`applied` 时直接核验界面，只有 `restart-required` 才提示用户重启 Harness；失败、取消和 overridden 不算已生效。
 - 工具遵循宿主插件管理权限：已具备完整权限时直接执行，否则走宿主现有审批。被拒绝时不得用 CLI 绕过。安装脚本审批仅使用 `pendingBuilds` 返回的包名，并在明确授权后传 `approvedBuilds`。仅旧版本没有该工具时，检查实际 `dsh plugin --help`，可按其支持的方式使用 `dsh plugin add` 安装，并分别验证安装、所需重启和实际加载；不要调用不存在的 HTTP 安装接口。
 - 工具与 CLI 均不可用或安装失败时，交付已校验的 `.tgz`，记录失败原因和未实测项，不声称加载成功。
-- 需要运行安装或构建脚本时（pnpm 10 默认阻止），要明确知道每个脚本做什么，再单独授权。
+- 需要运行安装或构建脚本时（pnpm 默认阻止），要明确知道每个脚本做什么，再单独授权。
 
 ## 4. 界面边界
 

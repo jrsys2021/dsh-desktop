@@ -220,7 +220,8 @@ async function stageBuildPolicy(
   stagingDir,
   profile = 'web',
   pluginName,
-  pluginSpec
+  pluginSpec,
+  installSettings = {}
 ) {
   const source = join(dshHome, 'profiles', profile, 'pnpm-workspace.yaml')
   let yaml
@@ -238,6 +239,17 @@ async function stageBuildPolicy(
     if (pinned !== undefined) decisions.set(pinned, allowed)
   }
   const lines = ['packages:', '  - .']
+  // pnpm 11 reads stage configuration from pnpm-workspace.yaml; keep the
+  // matching .npmrc for older pnpm versions that still consult it.
+  lines.push(`nodeLinker: ${JSON.stringify(installSettings.nodeLinker ?? 'hoisted')}`)
+  lines.push(`sideEffectsCache: ${JSON.stringify(installSettings.sideEffectsCache ?? false)}`)
+  if (installSettings.strictDepBuilds === true) lines.push('strictDepBuilds: true')
+  if (Number.isSafeInteger(installSettings.minimumReleaseAge) && installSettings.minimumReleaseAge >= 0) {
+    lines.push(`minimumReleaseAge: ${installSettings.minimumReleaseAge}`)
+  }
+  if (typeof installSettings.registry === 'string' && installSettings.registry !== '') {
+    lines.push(`registry: ${JSON.stringify(installSettings.registry)}`)
+  }
   if (decisions.size > 0) {
     lines.push('', 'allowBuilds:', ...[...decisions].map(([key, allowed]) => `  ${JSON.stringify(key)}: ${allowed}`))
   }
@@ -414,7 +426,16 @@ export async function installGeneration(options) {
       stagingDir,
       options.profile ?? 'web',
       pluginName,
-      pluginSpec
+      pluginSpec,
+      {
+        nodeLinker: 'hoisted',
+        sideEffectsCache: false,
+        strictDepBuilds: options.strictDepBuilds,
+        minimumReleaseAge: options.minimumReleaseAge,
+        registry: typeof options.registry === 'string' && options.registry !== ''
+          ? `${options.registry.replace(/\/+$/u, '')}/`
+          : undefined
+      }
     )
     const approvals = [...buildPolicy].filter(([, allowed]) => allowed).map(([key]) => key)
     if (approvals.length > 0) {

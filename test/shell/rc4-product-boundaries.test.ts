@@ -8,20 +8,24 @@ const root = join(import.meta.dirname, '../..')
 const require = createRequire(import.meta.url)
 
 describe('rc.4 product boundaries', () => {
-  it('offers Computer Use and chat import switched off, and keeps them out of Safe Mode', () => {
+  it('keeps retired bundles and desktop-only bundles out of Safe Mode', () => {
     const official = require('@deepseek-ai/dsh-official-bundles') as {
+      DESKTOP_ONLY_BUNDLES: ReadonlySet<string>
       OPTIONAL_BUNDLES: readonly string[]
-      MORE_BUNDLES: readonly string[]
+      RETIRED_BUNDLES: readonly string[]
+      PROFILE_TEMPLATES: Record<string, { bundles: readonly string[] }>
     }
-    const cua = require('@deepseek-ai/dsh-cua-bundle/package.json') as {
-      dsh?: { bundle?: { platforms?: string[] } }
-    }
-    for (const name of ['@deepseek-ai/dsh-cua-bundle', '@deepseek-ai/dsh-deepseek-chat-import']) {
-      expect(official.OPTIONAL_BUNDLES).toContain(name)
-      expect(official.MORE_BUNDLES).toContain(name)
-      expect(SAFE_MODE_BUNDLES).not.toContain(name)
-    }
-    expect(cua.dsh?.bundle?.platforms).toEqual(['darwin'])
+    expect(official.RETIRED_BUNDLES).toContain('@deepseek-ai/dsh-deepseek-chat-import')
+    expect(official.PROFILE_TEMPLATES.web?.bundles).toEqual([
+      '@deepseek-ai/dsh-base',
+      '@deepseek-ai/dsh-web-app'
+    ])
+    expect(official.OPTIONAL_BUNDLES).not.toContain('@deepseek-ai/dsh-cua-bundle')
+    expect(official.DESKTOP_ONLY_BUNDLES).toContain('@deepseek-ai/dsh-office-frame-forwarding-bundle')
+    expect(SAFE_MODE_BUNDLES).toEqual([
+      '@deepseek-ai/dsh-base',
+      '@deepseek-ai/dsh-web-app'
+    ])
   })
 
   it('keeps application updates on the product feed and out of the official update modules', async () => {

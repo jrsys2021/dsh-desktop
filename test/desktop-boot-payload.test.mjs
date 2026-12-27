@@ -6,7 +6,7 @@ import { apply, inject } from '../packages/dsh-desktop-client-ui/index.js'
 function harness() {
   const cleanups = []
   let rows = []
-  const emit = vi.fn((event, table) => {
+  const emit = vi.fn((_service, event, table) => {
     expect(event).toBe('webserver/index-inject')
     table.push(...rows)
   })
@@ -74,16 +74,16 @@ describe('desktop boot payload route', () => {
 
   it('passes the current authenticated browser Peer to permission-aware injections', () => {
     const h = harness()
-    h.emit.mockImplementation((_event, table, peer) => {
+    h.emit.mockImplementation((_service, _event, table, peer) => {
       table.push({ kind: 'global', name: '__TEST_PRINCIPAL__', value: peer.principal.kind })
     })
     registerDesktopBootRoute(h.ctx)
     expect(JSON.parse(h.request().res.end.mock.calls[0][0]).injections[0].value).toBe('owner')
-    expect(h.emit.mock.calls[0][2]).toBe(h.connection.browserPeer)
+    expect(h.emit.mock.calls[0][3]).toBe(h.connection.browserPeer)
     const replacement = { principal: { kind: 'owner' } }
     h.connection.browserPeer = replacement
     h.request()
-    expect(h.emit.mock.calls[1][2]).toBe(replacement)
+    expect(h.emit.mock.calls[1][3]).toBe(replacement)
   })
 
   it('requires the same browser authentication as the index before collecting rows', () => {

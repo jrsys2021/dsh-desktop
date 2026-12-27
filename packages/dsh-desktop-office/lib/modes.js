@@ -20,10 +20,10 @@ export function templateContext(template) {
   return [
     `当前界面所选 Office 案例：${template.title}。`,
     `selected_template_id: ${template.id}`, `selected_template_revision: ${template.revision}`,
-    `先调用 office_template(template_id="${template.id}")，再用 ${template.mode === 'word' ? 'office_template_write 按返回的 editable_paragraphs 编排并替换内容，生成新的 DOCX' : 'office-xlsx 处理返回的原生工作副本'}。`,
+    `先调用 office_template(template_id="${template.id}")，再用 ${template.mode === 'word' ? 'office_template_write 按返回的 editable_paragraphs 编排并替换内容，生成新的 DOCX' : 'office 处理返回的原生工作副本'}。`,
     ...(template.mode === 'word' ? [template.origin === 'personal' ? 'Word 的原生页面、样式、嵌入字体、版头、分隔线和页脚由所选模板提供。使用 office_template_write 的 replacements / additions / removals 填写当前内容；present 时宿主会核对模板版式。上传模板的页眉页脚保持原样，含字段/链接/绘图的段落不可直接替换。' : 'Word 的原生页面、样式、嵌入字体、版头、分隔线和页脚由所选模板提供。使用 office_template_write 的 replacements / additions / removals 填写当前内容，发文机关版头使用当前机构名称；present 时宿主会核对模板版式。'] : []),
     template.origin === 'personal' ? '用户上传的模板保留原生结构。先阅读 design.md；只修改当前任务要求的内容，保留无关数据与公式，不把模板已有业务数据擅自改成示例。' : '案例提供版式、章节、工作表与图表结构。当前用户材料提供全部事实、数值和结论；模板中的示例数据属于参考材料。',
-    ...(template.origin === 'personal' && template.mode === 'excel' ? ['使用现有 office-xlsx 仅更新指定单元格。重算到独立临时文件核对数值；不能直接用重算稿覆盖原生样式稿。再按 office_template 返回的 guide，使用随副本提供的 xlsx-cache.py 回填公式缓存到新成品，保留原始公式/样式/数据，并保证 DSH 预览可显示结果。保留打开时自动计算，实际预览最终带缓存文件再 present。'] : []),
+    ...(template.origin === 'personal' && template.mode === 'excel' ? ['使用现有 office 仅更新指定单元格。重算到独立临时文件核对数值；不能直接用重算稿覆盖原生样式稿。再按 office_template 返回的 guide，使用随副本提供的 xlsx-cache.py 回填公式缓存到新成品，保留原始公式/样式/数据，并保证 DSH 预览可显示结果。保留打开时自动计算，实际预览最终带缓存文件再 present。'] : []),
     ...(businessNames(template).length ? [`业务方法使用 ${businessNames(template).join('、')}。`] : [])
   ].join('\n')
 }
@@ -50,7 +50,7 @@ export function registerOfficeContext(ctx, library, modes) {
       { surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq }, sourceEventSeqs: [seq] })
     }
     if (!fingerprint || active) return decision
-    const foundation = await ctx.skills.get(mode === 'word' ? 'office-docx' : 'office-xlsx', { cwd, scope: agent, signal })
+    const foundation = await ctx.skills.get('office', { cwd, scope: agent, signal })
     if (!foundation) throw new Error('The official Office skill is unavailable')
     const sections = [{ name: fingerprint, text: `当前输出格式：${mode === 'word' ? 'Word DOCX' : 'Excel XLSX'}。\n\n${renderSkillContent(foundation)}` }]
     if (template) sections.push({ name: 'office-template', text: templateContext(template) })

@@ -122,6 +122,8 @@ export function buildDarwinDesktopMenu(options: {
   appName: string
   openEnterprise: () => void
   showAbout: () => void
+  /** Shortcut-backed Settings item; omitted until shortcut preferences are installed. */
+  settings?: DesktopMenuItem
   checkForUpdates: () => void
   restart?: () => void
   restartSafeMode?: () => void
@@ -138,6 +140,7 @@ export function buildDarwinDesktopMenu(options: {
       label: options.appName,
       submenu: [
         { label: aboutMenuLabel(options.locale, options.appName), click: options.showAbout },
+        ...(options.settings === undefined ? [] : [options.settings]),
         { label: updateMenuLabel(options.locale), accelerator: 'CmdOrCtrl+U', click: options.checkForUpdates },
         { label: enterpriseMenuLabel(options.locale), click: options.openEnterprise },
         ...(options.restart === undefined
@@ -197,6 +200,8 @@ export function buildDarwinDesktopMenu(options: {
  */
 export function buildWindowsApplicationMenu(options: {
   locale: string
+  /** Shortcut-backed Settings item; omitted until shortcut preferences are installed. */
+  settings?: DesktopMenuItem
   connectPhone: () => void
   restart: () => void
   restartSafeMode?: () => void
@@ -210,6 +215,7 @@ export function buildWindowsApplicationMenu(options: {
     {
       label: text.application,
       submenu: [
+        ...(options.settings === undefined ? [] : [options.settings]),
         {
           label: text.phone,
           accelerator: 'CmdOrCtrl+Shift+M',

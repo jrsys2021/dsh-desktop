@@ -5,6 +5,17 @@ import { join } from 'node:path'
 
 const harness = vi.hoisted(() => ({ appPath: '', constructed: 0 }))
 
+vi.mock('../src/shared/desktop-platform', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/shared/desktop-platform')>()
+  return {
+    ...actual,
+    desktopPlatformAdapter: (platform: string) => {
+      const adapter = actual.desktopPlatformAdapter(platform)
+      return adapter && { ...adapter, officialUpdates: true, officialDiagnostics: true }
+    }
+  }
+})
+
 vi.mock('electron', () => ({
   app: {
     getAppPath: () => harness.appPath,

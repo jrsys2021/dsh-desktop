@@ -83,7 +83,7 @@ it('provisions a required private peer with real pnpm without fetching host or o
   }
 }, 30000)
 
-it('rejects a previously compatible peer displaced by real pnpm provider hoisting (#723)', async () => {
+it('allows coexisting private peer providers under pnpm 11 hoisted layout (#723)', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'dsh-peer-hoist-')))
   const run = promisify(execFile)
   const manifests = [
@@ -127,9 +127,10 @@ it('rejects a previously compatible peer displaced by real pnpm provider hoistin
     const previousProfile = JSON.stringify({ dependencies: { 'old-working-plugin': '1.0.0' } })
     await writeFile(join(profile, 'package.json'), previousProfile)
     const result = await installGeneration({ dshHome: home, pluginSpec: 'z-plugin@1.0.0', expectedPluginName: 'z-plugin', expectedVersion: '1.0.0', autoInstallPeers: false, registry: 'http://127.0.0.1:' + server.address().port, nodeExecutablePath: process.execPath, pnpmEntryPath: resolve('node_modules/pnpm/bin/pnpm.cjs'), environment: { ...process.env, HOME: root, XDG_CACHE_HOME: join(root, 'cache'), npm_config_store_dir: join(root, 'store') }, onTrace: line => trace.push(line) })
-    expect(result.ok, JSON.stringify({ result, trace })).toBe(false)
-    expect(result.detail).toContain('ERR_PRIVATE_PEER_VERSION: a-provider does not satisfy ^1.0.0')
-    expect(await readdir(join(home, 'profiles/.generations/live'))).toEqual([])
+    expect(result.ok, JSON.stringify({ result, trace })).toBe(true)
+    expect(result.generation?.pluginName).toBe('z-plugin')
+    expect(await verifyGenerationPeers(home, result.generation)).toEqual({ ok: true, problems: [] })
+    expect(await readdir(join(home, 'profiles/.generations/live'))).toHaveLength(1)
     expect(await readdir(join(home, 'profiles/.generations/staging'))).toEqual([])
     expect(await readFile(join(profile, 'package.json'), 'utf8')).toBe(previousProfile)
   } finally {

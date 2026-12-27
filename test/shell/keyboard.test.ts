@@ -245,6 +245,58 @@ describe('desktop shortcuts', () => {
     shortcuts.dispose()
   })
 
+  it.each([
+    ['macos', 'Command+,'],
+    ['windows', 'Control+,'],
+    ['linux', 'Control+,']
+  ] as const)('publishes a %s settings menu item that sends the page command', async (platform, accelerator) => {
+    const userData = await mkdtemp(join(tmpdir(), 'dsh-shortcuts-'))
+    temporary.push(userData)
+    const frame = { url: 'dsh-app://app/', name: '', parent: null }
+    const contents = Object.assign(new EventEmitter(), {
+      mainFrame: frame,
+      focusedFrame: frame,
+      isDestroyed: () => false,
+      reload: vi.fn(),
+      setIgnoreMenuShortcuts: vi.fn(),
+      send: vi.fn(),
+      focus: vi.fn(),
+      sendInputEvent: vi.fn()
+    })
+    const window = Object.assign(new EventEmitter(), {
+      webContents: contents,
+      isDestroyed: () => false,
+      isFocused: () => true,
+      isEnabled: () => true,
+      close: vi.fn()
+    })
+    const shortcuts = installDesktopShortcuts(() => window, userData, platform, vi.fn())
+    shortcuts.attach(window)
+    expect(shortcuts.settingsMenuItem('Settings…')).toMatchObject({
+      id: 'dsh-settings-open',
+      enabled: false
+    })
+    const handler = ipc.handlers.get(DESKTOP_IPC.shortcutsGet)
+    if (handler === undefined) throw new Error('missing shortcuts handler')
+    await handler({ sender: contents, senderFrame: frame }, [{
+      id: 'settings.open',
+      defaults: {
+        'desktop:macos': { code: 'Comma', modifiers: ['primary'] },
+        'desktop:windows': { code: 'Comma', modifiers: ['primary'] },
+        'desktop:linux': { code: 'Comma', modifiers: ['primary'] }
+      }
+    }])
+    const item = shortcuts.settingsMenuItem('Settings…', true, vi.fn())
+    expect(item.enabled).toBe(true)
+    expect(item.accelerator).toBe(accelerator)
+    item.click?.()
+    expect(contents.send).toHaveBeenCalledWith(DESKTOP_IPC.shortcutsInput, expect.objectContaining({
+      kind: 'menu',
+      commandId: 'settings.open'
+    }))
+    shortcuts.dispose()
+  })
+
   it('marks the new shell document for native shortcuts', () => {
     const root: { dataset: { platform?: string, dshDesktopWebShortcuts?: string } } = {
       dataset: { dshDesktopWebShortcuts: 'true' }

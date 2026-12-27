@@ -179,7 +179,7 @@ window.__ModuleLoader__.load({
 - After building and verifying the archive, the model calls `install_local_workbench({ path: "<absolute local .tgz path>", replace: false })` directly. This uses Plugin Manager `installBundle`; users do not enter paths or operate an installation page. Pass `replace: true` only for an authorized update of the same workbench. Inspect `application`: verify the UI for `applied`; only `restart-required` calls for restarting Harness. Failed, cancelled and overridden do not mean applied.
 - The tool follows host plugin-management permissions: it executes directly with full access, otherwise uses the existing approval flow. Never bypass a refusal via CLI. Pass `approvedBuilds` names from `pendingBuilds` only after explicit build-script approval. Only when an older version lacks this tool, inspect actual `dsh plugin --help` and use its supported `dsh plugin add` flow, verifying installation, any required restart and loading separately. Do not call a nonexistent HTTP install API.
 - If neither tool nor CLI is available, or installation fails, deliver the verified archive and record the failure and untested steps; do not claim successful loading.
-- If installation or build scripts need to run (pnpm 10 blocks them by default), understand each script and obtain separate authorization.
+- If installation or build scripts need to run (pnpm blocks them by default), understand each script and obtain separate authorization.
 
 ## 4. UI boundary
 

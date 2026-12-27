@@ -7,7 +7,10 @@ import { Context } from '@deepseek-ai/cordis'
 import { agentEvents, assembleContextFor } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { createScope } from '@deepseek-ai/dsh-scope'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { Session } from '@deepseek-ai/dsh-session-store'
+import { PersistedSessionDataService } from '@deepseek-ai/dsh-session-data-persisted'
+import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
 import { SkillRegistry, isModelInvocable, isUserInvocable } from '@deepseek-ai/dsh-skill'
 import { apply as registerSkillTools } from '@deepseek-ai/dsh-tool-skill'
 import { PERSONA_PREFIX_SECTION, SystemPrompt, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
@@ -24,6 +27,12 @@ async function fixture(existingRoot) {
   const root = existingRoot ?? await mkdtemp(path.join(os.tmpdir(), 'dsh-ppt-activation-'))
   if (!existingRoot) cleanups.push(() => rm(root, { recursive: true, force: true }))
   const ctx = new Context()
+  const persisted = ctx.plugin(PersistedSessionDataService)
+  await persisted
+  cleanups.push(() => persisted.dispose())
+  const projections = ctx.plugin(SessionProjectionRegistry)
+  await projections
+  cleanups.push(() => projections.dispose())
   const prompt = ctx.plugin(SystemPrompt, { includeHarnessIdentity: false, personaPrefix: 'Default persona.' })
   await prompt
   cleanups.push(() => prompt.dispose())
@@ -38,7 +47,7 @@ async function fixture(existingRoot) {
     async apply(pluginCtx) {
       const host = {
     provide() {},
-        workingDirectory: { ensure: async () => currentDirectory },
+        workingDirectory: { ensure: async () => currentDirectory, host: () => undefined },
         sandboxPolicy: { resolve: () => ({ mode: 'workspace-write', workspaceRoot: root }) },
         // The plugin scopes its webServer work under ctx.inject(['webServer'])
         // (0.1.5 owns connection routes on the reading Context). This fixture
@@ -64,7 +73,8 @@ async function fixture(existingRoot) {
   cleanups.push(() => plugin.dispose())
 
   async function agent({ id = randomUUID(), seed, complete = false } = {}) {
-    const instance = { id, session: Session.create(SessionId(id), seed) }
+    const data = await ctx.sessionData.create(SessionId(id), undefined, { seed })
+    const instance = { id, session: Session.fromData(data, { mode: 'create' }) }
     const scope = createScope(ctx, instance)
     instance.ctx = scope.ctx
     cleanups.push(() => scope.dispose())
@@ -132,7 +142,7 @@ describe('PPT instructions follow the session composer button', () => {
         }
         registerSkillTools({
           skills: ctx.skills, on: ctx.on.bind(ctx),
-          workingDirectory: { ensure: async () => f.root },
+          workingDirectory: { ensure: async () => f.root, host: () => undefined },
           tools: { register: tool => { skillTool = tool }, get: () => skillTool }
         })
       }
@@ -158,12 +168,12 @@ describe('PPT instructions follow the session composer button', () => {
     await expect(call(ordinary)).resolves.toMatchObject({ name: 'office-pptx' })
     expect(isModelInvocable(await f.ctx.skills.get('office-pptx', { scope: ordinary }))).toBe(true)
     expect(isModelInvocable(await f.ctx.skills.get('office-pptx'))).toBe(true)
-    expect(renderPrompt(await f.assemble(template))).toContain('not switching engines')
+    expect(renderPrompt(await f.assemble(template))).toContain('而不是更换引擎')
     await f.toggle(template, false)
     expect(await modelNames(template)).toContain('office-pptx')
     expect(isModelInvocable(await f.ctx.skills.get('office-pptx', { scope: template }))).toBe(true)
     await expect(call(template)).resolves.toMatchObject({ name: 'office-pptx' })
-    expect(renderPrompt(await f.assemble(template))).not.toContain('not switching engines')
+    expect(renderPrompt(await f.assemble(template))).not.toContain('而不是更换引擎')
     await f.toggle(template, true)
     expect(await modelNames(template)).not.toContain('office-pptx')
     await f.disposePpt()
@@ -220,7 +230,7 @@ describe('PPT instructions follow the session composer button', () => {
     await f.toggle(agent, true)
     await f.preStep(agent)
     expect(automaticMessages(agent).filter(m => m.source.plugin === 'dsh-ppt-skill')).toHaveLength(1)
-    expect(renderPrompt(await f.assemble(agent))).toContain('Use the bounded pptd_* tools')
+    expect(renderPrompt(await f.assemble(agent))).toContain('使用受限的 pptd_* 工具')
   })
 
   it('respects persisted mode after restart and clears retained automatic snapshots on a resumed inactive session', async () => {
@@ -230,7 +240,7 @@ describe('PPT instructions follow the session composer button', () => {
     await f.preStep(agent)
     const restored = await fixture(f.root)
     const resumed = await restored.agent({ id: agent.id, seed: agent.session.snapshotEvents() })
-    expect(renderPrompt(await restored.assemble(resumed))).toContain('Use the bounded pptd_* tools')
+    expect(renderPrompt(await restored.assemble(resumed))).toContain('使用受限的 pptd_* 工具')
     await restored.toggle(resumed, false)
     await restored.preStep(resumed)
     expect(automaticMessages(resumed)).toEqual([])

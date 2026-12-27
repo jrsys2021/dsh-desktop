@@ -26,8 +26,8 @@ function loadSidebar() {
         if (name === 'react') return React
         if (name === 'react/jsx-runtime') return jsxRuntime
         if (name === '@deepseek-ai/dsh-client-store') return { createSnapshotStore: initial => ({ getSnapshot: () => initial, set: () => {} }) }
-        if (name === '@deepseek-ai/dsh-client-ui-slots') return { resolveSlotLabel: value => value }
-        if (name === '@deepseek-ai/dsh-client-ui-primitives') return new Proxy({ isDarwinDesktop: () => false, Tooltip: ({ children }) => children, Menu: ({ anchor, children }) => React.createElement(React.Fragment, null, anchor, children) }, { get: (target, key) => target[key] ?? (() => null) })
+        if (name === '@deepseek-ai/dsh-client-ui-slots' || name === '@deepseek-ai/dsh-client-ui-slots/client') return { resolveSlotLabel: value => value }
+        if (name === '@deepseek-ai/dsh-client-ui-primitives' || name === '@deepseek-ai/dsh-client-ui-primitives/client') return new Proxy({ isDarwinDesktop: () => false, Tooltip: ({ children }) => children, Menu: ({ anchor, children }) => React.createElement(React.Fragment, null, anchor, children) }, { get: (target, key) => target[key] ?? (() => null) })
         throw new Error(`Unexpected module ${name}`)
       })
     } }
@@ -89,6 +89,7 @@ describe('0.2.2 workbench patch slots', () => {
       usePanels: () => panels, useEntryPins: () => unpinned, useEntryActions: () => hasActions,
       useRemoteAccess: () => true,
       useShortcuts: () => [], usePanelInfo: selector => selector({ activePanelId: 'schedules' }), t: key => key,
+      renderFactorySlot: () => null,
       renderSlot: (name, owner, options) => {
         rendered.push({ name, owner })
         if (name === 'sidebar.quickSwitcher') return React.createElement('span', null, 'Workbench switcher')

@@ -1,7 +1,8 @@
 diff --git a/node_modules/@deepseek-ai/node-addon-system/lib/index.js b/node_modules/@deepseek-ai/node-addon-system/lib/index.js
+index db7e659..203f9e5 100644
 --- a/node_modules/@deepseek-ai/node-addon-system/lib/index.js
 +++ b/node_modules/@deepseek-ai/node-addon-system/lib/index.js
-@@ -45,7 +45,12 @@
+@@ -45,7 +45,12 @@ export const LAUNCHER_FAILURE_EXIT = 125;
  export function launcherPath(resolvePackageJson = createRequire(import.meta.url).resolve) {
      const platformPackage = `@deepseek-ai/node-addon-system-${process.platform}-${process.arch}`;
      try {

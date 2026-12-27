@@ -9,6 +9,7 @@ const flatten = node => !node || typeof node !== 'object' ? [] : Array.isArray(n
 async function settingsShell() {
   let plugin
   let root
+  let sectionView
   const jsx = (type, props, key) => ({ type, props, key })
   const modal = vi.fn()
   const react = {
@@ -17,14 +18,18 @@ async function settingsShell() {
     useId: () => 'settings-title',
     useEffect() {},
     useLayoutEffect() {},
+    useMemo: fn => fn(),
     useCallback: callback => callback
   }
+  const primitives = new Proxy({ useModalLayer: modal, closeTopModal() {} }, { get: (target, key) => target[key] ?? (() => null) })
   const dependencies = {
     react,
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     'react-dom': { createPortal: node => node },
-    '@deepseek-ai/dsh-client-ui-primitives': { useModalLayer: modal },
+    '@deepseek-ai/dsh-client-ui-primitives': primitives,
+    '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
     '@deepseek-ai/dsh-client-ui-slots': {},
+    '@deepseek-ai/dsh-client-ui-slots/client': { resolveSlotLabel: label => label },
     '@deepseek-ai/dsh-client-store': {
       defineStore: () => ({ create: () => ({ actions: { open() {} } }) }),
       createSnapshotStore: value => ({ getSnapshot: () => value, subscribe: () => () => {} })
@@ -48,7 +53,8 @@ async function settingsShell() {
       register(options, component) {
         if (options.name === 'sidebar.settings') root = component
         return () => {}
-      }
+      },
+      registerFactory(options, component) { if (options.name === 'settings.section.view') sectionView = component; return () => {} }
     },
     effect() {},
     locale: { bind: () => key => key },
@@ -71,6 +77,8 @@ async function settingsShell() {
     useDesktopUpdate: select => select({}),
     useConnectionState: select => select('connected'),
     renderSlot(name, owner, options) { slots.push({ name, owner, options }); return null },
+    renderFactorySlot(name, owner) { return name === 'settings.section.view' ? sectionView({ ...owner, renderSlot: props.renderSlot }) : null },
+    useDocumentPortal: () => ({ children }) => ({ type: 'div', props: { children } }),
     t: key => key
   }
   function render(overrides = {}) {

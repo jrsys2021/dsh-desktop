@@ -11,11 +11,18 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 // Evaluate the installed factory, exposing its actual native controllers only to tests.
 const source = readFileSync(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-client-ui-conversation/package.json').replace(/package[.]json$/, 'lib/client.js'), 'utf8')
+const memoryStorage = new Map()
+const localStorage = { getItem: key => memoryStorage.get(key) ?? null, setItem: (key, value) => memoryStorage.set(key, String(value)), removeItem: key => memoryStorage.delete(key), clear: () => memoryStorage.clear() }
 let definition
-runInNewContext(source.replace(/exports\.apply\s*=\s*apply;/, 'exports.native = { InputHub, SessionInputShell }; exports.apply = apply;'), {
-  window: { __ModuleLoader__: { load: value => { definition = value } } }, document,
-  AbortController, Promise, Error, TypeError, setTimeout, clearTimeout, console, navigator, Node, MutationObserver
-})
+window.__ModuleLoader__ = { load: value => { definition = value } }
+try {
+  runInNewContext(source.replace(/exports\.apply\s*=\s*apply;/, 'exports.native = { InputHub, SessionInputShell }; exports.apply = apply;'), {
+    window, document, localStorage,
+    AbortController, Promise, Error, TypeError, setTimeout, clearTimeout, console, navigator, Node, MutationObserver
+  })
+} finally {
+  delete window.__ModuleLoader__
+}
 // Observable storage is an external port; the native editor, machine, hub and submit controllers stay real.
 const store = {
   createSnapshotStore(initial) {
@@ -28,20 +35,22 @@ const store = {
 }
 const externals = { react: React, 'react/jsx-runtime': jsx, 'react-dom': ReactDOM, zod,
   '@deepseek-ai/cordis': cordis, '@deepseek-ai/dsh-client-store': store,
-  '@deepseek-ai/dsh-client-ui-primitives': {}, '@deepseek-ai/dsh-client-ui-slots': {} }
+  '@deepseek-ai/dsh-client-ui-primitives': {}, '@deepseek-ai/dsh-client-ui-slots': {},
+  '@deepseek-ai/dsh-client-ui-primitives/client': new Proxy({}, { get: () => () => null }),
+  '@deepseek-ai/dsh-client-ui-slots/client': { resolveSlotLabel: value => value } }
 const { InputHub } = definition.factory(name => {
   if (!(name in externals)) throw new Error('Unexpected client external: ' + name)
   return externals[name]
 }).native
 const cleanups = []
-afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); window.localStorage.clear() })
+afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); localStorage.clear() })
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
 
 function fixture(admit = async () => {}) {
   const bindings = new Map(), trace = [], sends = []
   const ctx = new cordis.Context()
   cleanups.push(() => ctx.fiber.dispose())
-  ctx.provide('sessions', { binding: id => bindings.get(id), sessionOf: scope => [...bindings.values()].find(value => value.ctx === scope)?.session })
+  ctx.provide('sessions', { binding: id => bindings.get(id), sessionOf: scope => [...bindings.values()].find(value => value.ctx === scope)?.session, subagentAddress: () => undefined, retain: () => ({ release() {} }) })
   ctx.provide('conversation', {
     blocks: { storeFor: () => ({ getSnapshot: () => undefined }) },
     sendSession: vi.fn(async (session, text, ids) => { trace.push('send'); sends.push({ sessionId: session.sessionId, text, ids }); return { kind: 'success' } })
@@ -54,7 +63,8 @@ function fixture(admit = async () => {}) {
     const scope = ctx.extend()
     scope.on('conversation/input-before-submit', async input => { trace.push('admit:' + input.sessionId); await admit(input) })
     const value = { sessionId: id, projections: { faceOf: () => ({ getSnapshot: () => undefined, subscribe: () => () => {} }) },
-      getSnapshot: () => ({ sessionId: id, blank: false, running: false, subagent: null }) }
+      getSnapshot: () => ({ sessionId: id, blank: false, running: false, subagent: null }),
+      subscribe: () => () => {} }
     const binding = { sessionId: id, ctx: scope, session: value }
     bindings.set(id, binding)
     const shell = hub.shellFor(binding)

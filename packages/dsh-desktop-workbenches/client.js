@@ -1760,6 +1760,9 @@ Start by asking for the first piece of information still missing.`,
             this.suppressSelection = true
             try { this.showSession(sessionId); this.ctx.layout.selectPanel(null) }
             finally { this.suppressSelection = false }
+            // Harness 0.3 keeps the main-view retention outside the workbench
+            // state commit; notify renderers after the session is shown.
+            this.publish()
           }
           return sessionId
         })().finally(() => { this.sessionRequests.delete(key) })
@@ -1799,6 +1802,9 @@ Start by asking for the first piece of information still missing.`,
         this.suppressSelection = true
         try { this.showSession(sessionId); this.ctx.layout.selectPanel(null) }
         finally { this.suppressSelection = false }
+        // Harness 0.3 keeps the main-view retention outside the workbench
+        // state commit; notify renderers after the session is shown.
+        this.publish()
         return sessionId
       }
       selectionChanged() {

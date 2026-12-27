@@ -24,7 +24,7 @@
 
 ## Office r12：采用已认可的会议纪要案例 — 2026-10-12
 
-- 用户认可 DSH 内置 `meeting-recap` + 官方 `office-docx` 生成、修订并复核的三页成品；将原始 DOCX 作为 `meeting-minutes` 的权威模板，含五个议题与十五项行动记录。Word 四个案例平铺，Excel 保留三个案例，目录共 7 案例 / 55 页。会议案例沿用双页预览，第三页独立居中，并支持直接选用和做同款。
+- 用户认可 DSH 内置 `meeting-recap` + 官方 `office` 生成、修订并复核的三页成品；将原始 DOCX 作为 `meeting-minutes` 的权威模板，含五个议题与十五项行动记录。Word 四个案例平铺，Excel 保留三个案例，目录共 7 案例 / 55 页。会议案例沿用双页预览，第三页独立居中，并支持直接选用和做同款。
 - 基线已合入本轮核实的远程 `V0.12.0@ab419d21f8973cd22db8e4971889840fef52d02f`；Harness `0.2.0-rc.2`、Kit `0.1.3`。Skill 明确相对期限、原文依据、原生标题、网格与列宽；用户当前材料替换案例中的全部事实。
 - 184 文件 / 1688 项全量回归、类型检查、真实 Harness 模板复制与审计、会议结构及期限核对 PASS。最终开发包构建、包内 Office 制作 / PDF 转换、8 个插件文件、90 个登记资源哈希、7 案例 / 55 页原生检查及严格开发签名 PASS。
 - 受限字体环境曾产生标题缺字预览；原生环境重建后逐页检查通过。构建在缓存发布和复用时执行标题字形覆盖检查；该已知标题检查用于拦截本次故障，完整成品仍逐页检查。批准的 DOCX 字节保持一致，SHA256 `b6183bbe83637defb3efe220fbfba6ddc9e5070a1e42aacf1168f9040f0deb5a`。
@@ -130,7 +130,7 @@ Word 卡片使用浅蓝背景，Excel 使用浅绿背景，前景文档带圆角
 
 ## 依赖与执行路径
 
-`dsh-desktop-office` 保留官方 `office-docx`、`office-xlsx`、`office-pptx`，通过独立的 `dsh-desktop-office-business` provider 加入业务方法。客户端使用公开 Slots、Locale、Connection；Host 在已鉴权的 Connection 通道注册精确 Office 路由。模板目录保留完整 SHA-256 与版本，预览和选择都校验当前版本。
+`dsh-desktop-office` 保留官方 `office`，通过独立的 `dsh-desktop-office-business` provider 加入业务方法。客户端使用公开 Slots、Locale、Connection；Host 在已鉴权的 Connection 通道注册精确 Office 路由。模板目录保留完整 SHA-256 与版本，预览和选择都校验当前版本。
 
 Agent 每一步从当前会话恢复格式和案例上下文，覆盖压缩、恢复及任务中途选择。`office_template` 工具校验所选版本、当前工作区写入策略和调用取消信号，通过官方 Sandbox/Subprocess 执行固定资源复制器，在工作区创建独立目录。复制完成核对文件哈希，并记录审计事件。Word 案例返回稳定段落和原生文字样式 ID，后续通过 `office_template_write` 填写内容并沿用源件版式；官方 Skill 负责内容复核与渲染，`present` 在准入前验证当前 DOCX 字节。Excel 由官方 Skill、安装级 Python 和 Kit 制作与复核。详见 [Word 制作与交付](office-runtime.md#word-原生模板制作与交付)。
 

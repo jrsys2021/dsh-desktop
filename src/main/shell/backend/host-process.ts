@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess, type Serializable } from 'node:child_process'
 import { join } from 'node:path'
 import type { PlatformSession } from '@deepseek-ai/dsh-deepseek-account'
 import { parsePluginOperationRecord, type PluginOperationRecord } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
@@ -7,6 +7,28 @@ import {
   hideConsoleImportArguments
 } from 'dsh-desktop-market-installer/windows-hide-console'
 import { desktopNodeEnvironment } from './node-environment'
+import { DesktopParentAuthentication } from './parent-authentication'
+
+/** The parts of a spawned Host process a {@link DesktopHostChannel} uses; a `ChildProcess` satisfies it. */
+export interface DesktopHostChild {
+  readonly pid?: number | undefined
+  readonly connected: boolean
+  send(message: Serializable, callback?: (error: Error | null) => void): boolean
+  kill(signal?: NodeJS.Signals): boolean
+}
+
+/**
+ * An additional message exchange over one Host process's IPC channel, owned by a Main feature.
+ * `attach` runs once per spawned Host before any message arrives.
+ */
+export interface DesktopHostChannel {
+  /**
+   * @param child - The spawned Host process; the channel sends on it only while it is connected.
+   * @param host - `fail` reports an unexpected Host failure; `stopping` is true once Main requested teardown.
+   * @returns Receiver offered every Host message first; true claims the message, false leaves it to the shell events.
+   */
+  attach(child: DesktopHostChild, host: { fail(error: Error): void; stopping(): boolean }): (message: unknown) => boolean
+}
 
 interface ReadyEvent {
   readonly type: 'ready'
@@ -64,6 +86,10 @@ export interface DesktopHostReady {
   readonly url: string
   readonly injections?: readonly unknown[]
   readonly enabledPlugins?: readonly string[]
+  /** Cookie header for the owned Host; synthesized locally and never received from the renderer. */
+  readonly authenticationCookie: string
+  /** Alias retained for shell callers that name the Host cookie directly. */
+  readonly hostCookie: string
 }
 
 /** The child exited, but task teardown did not finish successfully. */
@@ -102,6 +128,8 @@ export interface DesktopHostProcessOptions {
   hideConsoleBootstrapPath?: string
   primaryRuntime?: string
   packageManager?: { readonly pnpm: string, readonly nodeBin: string }
+  /** Feature exchanges attached before the spawned Host sends its first message. */
+  channels?: readonly DesktopHostChannel[]
   onFailure?: (error: Error) => void
   onPlatformSession?: (session: PlatformSession | null) => void
   onPluginOperation?: (record: PluginOperationRecord) => void
@@ -139,6 +167,8 @@ export function hostLaunchArguments(
 
 /** One Web backend running under the Electron executable in Node mode. */
 export class DesktopHostProcess {
+  private readonly authentication = new DesktopParentAuthentication()
+  private receivers: readonly ((message: unknown) => boolean)[] = []
   private runId: string | undefined
   private child: ChildProcess | undefined
   private readyResolve: (ready: DesktopHostReady) => void = () => {}
@@ -195,6 +225,10 @@ export class DesktopHostProcess {
     child.stdout?.on('data', capture('stdout'))
     child.stderr?.setEncoding('utf8')
     child.stderr?.on('data', capture('stderr'))
+    this.receivers = (this.options.channels ?? []).map(channel => channel.attach(child, {
+      fail: error => { this.fail(error) },
+      stopping: () => this.stopping
+    }))
     child.on('message', (message: unknown) => { this.receive(child, message) })
     child.once('error', error => { this.fail(error) })
     this.exitPromise = new Promise(resolve => {
@@ -288,19 +322,36 @@ export class DesktopHostProcess {
       }
       return
     }
+    if (this.receivers.some(receive => receive(message))) return
     const event = readDesktopHostEvent(message)
     if (event === undefined) {
       this.fail(new Error('dsh desktop host sent an invalid IPC event'))
       child.kill('SIGTERM')
       return
     }
-    if (event.type === 'starting') this.runId = event.runId
-    else if (event.type === 'ready') this.readyResolve({
-      url: event.url,
-      injections: event.injections,
-      ...(event.enabledPlugins === undefined ? {} : { enabledPlugins: event.enabledPlugins })
-    })
-    else if (event.type === 'platform-session') this.options.onPlatformSession?.(event.session)
+    if (event.type === 'starting') {
+      if (this.runId === undefined && !this.failureReported && !this.stopping) {
+        this.runId = event.runId
+        void this.authentication.deliver(child).catch((error: unknown) => {
+          this.fail(error instanceof Error ? error : new Error(String(error)))
+          child.kill('SIGTERM')
+        })
+      }
+    } else if (event.type === 'ready') {
+      void this.authentication.readyCookie().then(cookie => {
+        if (this.failureReported || this.stopping) return
+        this.readyResolve({
+          url: event.url,
+          injections: event.injections,
+          ...(event.enabledPlugins === undefined ? {} : { enabledPlugins: event.enabledPlugins }),
+          authenticationCookie: cookie,
+          hostCookie: cookie
+        })
+      }, (error: unknown) => {
+        this.fail(error instanceof Error ? error : new Error(String(error)))
+        child.kill('SIGTERM')
+      })
+    } else if (event.type === 'platform-session') this.options.onPlatformSession?.(event.session)
     else if (event.type === 'shutdown-complete') {
       if (this.stopping) this.shutdownCompleted = true
       else this.fail(new Error('dsh desktop host acknowledged an unrequested shutdown'))
@@ -366,9 +417,11 @@ export class DesktopHostProcess {
   }
 }
 
-/** Drop credential query values before host output is kept for a failure. */
+/** Drop credential query values and Desktop session cookies before host output is kept for a failure. */
 export function redactHostOutput(text: string): string {
-  return text.replace(/([?&]token=)[^&\s]+/gu, '$1[redacted]')
+  return text
+    .replace(/([?&]token=)[^&\s]+/gu, '$1[redacted]')
+    .replace(/(dsh-desktop-session=)[^\s;,"']+/gu, '$1[redacted]')
 }
 
 export function readDesktopHostEvent(message: unknown): DesktopHostEvent | undefined {
@@ -382,7 +435,7 @@ export function readDesktopHostEvent(message: unknown): DesktopHostEvent | undef
     case 'shutdown-complete':
       return { type: 'shutdown-complete' }
     case 'ready':
-      return typeof candidate.url === 'string' ? {
+      return isOwnedHostUrl(candidate.url) ? {
         type: 'ready',
         url: candidate.url,
         injections: injections(candidate.injections),
@@ -420,6 +473,18 @@ export function readDesktopHostEvent(message: unknown): DesktopHostEvent | undef
         : undefined
     default:
       return undefined
+  }
+}
+
+function isOwnedHostUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  try {
+    const url = new URL(value)
+    return (url.protocol === 'http:' || url.protocol === 'https:')
+      && url.hostname === '127.0.0.1' && url.username === '' && url.password === ''
+      && url.pathname === '/' && url.search === '' && url.hash === ''
+  } catch {
+    return false
   }
 }
 

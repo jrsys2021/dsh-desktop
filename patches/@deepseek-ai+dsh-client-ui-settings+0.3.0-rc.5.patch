@@ -1,0 +1,43 @@
+diff --git a/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/types/client/contract/slots.d.ts b/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/types/client/contract/slots.d.ts
+index f18084a..e5bf7a7 100644
+--- a/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/types/client/contract/slots.d.ts
++++ b/node_modules/@deepseek-ai/dsh-client-ui-settings/lib/types/client/contract/slots.d.ts
+@@ -68,6 +68,20 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
+             scope: 'root';
+             owner: SettingsHeaderOwnerProps;
+         };
++        /**
++         * Optional actions rendered in the content-column header before Close.
++         * Registrants own visibility, behavior, copy, and failure presentation;
++         * the shell supplies only the ordered render site.
++         */
++        /**
++         * Ordered optional links/actions below the scrollable section list.
++         * Root scope, rendered once in the nav footer.
++         */
++        'settings.sidebar.footer': {
++            kind: 'list';
++            scope: 'root';
++            owner: SettingsHeaderOwnerProps;
++        };
+         /**
+          * Optional actions rendered in the content-column header before Close.
+          * Registrants own visibility, behavior, copy, and failure presentation;
+@@ -226,6 +240,8 @@ export interface SettingsHeaderOwnerProps {
+ export interface SettingsSectionOwnerProps {
+     /** Leave the page: close the settings panel, or on the Plugins page return to the view the page was opened from. */
+     close: () => void;
++    /** Return focus to the selected nav row (previous) or Close button (next); absent in older shells. */
++    focusShell?: (direction: 'previous' | 'next') => void;
+ }
+ /** Icon presentation supplied by the settings navigation row. */
+ export interface SettingsSectionIconOwnerProps {
+@@ -263,6 +279,8 @@ export interface SettingsLauncherOwnerProps {
+     };
+     /** @param sectionId - section to open; absent uses the shell's default section. */
+     openSettings: (sectionId?: string) => void;
++    /** Open one currently registered settings.section id; unknown ids are ignored. */
++    openSettingsSection: (id: string) => void;
+     /** @param id - registered onboarding editor to open explicitly. */
+     openOnboarding: (id: string) => void;
+ }

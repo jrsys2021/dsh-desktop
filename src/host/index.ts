@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
+import { DesktopAuthenticationEnd, receiveDesktopSecret } from './authentication'
 import { localDragResource } from './file-drag'
 import { installOperationDiagnostics } from './operation-diagnostics'
 import { enabledPluginIds, pluginOperationHost, runHostProfile } from './upstream-api'
@@ -10,6 +11,7 @@ import { installSharpWasmResolution } from './sharp-wasm'
 import { HIDE_CONSOLE_BOOTSTRAP_ENV } from 'dsh-desktop-market-installer/windows-hide-console'
 import { inspect } from 'node:util'
 import { StartupError, loadLayeredEnv, loadProfileDirectory, reportSkippedBundles } from '@deepseek-ai/dsh-app-boot'
+import * as DesktopAuthentication from '@deepseek-ai/dsh-host-authentication-desktop'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 
@@ -36,7 +38,21 @@ export function packageManagerEnvironment(
 async function main(): Promise<void> {
   // The diagnostic contract brands this startup UUID; randomUUID already returns that shape.
   const runId = randomUUID() as PluginOperationRunId
-  sendIpc({ type: 'starting', runId })
+  const authentication = receiveDesktopSecret(process)
+  if (process.connected) sendIpc({ type: 'starting', runId }, error => { if (error !== null) authentication.dispose() })
+  const send = (message: object): Promise<void> => new Promise((resolve, reject) => {
+    sendIpc(message, error => { if (error === null) resolve(); else reject(error) })
+  })
+  let secret: string
+  try {
+    secret = await authentication.secret
+    authentication.signal.throwIfAborted()
+  } catch (error) {
+    if (!(error instanceof DesktopAuthenticationEnd)) throw error
+    if (error.kind === 'shutdown') await send({ type: 'shutdown-complete' })
+    if (process.connected) process.disconnect()
+    return
+  }
   const runtimeDir = process.argv[2]
   const projectDir = process.argv[3]
   if (runtimeDir === undefined || projectDir === undefined) {
@@ -69,9 +85,6 @@ async function main(): Promise<void> {
   let stopping: Promise<void> | undefined
   const dragReads = new Map<number, AbortController>()
   const dragTasks = new Set<Promise<void>>()
-  const send = (message: object): Promise<void> => new Promise((resolve, reject) => {
-    sendIpc(message, error => { if (error === null) resolve(); else reject(error) })
-  })
   const stop = (): Promise<void> => stopping ??= (async () => {
     for (const abort of dragReads.values()) abort.abort()
     await Promise.allSettled(dragTasks)
@@ -114,19 +127,33 @@ async function main(): Promise<void> {
     dragTasks.add(task)
     void task.finally(() => { dragTasks.delete(task) })
   })
+  const onAuthenticationEnd = (): void => { void stop() }
+  authentication.signal.addEventListener('abort', onAuthenticationEnd, { once: true })
+  if (authentication.signal.aborted) onAuthenticationEnd()
   process.once('disconnect', () => { void stop() })
   const { ctx } = await application
+  const canPublish = (): boolean => stopping === undefined && process.connected && !authentication.signal.aborted
+  if (!canPublish()) return
+  ctx.effect(() => () => {
+    authentication.signal.removeEventListener('abort', onAuthenticationEnd)
+    authentication.dispose()
+  }, 'desktop-host: authentication channel')
   installOperationDiagnostics(pluginOperationHost(ctx), async record => {
     await send({ type: 'plugin-operation', record })
   }, 32, runId)
-  const url = ctx.connection.authenticatedUrl(`${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}`)
-  sendIpc({
-    type: 'ready',
-    url,
-    injections: ctx.webServer.collectIndexInjections(ctx.connection.browserPeer),
-    // Named Loader ids, with anonymous ids replaced by their module name.
-    enabledPlugins: await enabledPluginIds(ctx)
+  await ctx.plugin(DesktopAuthentication, { readSecret: () => secret }).await()
+  if (!canPublish()) return
+  const admission = ctx.connection.authentication.authenticate({
+    headers: { cookie: `dsh-desktop-session=${secret}` }
   })
+  if ('rejection' in admission) throw new Error('Desktop authentication provider did not accept its startup credential')
+  const url = `${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}/`
+  const injections = ctx.webServer.collectIndexInjections(admission.peer)
+  if (!canPublish()) return
+  // Named Loader ids, with anonymous ids replaced by their module name.
+  const enabledPlugins = await enabledPluginIds(ctx)
+  if (!canPublish()) return
+  sendIpc({ type: 'ready', url, injections, enabledPlugins })
 }
 
 function sendIpc(message: object, callback?: (error: Error | null) => void): void {

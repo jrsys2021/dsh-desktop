@@ -43,7 +43,17 @@ if (webImportDocument) {
   })
 }
 
+interface NavigationDestination { readonly url: string }
+interface NavigationNavigateEvent extends Event { readonly destination: NavigationDestination }
+interface WindowNavigation { addEventListener(type: 'navigate', listener: (event: NavigationNavigateEvent) => void): void }
+
 if (appDocument) {
+  // Chromium can commit about:blank without Electron's cancellable navigation events.
+  // The Navigation API has no DOM lib declaration in this TypeScript version.
+  const navigation = (window as Window & { readonly navigation?: WindowNavigation }).navigation
+  navigation?.addEventListener('navigate', event => {
+    if (new URL(event.destination.url).protocol === 'about:') event.preventDefault()
+  })
   contextBridge.exposeInMainWorld('__DSH_PRODUCT_NAME__', preloadProductName(process.argv))
   markDesktopPlatform(document, process.platform)
   if (process.platform === 'darwin') {

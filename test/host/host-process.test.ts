@@ -33,13 +33,32 @@ describe('desktop host process', () => {
       profile: 'desktop',
       environment: { FIXTURE_REPORT: report, DSH_DESKTOP_PRODUCT_NAME: 'Example 桌面' }
     })
-    await expect(host.start()).resolves.toEqual({ url: 'http://127.0.0.1:9/', injections: ['boot'] })
-    expect(JSON.parse(await readFile(report, 'utf8'))).toEqual({
+    const ready = await host.start()
+    const launched = JSON.parse(await readFile(report, 'utf8')) as {
+      home: string
+      profile: string
+      productName: string
+      execPath: string
+      secret: string
+      argvHasSecret: boolean
+      environmentHasSecret: boolean
+    }
+    expect(ready).toEqual({
+      url: 'http://127.0.0.1:9/',
+      injections: ['boot'],
+      authenticationCookie: `dsh-desktop-session=${launched.secret}`,
+      hostCookie: `dsh-desktop-session=${launched.secret}`
+    })
+    expect(launched).toEqual({
       home: join(directory, 'harness'),
       profile: 'desktop',
       productName: 'Example 桌面',
-      execPath: electron
+      execPath: electron,
+      secret: launched.secret,
+      argvHasSecret: false,
+      environmentHasSecret: false
     })
+    expect(launched.secret).toMatch(/^[A-Za-z0-9_-]{43}$/u)
     await host.stop()
   })
 
@@ -104,7 +123,18 @@ describe('desktop host process', () => {
       onOutput: (_source, chunk) => { chunks.push(chunk) },
       onProcessExit: () => { seenAtExit = chunks.join('') }
     })
-    await expect(host.start()).rejects.toThrow(/stopped/u)
+    let failure: unknown
+    try {
+      await host.start()
+    } catch (error) {
+      failure = error
+    }
+    expect(failure).toBeInstanceOf(Error)
+    const message = failure instanceof Error ? failure.message : ''
+    expect(message).toMatch(/stopped/u)
+    expect(message).toContain('token=[redacted]')
+    expect(message).toContain('dsh-desktop-session=[redacted]')
+    expect(message).not.toContain('secret')
     expect(seenAtExit).toContain('child-stdout')
     expect(seenAtExit).toContain('token=secret')
     expect(chunks.join('')).toBe(seenAtExit)
@@ -127,10 +157,84 @@ describe('desktop host process', () => {
       environment: { FIXTURE_MODE: 'launch-args', FIXTURE_REPORT: report }
     })
     await host.start()
-    const launched = JSON.parse(await readFile(report, 'utf8')) as { bootstrap: string, execArgv: string[] }
+    const launched = JSON.parse(await readFile(report, 'utf8')) as {
+      bootstrap: string
+      execArgv: string[]
+      argvHasSecret: boolean
+      environmentHasSecret: boolean
+    }
     expect(launched.bootstrap).toBe(bootstrap)
     expect(launched.execArgv.includes('--import')).toBe(process.platform === 'win32')
+    expect(launched.argvHasSecret).toBe(false)
+    expect(launched.environmentHasSecret).toBe(false)
     await host.stop()
+  })
+
+  it('delivers a fresh desktop secret to the Host and attaches channels before IPC', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'shell-host-'))
+    temporary.push(directory)
+    let seen: unknown
+    let receivedPong: () => void = () => {}
+    const pong = new Promise<void>(resolve => { receivedPong = resolve })
+    const host = new DesktopHostProcess({
+      node: electron,
+      entry: fixture,
+      runtimeDir: directory,
+      projectDir: directory,
+      dshHome: directory,
+      channels: [{
+        attach(child) {
+          child.send({ type: 'fixture-ping' })
+          return message => {
+            if (typeof message !== 'object' || message === null || !('type' in message) || message.type !== 'fixture-pong') return false
+            seen = message
+            receivedPong()
+            return true
+          }
+        }
+      }]
+    })
+    await host.start()
+    await pong
+    expect(seen).toEqual({ type: 'fixture-pong' })
+    await host.stop()
+  })
+
+  it('rejects readiness before the authentication handoff', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'shell-host-'))
+    temporary.push(directory)
+    const host = new DesktopHostProcess({
+      node: electron,
+      entry: fixture,
+      runtimeDir: directory,
+      projectDir: directory,
+      dshHome: directory,
+      environment: { FIXTURE_MODE: 'ready-before-auth' }
+    })
+    await expect(host.start()).rejects.toThrow(/authentication handoff/u)
+    await host.stop()
+  })
+
+  it('rejects a ready URL carrying a credential or foreign origin', async () => {
+    for (const url of [
+      'http://127.0.0.1:9/?token=secret',
+      'https://example.test/',
+      'http://user@127.0.0.1:9/',
+      'http://127.0.0.1:9/other'
+    ]) {
+      const directory = await mkdtemp(join(tmpdir(), 'shell-host-'))
+      temporary.push(directory)
+      const host = new DesktopHostProcess({
+        node: electron,
+        entry: fixture,
+        runtimeDir: directory,
+        projectDir: directory,
+        dshHome: directory,
+        environment: { FIXTURE_READY_URL: url }
+      })
+      await expect(host.start()).rejects.toThrow(/invalid IPC event/u)
+      await host.stop()
+    }
   })
 
   it('rejects a fatal host message', async () => {
@@ -206,6 +310,7 @@ describe('package manager environment', () => {
 describe('shell boundaries', () => {
   it('removes the credential from host output', () => {
     expect(redactHostOutput('dsh web: http://127.0.0.1:9/?token=secret&x=1')).toBe('dsh web: http://127.0.0.1:9/?token=[redacted]&x=1')
+    expect(redactHostOutput('cookie: dsh-desktop-session=secret-value; other=1')).toBe('cookie: dsh-desktop-session=[redacted]; other=1')
   })
 
   it('keeps Electron out of the host entry', async () => {

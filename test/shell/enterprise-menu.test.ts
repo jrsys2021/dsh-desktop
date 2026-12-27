@@ -125,6 +125,30 @@ describe('enterprise entry', () => {
     expect(safeModeOmitted[4]?.label).toBe(locale.startsWith('zh') ? '显示 Harness 日志' : 'Show Harness Log')
   })
 
+  it('places the settings item after About in the macOS application menu', () => {
+    const click = vi.fn()
+    const menu = buildDarwinDesktopMenu({
+      locale: 'en-US',
+      appName: 'DSH Desktop Shell',
+      openEnterprise: vi.fn(),
+      showAbout: vi.fn(),
+      checkForUpdates: vi.fn(),
+      restart: vi.fn(),
+      restartSafeMode: vi.fn(),
+      showHarnessLog: vi.fn(),
+      hide: vi.fn(),
+      hideOthers: vi.fn(),
+      unhideAll: vi.fn(),
+      quit: vi.fn(),
+      settings: { label: 'Settings…', enabled: true, accelerator: 'Command+,', click }
+    })
+    const submenu = menu[0]?.submenu ?? []
+    expect(submenu[1]).toMatchObject({ label: 'Settings…', accelerator: 'Command+,' })
+    submenu[1]?.click?.()
+    expect(click).toHaveBeenCalledOnce()
+    expect(submenu[2]?.label).toBe('Check for Updates…')
+  })
+
   it('places the file menu after the application menu', () => {
     const labels = shortcutFileMenuLabels('zh-CN')
     const menu = insertFileMenu([

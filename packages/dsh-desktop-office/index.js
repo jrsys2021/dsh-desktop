@@ -85,11 +85,9 @@ export async function composeOffice(ctx, config, modes, runtime) {
     const { officeSkills, workspaceDependencies } = resolvedRuntime
     await workspaceDependencies.resolvePrimaryRuntime(join(config.resources, 'primary-runtime'))
     await ctx.plugin(workspaceDependencies, { source: join(config.resources, 'primary-runtime') })
-    await ctx.plugin(officeSkills, {
-      assetRoot: join(config.resources, 'office-skills'),
-      node: process.execPath,
-      cli: config.cli
-    })
+    // 0.3 skill-office carries its own assets and Python environment
+    // selection; configure it with defaults rather than legacy desktop paths.
+    await ctx.plugin(officeSkills, {})
     await registerOfficeWorkflows(ctx, config, { modes, runtimeReady: true })
   } catch (error) {
     ctx.logger?.warn?.(`desktop-office: office runtime initialization failed, degrading gracefully: ${error?.message || error}`)

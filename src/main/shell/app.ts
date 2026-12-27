@@ -97,7 +97,7 @@ import { runSafeModeManager } from './safe-mode-manager'
 import { DESKTOP_IPC, PLATFORM_IPC, SCHEME, assertDesktopSender } from './window/ipc'
 import { DesktopPlatformView, platformBounds } from './window/platform-view'
 import { MIN_WINDOW_HEIGHT, MIN_WINDOW_WIDTH, WindowStateManager } from './window/window-state'
-import { authenticateWebHost, dispatchAppDocument, removeLegacyHostCookies } from './window/web-document'
+import { dispatchAppDocument, removeLegacyHostCookies } from './window/web-document'
 import { desktopFileUrl } from '../desktop-navigation'
 import {
   applyPersistedGpuFallback,
@@ -637,9 +637,21 @@ async function main(): Promise<void> {
   const dshHome = harnessHome()
   menuLocale = await savedDesktopMenuLocale(dshHome, safeMode, reportedLocale)
   const refreshApplicationMenu = (): void => {
+    const settings = shortcuts?.settingsMenuItem(
+      desktopMenuMessages(menuLocale).settings,
+      !safeMode,
+      () => {
+        const target = desktopWindow
+        if (target === undefined || target.isDestroyed()) return
+        if (target.isMinimized()) target.restore()
+        target.show()
+        target.focus()
+      }
+    )
     if (usesDesktopCaption(process.platform)) {
       const template = buildWindowsApplicationMenu({
         locale: menuLocale,
+        ...(settings === undefined ? {} : { settings }),
         connectPhone: () => { void openMobilePairing().catch((error: unknown) => { console.error(error) }) },
         restart: () => { void restartDesktop() },
         ...(safeMode
@@ -665,6 +677,7 @@ async function main(): Promise<void> {
         if (target === undefined || target.isDestroyed()) return
         void presentAbout(target, menuLocale).catch((error: unknown) => { console.error(error) })
       },
+      ...(settings === undefined ? {} : { settings }),
       checkForUpdates: () => {
         void checkForUpdates(true).catch((error: unknown) => { console.error(error) })
       },
@@ -1044,7 +1057,8 @@ async function main(): Promise<void> {
         const generation = bootSession.capture()
         const ready = await host.start()
         if (ready.injections === undefined) throw new Error('Desktop Host did not provide boot injections')
-        const cookie = await authenticateWebHost(ready.url)
+        if (ready.authenticationCookie.length === 0) throw new Error('Desktop Host authentication failed')
+        const cookie = ready.authenticationCookie
         void removeLegacyHostCookies(session.defaultSession.cookies, ready.url)
           .catch((error: unknown) => { console.error('desktop: legacy Host cookie cleanup failed', error) })
         bootSession.publish(generation, { url: ready.url, injections: ready.injections, cookie })

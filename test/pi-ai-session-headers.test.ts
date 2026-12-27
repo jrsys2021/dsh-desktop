@@ -22,7 +22,7 @@ function fixture(headers: Record<string, string> = {}) {
       piProvider: opencodeGoProvider(), streamIdleTimeoutMs: 5000,
       configuredMaxTokens: new Map(), maxRequestImageBytes: 1024,
       maxRequestImages: 50, imageOffloadCountQuantum: 10,
-      requestImagePixelBudget: 1024, requestImageMaxBytes: 1024,
+      requestImageBudgetCount: 4, requestImagePixelBudget: 1024, requestImageMaxBytes: 1024,
       retryPolicy: resolveRetryPolicy({ mode: 'normal', maxRetries: 0 }, 'test'),
       modelErrors: new Map()
     }]
@@ -67,7 +67,11 @@ describe('pi-ai session headers', () => {
     expect(requests.map(request => request.headers.get(sessionHeader)).sort())
       .toEqual(['child', 'other', 'parent', 'parent'])
     for (const request of requests) {
-      expect(JSON.parse(request.body).messages[0].content).toBe(request.headers.get(sessionHeader))
+      const content = JSON.parse(request.body).messages[0].content
+      const text = typeof content === 'string'
+        ? content
+        : content.map((part: { type: string, text?: string }) => part.text ?? '').join('')
+      expect(text).toBe(request.headers.get(sessionHeader))
     }
   })
 

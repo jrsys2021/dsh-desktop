@@ -2,7 +2,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
-import SessionStore, { SESSION_FORMAT_VERSION, SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
+import { SESSION_FORMAT_VERSION, SessionId, SessionSeq } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
 import '@deepseek-ai/dsh-session-persistence'
 import { describe, expect, it } from 'vitest'
@@ -39,7 +40,7 @@ const patchedPackages = [
   {
     name: 'dsh-api-session-controller',
     file: 'lib/typert.host.js',
-    markers: ["id: '@deepseek-ai/dsh-api-session-controller#session/delete'", "method: 'delete'"]
+    markers: ["description: 'Permanently delete one ordinary Session while retaining Workspace files.'", "service: 'sessionController'", "invocation: { kind: 'direct' }"]
   },
   {
     name: 'dsh-client-ui-workspace',

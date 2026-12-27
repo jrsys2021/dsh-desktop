@@ -82,7 +82,7 @@ describe('profile-plugin-command', () => {
     expect(JSON.parse(await readFile(reportPath, 'utf8'))).toEqual({
       argv: ['plugin', '--profile', 'web', 'remove', '@example/plugin'],
       dshHome: testDir,
-      pnpmVersion: '10.34.5',
+      pnpmVersion: '11.28.5',
       pnpmStatus: 0
     })
   })
@@ -130,7 +130,7 @@ describe('profile-plugin-command', () => {
     expect(result).toEqual({ ok: true })
     const report = JSON.parse(await readFile(reportPath, 'utf8'))
     expect(report.electron).toMatch(/^\d+\./u)
-    expect(report.pnpmVersion).toBe('10.34.5')
+    expect(report.pnpmVersion).toBe('11.28.5')
     expect(report.shimNodeElectron).toBe(report.electron)
   }, 60_000)
 

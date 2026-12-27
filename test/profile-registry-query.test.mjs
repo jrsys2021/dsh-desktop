@@ -66,14 +66,12 @@ describe('pnpm config get registry', () => {
     await expect(readFile(marker, 'utf8')).rejects.toThrow()
   })
 
-  it('spawns npm for the default global query', async () => {
-    // The click path used to run this form. The marker is the console process
-    // on Windows: npm.cmd wrapped by cmd.exe.
+  it('resolves the default global registry without spawning npm', async () => {
     const { dir, marker } = await profileWithNpmMarker()
     const result = queryRegistry(dir, marker)
     expect(result.status).toBe(0)
-    expect(result.stdout.trim()).toBe('https://example.invalid/from-npm')
-    expect((await readFile(marker, 'utf8')).trim()).toBe('spawned')
+    expect(result.stdout.trim()).toBe('https://registry.npmjs.org/')
+    await expect(readFile(marker, 'utf8')).rejects.toThrow()
   })
 })
 

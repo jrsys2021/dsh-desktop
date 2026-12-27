@@ -173,7 +173,7 @@ describe.each(['bundle', 'module'] as const)('installed Open In %s environment',
 it('launches through the installed host plugin route without leaking Node mode', async () => {
   inheritedSelector('ELECTRON_RUN_AS_NODE')
   await writeFile(join(scratch, 'entry.cjs'), childAssertions({}))
-  type Route = { path: string; handler(req: IncomingMessage, res: ServerResponse): Promise<void> }
+  type Route = { path: string; handler(req: IncomingMessage, res: ServerResponse, peer: { principal: { kind: 'owner' } }): Promise<void> }
   const routes: Route[] = []
   const plugin = await import(pathToFileURL(join(packageRoot, 'lib/types/index.js')).href)
   const { internals } = await import(pathToFileURL(join(packageRoot, 'lib/types/internals.js')).href)
@@ -189,7 +189,7 @@ it('launches through the installed host plugin route without leaking Node mode',
   const server = createServer((req, res) => {
     const route = routes.find(({ path }) => path === req.url)
     if (!route) { res.statusCode = 404; res.end(); return }
-    void route.handler(req, res).catch(error => { res.statusCode = 500; res.end(String(error)) })
+    void route.handler(req, res, { principal: { kind: 'owner' } }).catch(error => { res.statusCode = 500; res.end(String(error)) })
   })
   try {
     await new Promise<void>((resolve, reject) => {

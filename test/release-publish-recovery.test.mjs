@@ -93,9 +93,9 @@ describe('official release publication recovery', () => {
     expect(index('Recheck immutable source after human approval')).toBeGreaterThanOrEqual(0)
     const consumers = ['Create or update release', 'Mirror release assets to ModelScope']
     const rollout = 'Configure initial 5% rollout on crash service'
-    expect(['policy', 'feed']).toContain(updateStrategy)
+    expect(['policy', 'feed', 'off']).toContain(updateStrategy)
     if (updateStrategy === 'policy') consumers.push(rollout)
-    else expect(step(rollout)).toBeUndefined()
+    else if (updateStrategy === 'feed') expect(step(rollout)).toBeUndefined()
     for (const name of consumers) {
       expect(index(name)).toBeGreaterThan(index('Wait for Feishu release confirmation'))
       expect(index(name)).toBeGreaterThan(index('Recheck immutable source after human approval'))

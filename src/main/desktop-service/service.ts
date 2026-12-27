@@ -25,13 +25,12 @@ export function desktopPlatform(platform: string, arch: string): DesktopPlatform
   throw new Error(`Unsupported desktop platform: ${platform}/${arch}`)
 }
 export function redact(value: string): string {
-  return value
-  // return value.replace(/(Bearer\s+)[^\s"',;]+/gi, '$1[REDACTED]')
-  //   .replace(/(["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|secret|token)["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,;}]+)/gi, '$1[REDACTED]')
-  //   .replace(/\bsk-[a-zA-Z0-9_-]{8,}\b/g, '[REDACTED]')
-  //   .replace(/(https?:\/\/)[^\s/@]+:[^\s/@]+@/gi, '$1[REDACTED]@')
-  //   .replace(/(?:\/Users\/|\/home\/)[^/\s]+/g, '/home/[USER]')
-  //   .replace(/C:\\Users\\[^\\\s]+/gi, 'C:\\Users\\[USER]')
+  return value.replace(/(Bearer\s+)[^\s"',;]+/gi, '$1[REDACTED]')
+    .replace(/(["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|secret|token)["']?\s*[:=]\s*)(?:"[^"\n]*"|'[^'\n]*'|[^\s,;}]+)/gi, '$1[REDACTED]')
+    .replace(/\bsk-[a-zA-Z0-9_-]{8,}\b/g, '[REDACTED]')
+    .replace(/(https?:\/\/)[^\s/@]+:[^\s/@]+@/gi, '$1[REDACTED]@')
+    .replace(/(?:\/Users\/|\/home\/)[^/\s]+/g, '/home/[USER]')
+    .replace(/C:\\Users\\[^\\\s]+/gi, 'C:\\Users\\[USER]')
 }
 function atomic(path: string, value: unknown): void {
   const temp = `${path}.${randomUUID()}.tmp`

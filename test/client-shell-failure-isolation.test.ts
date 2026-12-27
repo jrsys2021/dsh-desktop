@@ -42,7 +42,10 @@ async function loadShellRuntime(): Promise<ShellRuntime> {
   expect(candidates).toHaveLength(1)
   const [candidate] = candidates
   if (!candidate) throw new Error('locked web shell asset missing')
-  const source = await readFile(join(assets, candidate), 'utf8')
+  // The shell asset uses import.meta only inside a lazily loaded internal module
+  // resolver. Replace it so the extracted browser shell can run in a classic vm.
+  const source = (await readFile(join(assets, candidate), 'utf8'))
+    .replaceAll('import.meta', 'globalThis.__shellImportMeta')
   const file = ts.createSourceFile('web.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS)
   const definitions = new Map<string, { name: string; node: ts.Node; text: string }>()
   const units: Array<{ name: string; node: ts.Node; text: string }> = []
@@ -104,7 +107,8 @@ async function loadShellRuntime(): Promise<ShellRuntime> {
   }
   const executable = units.filter((unit) => selected.has(unit.name)).map((unit) => unit.text).join(String.fromCharCode(10))
   return vm.runInNewContext(`${executable};({ Context: ${context.name}, boot: ${boot.name}, audit: ${audit.name}, mount: ${mount.name} })`, {
-    console: { ...console, error: vi.fn() }, setTimeout, clearTimeout
+    console: { ...console, error: vi.fn() }, setTimeout, clearTimeout, structuredClone: globalThis.structuredClone,
+    __shellImportMeta: { url: 'http://localhost/', resolve: (specifier: string) => specifier }
   }) as ShellRuntime
 }
 
@@ -114,7 +118,8 @@ async function fixture(failure: 'import' | 'apply' | 'pending', optional = true,
   let api: ClientApi | undefined
   vm.runInNewContext(source, {
     window: { __ModuleLoader__: { load({ factory }: { factory: () => ClientApi }) { api = factory() } } },
-    console: { ...console, error: vi.fn() }
+    console: { ...console, error: vi.fn() },
+    structuredClone: globalThis.structuredClone
   })
   if (!api) throw new Error('client module bootstrap did not register')
   const mount = vi.fn(() => () => {})

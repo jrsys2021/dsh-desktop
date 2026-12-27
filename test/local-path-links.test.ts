@@ -70,10 +70,10 @@ describe('assistant local path links', () => {
       'utf8'
     )
 
-    expect(patch).toContain('onlyPathWithBasename(paths, value)')
+    expect(patch).toContain('const matches=new Set(paths.filter(path=>path===value')
     expect(patch).toContain('localPathReference(value)')
-    expect(patch).toContain('revealInFileManager: true')
-    expect(patch).toContain('kind === "folder"')
+    expect(patch).toContain('revealInFileManager:true')
+    expect(patch).toContain('kind===`folder`')
     expect(patch).toContain('presented.openFolder')
     expect(patch).toContain('在文件管理器中打开 {name}')
     // Upstream bails out of `forClosing` when the turn produced and presented
@@ -279,7 +279,7 @@ describe('assistant local path links', () => {
 
   it('parses colon and GitHub line suffixes in Markdown file links and normalizes chat openFile targets', async () => {
     const primitives = await readFile(
-      'node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/index.js',
+      'node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js',
       'utf8'
     )
     const parseFileLinkFn = extractFunction(primitives, 'parseFileLink')

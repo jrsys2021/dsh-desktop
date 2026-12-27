@@ -26,7 +26,7 @@ interface FakeEntry {
 }
 
 interface FakeLoader {
-  ctx: { effect(register: () => unknown): void }
+  ctx: { effect(register: () => unknown): void; on(event: string, listener: () => void): () => void }
   ensureId(options: FakeEntry['options']): string
   create(options: FakeEntry['options'], parent: null, position: number, settleFailure: boolean): Promise<string>
   resolve(id: string): FakeEntry
@@ -46,7 +46,8 @@ async function loadClientModules(): Promise<ClientModuleExports> {
           loaded = factory((name) => { throw new Error(`unexpected require: ${name}`) })
         }
       }
-    }
+    },
+    structuredClone: globalThis.structuredClone
   })
   if (!loaded) throw new Error('client modules bundle did not register')
   return loaded
@@ -67,7 +68,7 @@ function boot(inject: string[]): {
 function failingLoader(): FakeLoader {
   const entries = new Map<string, FakeEntry>()
   return {
-    ctx: { effect(register) { register() } },
+    ctx: { effect(register) { register() }, on: () => () => {} },
     ensureId(options) {
       options.id ??= options.name
       return options.id

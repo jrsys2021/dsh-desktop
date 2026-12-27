@@ -28,7 +28,7 @@
 
 所有文件以源码层方式修改对应包 `lib/*.js`、`lib/**.d.ts` 与生成的 typert/客户端 bundle，再由 patch-package 捕获。
 
-## 五个补丁（Harness 0.2.2-rc.5）
+## 五个补丁（Harness 0.3.0-rc.5）
 
 | 包 | 改动 | 移除条件 |
 | --- | --- | --- |
@@ -60,6 +60,6 @@
 - `test/session-rewind-command.test.ts`（7）：控制器命令体（中段截断并重新激活、首条删除、live 拒绝、非用户消息拒绝、open-turn busy、resumed 会话按截断处理、seeded 会话拒绝继承前缀内的 cut）。
 - `test/session-rewind-client-contract.test.ts`（3）：客户端 rewind 路径（清投影并 `resync`、返回 removed、UI 不吞错误并在删除后开新会话）。
 - `test/session-rewind-remote.test.ts`（2）：`ctx.remote.session.rewind` 契约与浏览器/standalone codec 对齐。
-- 补丁可重放性：对 5 个包的 `npm pack @0.2.2-rc.5` 纯净副本执行 `git apply --check` 全部通过。
+- 补丁可重放性：对 5 个包的 `npm pack @0.3.0-rc.5` 纯净副本执行 `git apply --check` 全部通过。
 
 修改 UI 或客户端 bundle 后需重新打包安装（`D:\win-unpacked` 安装版不受 `E:\dsh-desktop\node_modules` 改动影响）。真实桌面端到端（点按钮→确认→视图回到发送前）须在重装后于 Windows 上验收。

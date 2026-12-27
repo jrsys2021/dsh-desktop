@@ -1,7 +1,8 @@
 diff --git a/node_modules/sherpa-onnx-node/addon.js b/node_modules/sherpa-onnx-node/addon.js
+index 6e65955..b87f185 100644
 --- a/node_modules/sherpa-onnx-node/addon.js
 +++ b/node_modules/sherpa-onnx-node/addon.js
-@@ -18,6 +18,7 @@
+@@ -18,6 +18,7 @@ const possible_paths = [
  ];
  
  let addon = addonStaticImport;
@@ -9,7 +10,7 @@ diff --git a/node_modules/sherpa-onnx-node/addon.js b/node_modules/sherpa-onnx-n
  
  if (!addon) {
    for (const p of possible_paths) {
-@@ -25,8 +26,8 @@
+@@ -25,8 +26,8 @@ if (!addon) {
        addon = require(p);
        break;
      } catch (error) {
@@ -20,7 +21,7 @@ diff --git a/node_modules/sherpa-onnx-node/addon.js b/node_modules/sherpa-onnx-n
      }
    }
  }
-@@ -34,6 +35,12 @@
+@@ -34,6 +35,12 @@ if (!addon) {
  module.exports = addon;
  
  if (!addon) {
@@ -33,7 +34,7 @@ diff --git a/node_modules/sherpa-onnx-node/addon.js b/node_modules/sherpa-onnx-n
    let addon_path =
        `${process.env.PWD}/node_modules/sherpa-onnx-${platform_arch}`;
    const pnpmIndex = __dirname.indexOf(`node_modules${path.sep}.pnpm`);
-@@ -70,7 +77,7 @@
+@@ -70,7 +77,7 @@ if (!addon) {
      msg += ':$LD_LIBRARY_PATH\n';
    }
  

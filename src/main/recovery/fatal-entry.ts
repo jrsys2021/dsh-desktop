@@ -65,8 +65,7 @@ export async function clearFatalReport(dshHome: string): Promise<void> {
 }
 
 export function redactFatalText(text: string): string {
-  //return text.replace(/([?&]token=)[^&\s]+/gu, '$1[redacted]')
-  return text
+  return text.replace(/([?&]token=)[^&\s]+/gu, '$1[redacted]')
 }
 
 function textOf(error: unknown): string {

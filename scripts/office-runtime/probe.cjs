@@ -19,14 +19,23 @@ async function probe(appRoot, resources, fixtures) {
   const ctx = new Context()
   const fibers = []
   try {
-    for (const name of ['@deepseek-ai/dsh-system-prompt', '@deepseek-ai/dsh-tools', '@deepseek-ai/dsh-skill']) {
-      fibers.push(await ctx.plugin((await load(name)).default))
+    const plugin = module => module.default ?? module
+    for (const name of [
+      '@deepseek-ai/dsh-session-store',
+      '@deepseek-ai/dsh-session-data-persisted',
+      '@deepseek-ai/dsh-session-projection',
+      '@deepseek-ai/dsh-system-prompt',
+      '@deepseek-ai/dsh-tools',
+      '@deepseek-ai/dsh-skill',
+      '@deepseek-ai/dsh-tool-registry-native'
+    ]) {
+      fibers.push(await ctx.plugin(plugin(await load(name))))
     }
     fibers.push(await ctx.plugin(await load('dsh-desktop-office'), {
       resources: join(resources, 'office-runtime')
     }))
-    fibers.push(await ctx.plugin(await load('@deepseek-ai/dsh-skill-office'), {}))
-    fibers.push(await ctx.plugin(await load('@deepseek-ai/dsh-tool-workspace-dependencies'), {
+    fibers.push(await ctx.plugin(plugin(await load('@deepseek-ai/dsh-skill-office')), {}))
+    fibers.push(await ctx.plugin(plugin(await load('@deepseek-ai/dsh-tool-workspace-dependencies')), {
       source: join(resources, 'office-runtime', 'primary-runtime')
     }))
     const skills = await ctx.skills.list()
@@ -67,7 +76,7 @@ async function probe(appRoot, resources, fixtures) {
     assert(client.includes('window.__ModuleLoader__.load'))
     assert(client.includes('conversation.hero.options'))
     const officialSkillRoot = dirname(host.resolve('@deepseek-ai/dsh-skill-office/package.json'))
-    for (const name of ['office', 'office-docx', 'office-pptx', 'office-xlsx']) {
+    for (const name of ['office']) {
       assert(skills.some(skill => skill.name === name), `Missing packaged Office skill ${name}`)
       const skill = await ctx.skills.get(name)
       assert.equal(resolve(skill.resourceBase.path), join(officialSkillRoot, 'assets', name), `Unexpected resources for ${name}`)
@@ -83,7 +92,7 @@ async function probe(appRoot, resources, fixtures) {
     const scratch = await realpath(await mkdtemp(join(tmpdir(), 'packaged-docx-layout-')))
     const nativeFibers = []
     try {
-      for (const plugin of ['@deepseek-ai/dsh-sandbox-local', '@deepseek-ai/dsh-subprocess-local']) nativeFibers.push(await ctx.plugin((await load(plugin)).default))
+      for (const name of ['@deepseek-ai/dsh-sandbox-local', '@deepseek-ai/dsh-subprocess-local']) nativeFibers.push(await ctx.plugin(plugin(await load(name))))
       const { createDocxWorkflow } = await import(new URL('./lib/docx-workflow.js', entry).href)
       const item = library.entry('government-notice')
       const modes = { state: async () => ({ documentMode: 'word', selectedDocumentTemplate: { id: item.id, revision: item.revision, mode: 'word' } }), record: async () => true }

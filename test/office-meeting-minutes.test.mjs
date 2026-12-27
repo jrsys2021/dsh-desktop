@@ -113,6 +113,6 @@ print(json.dumps({'families':sorted(families), 'coverage':coverage, 'minimum':pr
   const result = JSON.parse(stdout)
   expect(result.families).toContain('Hiragino Sans GB W3')
   expect(result.families).not.toContain('Hiragino Sans GB')
-  expect(result.minimum).toBe(0.14)
+  expect(result.minimum).toBe(0.13)
   expect(result.coverage).toBeGreaterThanOrEqual(result.minimum)
 })

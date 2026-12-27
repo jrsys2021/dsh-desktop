@@ -1,0 +1,120 @@
+diff --git a/node_modules/pnpm/dist/pnpm.mjs b/node_modules/pnpm/dist/pnpm.mjs
+index 745a5d4..60a8bec 100644
+--- a/node_modules/pnpm/dist/pnpm.mjs
++++ b/node_modules/pnpm/dist/pnpm.mjs
+@@ -59934,8 +59934,12 @@ function runCmdAs(run2, owner, cb) {
+   }
+   const scriptShell = opts3.scriptShell || void 0;
+   const shell = selectShell(scriptShell, process.platform, process.env.comspec);
++  let shellCommand = cmd;
+   if (shell.windowsVerbatimArguments) {
+     conf.windowsVerbatimArguments = true;
++    // Match Node's shell quoting: /s strips the outer command quotes.
++    // Keep a quoted executable path (Program Files, etc.) intact inside.
++    shellCommand = `"${cmd}"`;
+   }
+   opts3.log.verbose("lifecycle", logId(pkg, stage), "PATH:", env4[PATH]);
+   opts3.log.verbose("lifecycle", logId(pkg, stage), "CWD:", wd);
+@@ -59944,7 +59948,7 @@ function runCmdAs(run2, owner, cb) {
+     runEmulated(run2, cb);
+     return;
+   }
+-  const proc = spawn2(shell.sh, [shell.shFlag, scriptBody(shell, cmd)], { ...conf, log: opts3.log });
++  const proc = spawn2(shell.sh, [shell.shFlag, scriptBody(shell, shellCommand)], { ...conf, log: opts3.log });
+   runSpawned(run2, { proc, ownProcessGroup }, cb);
+ }
+ var import_uid_number, require2, DEFAULT_NODE_GYP_PATH, NODE_GYP_BIN_DIR, hookStatCache, running2, queue;
+@@ -98657,6 +98661,7 @@ function pickTlsConfig(parsedUri, opts3) {
+ function getDispatcherKeyParts(isHttps, opts3, tlsConfig) {
+   return [
+     `https:${isHttps.toString()}`,
++    `proxy-tunnel:${(opts3.proxyTunnel ?? true).toString()}`,
+     `timeout:${inactivityTimeout(opts3).toString()}`,
+     `local-address:${opts3.localAddress ?? ">no-local-address<"}`,
+     `max-sockets:${(opts3.maxSockets ?? DEFAULT_MAX_SOCKETS).toString()}`,
+@@ -98677,6 +98682,7 @@ function getCachedDispatcher(key, createDispatcher) {
+ function createHttpProxyDispatcher(proxyUrl, isHttps, opts3, tlsConfig) {
+   return new import_undici.ProxyAgent({
+     uri: proxyUrl.href,
++    proxyTunnel: opts3.proxyTunnel ?? true,
+     token: proxyUrl.username ? `Basic ${Buffer.from(`${decodeURIComponent(proxyUrl.username)}:${decodeURIComponent(proxyUrl.password)}`).toString("base64")}` : void 0,
+     connections: opts3.maxSockets ?? DEFAULT_MAX_SOCKETS,
+     connectTimeout: inactivityTimeout(opts3),
+@@ -369303,6 +369309,77 @@ __export(main_exports, {
+ });
+ import { stripVTControlCharacters as stripAnsi3 } from "node:util";
+ async function main4(inputArgv) {
++  // Desktop supplies a metadata-only adapter; reuse pnpm's actual config and
++  // network/auth stack instead of requiring a second package manager on PATH.
++  if (["view", "info", "show", "v"].includes(inputArgv[0]) && process.env.DSH_DESKTOP_REGISTRY_VIEW) {
++    try {
++      const { pathToFileURL } = await import("node:url");
++      const { registryView } = await import(pathToFileURL(process.env.DSH_DESKTOP_REGISTRY_VIEW).href);
++      let loadedConfig;
++      const output = await registryView(inputArgv.slice(1), {
++        loadConfig: async (cliOptions) => {
++          const env = { ...process.env };
++          for (const [key, value] of Object.entries(process.env)) {
++            if (value == null) continue;
++            const target = key.startsWith("npm_config_") ? `pnpm_config_${key.slice(11)}` : key.startsWith("NPM_CONFIG_") ? `PNPM_CONFIG_${key.slice(11)}` : undefined;
++            if (target && !Object.hasOwn(env, target)) env[target] = value;
++          }
++          const loaded = await getConfig({
++            cliOptions,
++            packageManager,
++            warnings: [],
++            env
++          });
++          const config2 = loaded.config;
++          const network = config2.packageManagerNetworkConfig ?? {};
++          loadedConfig = {
++            ...config2,
++            ca: config2.ca ?? network.ca,
++            cert: config2.cert ?? network.cert,
++            key: config2.key ?? network.key,
++            httpProxy: config2.httpProxy ?? network.httpProxy,
++            httpsProxy: config2.httpsProxy ?? network.httpsProxy,
++            noProxy: config2.noProxy ?? network.noProxy,
++            localAddress: config2.localAddress ?? network.localAddress,
++            strictSsl: config2.strictSsl ?? network.strictSsl,
++            registries: config2.registriesByScope,
++            rawConfig: config2.authConfig
++          };
++          return loadedConfig;
++        },
++        createFetch: (options) => {
++          const configByUri = loadedConfig?.configByUri ?? loadedConfig?.packageManagerNetworkConfig?.configByUri;
++          const fetchRegistry = createFetchFromRegistry({
++            ...options,
++            configByUri,
++            clientCertificates: extractTlsConfigs(configByUri),
++            proxyTunnel: false
++          });
++          return async (url, fetchOptions) => {
++            const response = await fetchRegistry(url, fetchOptions);
++            if (response.body && typeof response.body.destroy !== "function") {
++              try {
++                Object.defineProperty(response.body, "destroy", {
++                  configurable: true,
++                  value: () => {
++                    response.body.cancel().catch(() => {});
++                  }
++                });
++              } catch {}
++            }
++            return response;
++          };
++        },
++        createAuth: () => createGetAuthHeaderByURI(loadedConfig?.configByUri ?? {}),
++        semver: require_semver2()
++      });
++      process.stdout.write(output);
++    } catch (error) {
++      console.error("ERR_DSH_REGISTRY_VIEW", error.code ?? "", error.message);
++      process.exitCode = 1;
++    }
++    return;
++  }
+   let parsedCliArgs;
+   try {
+     parsedCliArgs = await parseCliArgs2(inputArgv);

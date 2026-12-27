@@ -1668,7 +1668,7 @@ describe('desktop workbench client navigation', () => {
     const { JSDOM } = await import('jsdom')
     const ReactDOM = await import('react-dom')
     const { createRoot } = await import('react-dom/client')
-    const dom = new JSDOM('<div id="root"></div>')
+    const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' })
     const previous = { window: globalThis.window, document: globalThis.document, act: globalThis.IS_REACT_ACT_ENVIRONMENT }
     globalThis.window = dom.window
     globalThis.document = dom.window.document

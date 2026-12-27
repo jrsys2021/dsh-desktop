@@ -52,11 +52,8 @@ it('installs recommended dshmarket through ordinary Remote RPC generations and p
     })
     const ready = await host.start()
     origin = new URL(ready.url).origin
-    const response = await fetch(ready.url, { redirect: 'manual' })
-    expect(response.status).toBe(303)
-    const sessionCookie = response.headers.get('set-cookie')?.split(';')[0]
-    if (!sessionCookie) throw new Error('Host authentication did not issue a cookie')
-    cookie = sessionCookie
+    expect(ready.authenticationCookie).toMatch(/^dsh-desktop-session=[A-Za-z0-9_-]{43}$/u)
+    cookie = ready.authenticationCookie
   }
 
   function request(method: string, args: Record<string, unknown> = {}, headers: Record<string, string> = { cookie }) {

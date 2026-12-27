@@ -61,13 +61,14 @@ it('recognizes optional host globals only inside their typeof-defined control-fl
 })
 
 it('every patched client uses current primitives exports, including non-icon components', () => {
-  const source = ts.createSourceFile('primitives.js', readFileSync(require.resolve('@deepseek-ai/dsh-client-ui-primitives'), 'utf8'), ts.ScriptTarget.Latest, true)
-  const exported = new Set(source.statements.filter(ts.isExportDeclaration).flatMap(statement =>
-    statement.exportClause && ts.isNamedExports(statement.exportClause) ? statement.exportClause.elements.map(element => element.name.text) : []))
+  // 0.3 moved the primitives API to the /client subpath; the package root is
+  // only the Host row with its empty apply().
+  const clientSource = readFileSync(require.resolve('@deepseek-ai/dsh-client-ui-primitives/client'), 'utf8')
+  const exported = new Set([...clientSource.matchAll(/exports\.([A-Za-z0-9_$]+)\s*=/g)].map(match => match[1]))
   expect(exported.size).toBeGreaterThan(0)
   for (const file of patchedJs.filter(file => file.endsWith('/client.js'))) {
     const client = readFileSync(file, 'utf8')
-    for (const match of client.matchAll(/_deepseek_ai_dsh_client_ui_primitives\.(\w+)/g)) {
+    for (const match of client.matchAll(/_deepseek_ai_dsh_client_ui_primitives(?:_client)?\.(\w+)/g)) {
       expect(exported.has(match[1]), `${file}: missing primitives export ${match[1]}`).toBe(true)
     }
   }

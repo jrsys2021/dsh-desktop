@@ -38,7 +38,9 @@ const dependencies = {
 function loadRuntime(packageName, internals) {
   const packageDir = dirname(require.resolve(packageName + '/package.json'))
   const source = readFileSync(join(packageDir, 'lib/client.js'), 'utf8')
-  const browserModule = source.replace('return module.exports}});', 'return { ' + internals.join(', ') + ' }}});')
+  const exported = 'return { ' + internals.join(', ') + ' }'
+  let browserModule = source.replace('return module.exports},', exported + '},')
+  if (browserModule === source) browserModule = source.replace('return module.exports}});', exported + '}});')
   if (browserModule === source) throw new Error('Could not locate the DSH client module factory return for ' + packageName)
   let api
   const loader = { load: ({ factory }) => { api = factory(name => dependencies[name]) } }

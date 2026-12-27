@@ -16,13 +16,15 @@ async function sidebar({ collapsed = false, panels = [], unpinned = [], contribu
     let current = initial
     return { getSnapshot: () => current, set: value => { current = value }, subscribe: () => () => {} }
   }
-  const primitives = { Tooltip: 'Tooltip', Menu: 'Menu', useModalLayer() {}, isDarwinDesktop: () => false }
+  const primitives = new Proxy({ Tooltip: 'Tooltip', Menu: 'Menu', useModalLayer() {}, isDarwinDesktop: () => false, isBehindModal: () => false, focusWithoutRing() {}, writeClipboard: () => Promise.resolve(false) }, { get: (target, key) => target[key] ?? (() => null) })
   const dependencies = {
-    react: { useState: value => [value, () => {}], useRef: current => ({ current }), useEffect() {}, useLayoutEffect() {} },
+    react: { useState: value => [value, () => {}], useRef: current => ({ current }), useEffect() {}, useLayoutEffect() {}, useMemo: fn => fn(), useCallback: fn => fn, useId: () => 'id' },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     '@deepseek-ai/dsh-client-store': { createSnapshotStore: store },
     '@deepseek-ai/dsh-client-ui-slots': { resolveSlotLabel: label => label },
-    '@deepseek-ai/dsh-client-ui-primitives': primitives
+    '@deepseek-ai/dsh-client-ui-slots/client': { resolveSlotLabel: label => label },
+    '@deepseek-ai/dsh-client-ui-primitives': primitives,
+    '@deepseek-ai/dsh-client-ui-primitives/client': primitives
   }
   const sandbox = { window: { __ModuleLoader__: { load({ factory }) { plugin = factory(id => dependencies[id]) } } } }
   // Capture the public slot registration from the actual unchanged factory.
@@ -45,9 +47,10 @@ async function sidebar({ collapsed = false, panels = [], unpinned = [], contribu
   const props = {
     ...injected, collapsed, width: 240, drawer: false,
     usePanels: select => select(panels), useEntryPins: select => select(unpinned),
-    useEntryActions: select => select(true), useShortcuts: select => select([]),
+    useEntryActions: select => select(panels.length > 0), useShortcuts: select => select([]),
     usePanelInfo: select => select({ activePanelId: 'plugins' }), useRemoteAccess: () => true,
     t: key => key,
+    renderFactorySlot(_name, _owner, _options) { return null },
     renderSlot(name, owner, options) {
       calls.push({ name, owner, options })
       if (name === 'sidebar.primaryNavigation') return contribution ? contribution(owner) : options.fallback
@@ -102,14 +105,13 @@ describe('sidebar primary navigation public slot', () => {
     const clicked = vi.fn()
     const action = evaluate(owner.renderAction({ id: 'custom', label: 'Long accessible custom label', expanded: false, active: true, onClick: clicked }))
     expect(action.props.side).toBe('right')
-    expect(action.props.disabled).toBe(!collapsed)
+    expect(action.props.disabled).toBe(collapsed)
     const button = flatten(action).find(node => node.type === 'button')
     expect(button.props).toMatchObject({ 'aria-label': 'Long accessible custom label', 'aria-current': 'page', 'aria-haspopup': 'menu', 'aria-expanded': false })
     button.props.onClick()
     expect(clicked).toHaveBeenCalledTimes(1)
     const label = flatten(button).find(node => node.type === 'span' && node.props.children === 'Long accessible custom label')
-    if (collapsed) expect(label).toBeUndefined()
-    else expect(label.props.className).toBeTruthy()
+    expect(label.props.className).toBeTruthy()
   })
 
   it('keeps empty native navigation empty while allowing a contribution without panel entries', async () => {

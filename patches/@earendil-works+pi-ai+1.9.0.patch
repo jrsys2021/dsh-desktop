@@ -1,0 +1,22 @@
+diff --git a/node_modules/@earendil-works/pi-ai/dist/utils/streaming-json.js b/node_modules/@earendil-works/pi-ai/dist/utils/streaming-json.js
+index 53473fb..2a06c52 100644
+--- a/node_modules/@earendil-works/pi-ai/dist/utils/streaming-json.js
++++ b/node_modules/@earendil-works/pi-ai/dist/utils/streaming-json.js
+@@ -440,15 +440,8 @@ export class ToolCallArgumentsStream {
+         return parseToolCallArguments(this.#text);
+     }
+     #partial() {
+-        const snapshot = this.#parser.snapshot();
+-        if (snapshot === this.#snapshot)
+-            return this.#arguments;
+-        this.#snapshot = snapshot;
+-        // Tool arguments are an object; any other partial value shows as no arguments yet.
+-        this.#arguments =
+-            typeof snapshot === "object" && snapshot !== null && !Array.isArray(snapshot)
+-                ? snapshot
+-                : {};
++        // DSH compatibility: do not expose incrementally parsed tool arguments.
++        // Block arguments stay `{}` until finish() parses the complete text once.
+         return this.#arguments;
+     }
+ }

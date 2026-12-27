@@ -1,7 +1,7 @@
 {
   "repository": "deepseek-ai/deepseek-harness",
-  "commit": "9c2670d3bce5275e0d1610272958121af87787bb",
-  "dshVersion": "0.2.2-rc.5",
+  "commit": "42235f1263a2e7bd2e07617d27f498dcbb77a261",
+  "dshVersion": "0.3.0-rc.5",
   "modules": [
     {
       "path": "src/main/shell/app.ts",
@@ -85,10 +85,7 @@
     {
       "path": "src/main/shell/window/ipc.ts",
       "upstream": ["apps/desktop/src/ipc.ts"],
-      "divergences": [
-        "Platform 通道先放在这个文件；文件、快捷键和浏览器 API 等对应模块移植",
-        "不暴露官方更新渠道读写桥，更新仍走产品自己的检查、下载和安装"
-      ]
+      "divergences": ["Platform 通道先放在这个文件；文件、快捷键和浏览器 API 等对应模块移植", "不暴露官方更新渠道读写桥，更新仍走产品自己的检查、下载和安装"]
     },
     {
       "path": "src/host/index.ts",
@@ -99,7 +96,8 @@
         "启动后订阅插件操作事件，经 IPC 交给壳",
         "响应壳的 file-drag-resource，用会话文件系统授权本地文件",
         "DSH_DESKTOP_PATCH_FILE 指向的补丁会附加到 runProfile",
-        "不注册旧壳的 @deepseek-ai host fallback；缺少宿主 peer 保留原始模块错误"
+        "不注册旧壳的 @deepseek-ai host fallback；缺少宿主 peer 保留原始模块错误",
+        "连接认证使用 Host 握手 secret，不在 URL 携带 token"
       ]
     },
     {
@@ -165,28 +163,81 @@
     {
       "path": "src/preload/app.ts",
       "upstream": ["apps/desktop/src/preload-app.ts"],
-      "divergences": ["不安装强制更新遮罩，也不挂官方更新渠道桥；应用页挂上现有 desktop storage、快捷键桥和侧边栏浏览器，Safe Mode 时再盖上现有安全模式页；Linux 复用 Windows 命名的 Harness 标题栏接缝，保留真实平台标识"]
+      "divergences": [
+        "不安装强制更新遮罩，也不挂官方更新渠道桥；应用页挂上现有 desktop storage、快捷键桥和侧边栏浏览器，Safe Mode 时再盖上现有安全模式页；Linux 复用 Windows 命名的 Harness 标题栏接缝，保留真实平台标识"
+      ]
+    },
+    {
+      "path": "src/host/authentication.ts",
+      "upstream": ["apps/desktop-host/src/authentication.ts"],
+      "divergences": []
+    },
+    {
+      "path": "src/main/shell/backend/parent-authentication.ts",
+      "upstream": ["apps/desktop/src/parent-authentication.ts"],
+      "divergences": []
     }
   ],
   "skipped": [
     "apps/desktop-host/src/cli.ts",
+    "apps/desktop-host/src/fatal-diagnostic.ts",
+    "apps/desktop-host/src/platform-session.ts",
+    "apps/desktop-host/src/quit-inspection.ts",
+    "apps/desktop-host/src/shared-texture.ts",
+    "apps/desktop-host/src/types.ts",
     "apps/desktop-host/src/update-tasks.ts",
+    "apps/desktop-host/src/windows-cli-signals.ts",
     "apps/desktop/src/account-backend.ts",
+    "apps/desktop/src/background-notice.ts",
+    "apps/desktop/src/browser-guests.ts",
+    "apps/desktop/src/client-metadata.ts",
+    "apps/desktop/src/client/WelcomePage.tsx",
+    "apps/desktop/src/client/styles.d.ts",
+    "apps/desktop/src/client/welcome.tsx",
     "apps/desktop/src/command-installation.ts",
     "apps/desktop/src/command-management.ts",
     "apps/desktop/src/command-manager-entry.ts",
+    "apps/desktop/src/core-package-set.ts",
+    "apps/desktop/src/device-info.ts",
+    "apps/desktop/src/directory-picker.ts",
+    "apps/desktop/src/duration-env.ts",
+    "apps/desktop/src/fatal-recovery.ts",
+    "apps/desktop/src/file-actions.ts",
+    "apps/desktop/src/locale-cache.ts",
     "apps/desktop/src/locale.ts",
     "apps/desktop/src/mandatory-update-ipc.ts",
     "apps/desktop/src/mandatory-update-policy.ts",
     "apps/desktop/src/mandatory-update-window.ts",
+    "apps/desktop/src/microphone-permissions.ts",
+    "apps/desktop/src/owned-directory.ts",
+    "apps/desktop/src/platform-ipc.ts",
     "apps/desktop/src/policy-test-auth.ts",
+    "apps/desktop/src/preload-browser.ts",
     "apps/desktop/src/preload-mandatory-overlay.ts",
     "apps/desktop/src/preload-mandatory.ts",
+    "apps/desktop/src/preload-menu.ts",
     "apps/desktop/src/preload-platform-account.ts",
+    "apps/desktop/src/preload-platform.ts",
+    "apps/desktop/src/preload-theme.ts",
     "apps/desktop/src/preload-update-dialog.ts",
     "apps/desktop/src/preload-welcome.ts",
+    "apps/desktop/src/preload-windows.ts",
+    "apps/desktop/src/project-manager.ts",
+    "apps/desktop/src/quit-confirmation.ts",
+    "apps/desktop/src/release.ts",
+    "apps/desktop/src/runtime-tree.ts",
     "apps/desktop/src/settings-file.ts",
     "apps/desktop/src/settings.ts",
+    "apps/desktop/src/shared-texture/channel.ts",
+    "apps/desktop/src/shared-texture/import-cache.ts",
+    "apps/desktop/src/shared-texture/ingress.ts",
+    "apps/desktop/src/shared-texture/main.ts",
+    "apps/desktop/src/shared-texture/preload.ts",
+    "apps/desktop/src/shared-texture/presenter.ts",
+    "apps/desktop/src/shared-texture/probe.ts",
+    "apps/desktop/src/shared-texture/transfer.ts",
+    "apps/desktop/src/single-instance.ts",
+    "apps/desktop/src/tray.ts",
     "apps/desktop/src/update-attention.ts",
     "apps/desktop/src/update-channel.ts",
     "apps/desktop/src/update-cleanup-log.ts",
@@ -203,8 +254,10 @@
     "apps/desktop/src/updates/electron-updater/channel.ts",
     "apps/desktop/src/updates/electron-updater/discard.ts",
     "apps/desktop/src/updates/electron-updater/http-executor.ts",
+    "apps/desktop/src/updates/electron-updater/provider.ts",
     "apps/desktop/src/welcome-api.ts",
     "apps/desktop/src/welcome-backend.ts",
-    "apps/desktop/src/welcome-window.ts"
+    "apps/desktop/src/welcome-window.ts",
+    "apps/desktop/src/windows-layout.ts"
   ]
 }

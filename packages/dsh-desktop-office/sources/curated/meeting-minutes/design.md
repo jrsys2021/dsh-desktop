@@ -1,6 +1,6 @@
 # 会议纪要 发布会筹备
 
-此案例以用户认可的三页 DOCX 成品为权威模板输入。成品由 DSH 内置 `meeting-recap`、官方 `office-docx`、安装级 Python 和官方 Kit 实际制作，经同一 DSH 会话的内容与版式反馈修订，用户于 2026-10-12 确认可用。
+此案例以用户认可的三页 DOCX 成品为权威模板输入。成品由 DSH 内置 `meeting-recap`、官方 `office`、安装级 Python 和官方 Kit 实际制作，经同一 DSH 会话的内容与版式反馈修订，用户于 2026-10-12 确认可用。
 
 内容底稿来自飞书官方“发布会筹备对齐”演示；成品为重新整理后的 Word 案例。原始转写及模型执行日志保存在本地评估目录，安装资源包含认可的成品和本说明。
 
@@ -20,7 +20,7 @@
 
 ## 做同款流程
 
-所选案例 ID 为 `meeting-minutes`。先调用 `office_template(template_id="meeting-minutes")` 准备当前修订的原生工作副本；使用 `meeting-recap` 组织用户当前材料，配合官方 `office-docx` 与 `load_workspace_dependencies` 提供的安装级 Python 更新工作副本。保持原生段落、标题、表格与页码。
+所选案例 ID 为 `meeting-minutes`。先调用 `office_template(template_id="meeting-minutes")` 准备当前修订的原生工作副本；使用 `meeting-recap` 组织用户当前材料，配合官方 `office` 与 `load_workspace_dependencies` 提供的安装级 Python 更新工作副本。保持原生段落、标题、表格与页码。
 
 用加载技能返回的检查器资源路径运行结构检查，用当前安装包 Kit 导出 PDF 并逐页检查。渲染路径、Python 与字体结果以当前安装资源为准，交付最终 DOCX。
 

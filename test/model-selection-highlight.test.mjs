@@ -68,6 +68,7 @@ function loadModelSelect() {
       }]
     },
     useMemo: fn => fn(),
+    useCallback: fn => fn,
     useEffect() {},
     useLayoutEffect() {},
     useId: () => 'model-select',
@@ -89,7 +90,7 @@ function loadModelSelect() {
     rankByName,
     isMobileDevice: () => false,
     observeStickyMenuGroups: () => () => {},
-    Input: props => ({ type: 'input', props }),
+    Input: props => { const node = { type: 'input', props, focus() {} }; if (props.ref) props.ref.current = node; return node },
     MenuSurface: props => ({ type: 'div', props }),
     MenuGroup: props => ({ type: 'div', props }),
     Tag: props => props.children ?? null,
@@ -114,6 +115,7 @@ function loadModelSelect() {
             'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
             'react-dom': { createPortal: node => node },
             '@deepseek-ai/dsh-client-ui-primitives': primitives,
+            '@deepseek-ai/dsh-client-ui-primitives/client': primitives,
             '@deepseek-ai/cordis': {
               Service: class Service {
                 constructor(ctx, name) {
@@ -158,6 +160,8 @@ function createView(current) {
     },
     resolveText: text => text,
     t: key => key,
+    useMobile: () => false,
+    useDocumentPortal: () => ({ children }) => ({ type: 'div', props: { children } }),
     renderSlot(_name, _slotProps, options) { return options?.fallback ?? null }
   }
   const render = () => {
@@ -232,7 +236,8 @@ it('highlights the row under the pointer and selects the first search match', ()
   tree = view.render()
   expect(modelRows(tree).map(node => node.props.id)).toEqual(['model-select-model-0'])
   expect(highlightedRows(tree).map(node => node.props.id)).toEqual(['model-select-model-0'])
-  menuRoot(tree).props.onKeyDown(keyEvent('Enter', new HTMLInputElement()))
+  const activeSearch = flatten(tree).find(node => node.props?.role === 'searchbox')
+  menuRoot(tree).props.onKeyDown(keyEvent('Enter', activeSearch))
   expect(view.selected).toEqual([{ provider: 'acme', model: 'epsilon' }])
 })
 

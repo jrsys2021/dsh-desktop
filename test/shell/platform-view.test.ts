@@ -24,29 +24,26 @@ describe('platform account view availability', () => {
     expect(source).toMatch(/new DesktopPlatformView\(\s*preload,\s*[^\n]+,\s*platform,\s*app\.getVersion\(\)/u)
   })
 
-  it('rejects Linux before creating storage, headers or a native view, even with an account', async () => {
-    const blocked = vi.fn(() => false)
-    const view = new DesktopPlatformView('/preload.js', () => 'en_US', 'linux', '1.0.0', blocked)
+  it('keeps Linux account views inactive without a session', async () => {
+    const view = new DesktopPlatformView('/preload.js', () => 'en_US', 'linux', '1.0.0', () => false)
     const owner = Object.assign(new EventEmitter(), {
       webContents: new EventEmitter(),
       contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
       isDestroyed: () => false
     })
-    view.setSession({ origin: 'https://example.invalid', token: 'test-token', userId: null })
     for (const page of ['usage', 'top-up'] as const) {
       await expect(view.open(owner, page, { x: 0, y: 0, width: 100, height: 100 }))
-        .rejects.toThrow('Platform view unsupported on this platform')
+        .rejects.toThrow('Platform account unavailable')
     }
     expect(native.fromPartition).not.toHaveBeenCalled()
     expect(native.createView).not.toHaveBeenCalled()
     expect(native.headers).not.toHaveBeenCalled()
-    expect(blocked).not.toHaveBeenCalled()
     expect(owner.eventNames()).toEqual([])
     expect(() => view.bootstrap({ sender: owner.webContents, senderFrame: null })).toThrow('Rejected Platform bootstrap')
     await view.dispose()
   })
 
-  it.each(['darwin', 'win32'] as const)('keeps %s account views inactive without a session', async platform => {
+  it.each(['darwin', 'win32', 'linux'] as const)('keeps %s account views inactive without a session', async platform => {
     const view = new DesktopPlatformView('/preload.js', () => 'en_US', platform, '1.0.0', () => false)
     const owner = Object.assign(new EventEmitter(), {
       webContents: new EventEmitter(),

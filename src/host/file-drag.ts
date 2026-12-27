@@ -1,10 +1,8 @@
 /** Resolve a session file through the Host filesystem before the shell may drag it. */
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-api-workspace-files'
 import type {} from '@deepseek-ai/dsh-fs'
-import type {} from '@deepseek-ai/dsh-sandbox-policy'
-import type {} from '@deepseek-ai/dsh-session'
-import type {} from '@deepseek-ai/dsh-session-persistence'
 import { sessionDragAddress } from './upstream-api'
 
 /** Private Host-to-shell answer. The renderer never receives this path. */
@@ -29,18 +27,15 @@ export async function localDragResource(
   const resource = sessionDragAddress(address)
   if (resource === undefined) throw new Error('File drag requires a Session resource')
   const fs = ctx.get('fs')
-  const sessions = ctx.get('sessions')
-  const persistence = ctx.get('sessionPersistence')
-  const policy = ctx.get('sandboxPolicy')
-  if (fs === undefined || sessions === undefined || policy === undefined) throw new Error('File access unavailable')
-  const sessionId = resource.sessionId
-  const header = sessions.get(sessionId)?.header ?? (await persistence?.stat(sessionId))?.header
-  if (header === undefined) throw new Error('File drag Session unavailable')
+  const workspaceFiles = ctx.get('workspaceFiles')
+  if (fs === undefined || workspaceFiles === undefined) throw new Error('File access unavailable')
   const signal = cancellation === undefined
     ? AbortSignal.timeout(10_000)
     : AbortSignal.any([cancellation, AbortSignal.timeout(10_000)])
   signal.throwIfAborted()
-  const cwd = header.cwd ?? policy.workspaceRoot
+  const scope = await workspaceFiles.scopeOf(resource.sessionId, signal)
+  if (scope === undefined) throw new Error('File drag Session unavailable')
+  const cwd = scope.workspaceRoot
   const entry = await fs.lstat(resource.path, { cwd }, signal)
   if (entry?.type !== 'file') return null
   const target = await fs.resolve(resource.path, { cwd, signal })

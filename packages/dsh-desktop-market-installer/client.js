@@ -729,12 +729,12 @@ window.__ModuleLoader__.load({
       )
       const t = ctx.locale.bind(NS)
       if (marketAlreadyComposed()) {
-        ctx.slots.inject('settings.plugins.tab', () =>
+        ctx.slots.inject('settings.section', () =>
           ctx.slots.register(
             {
-              name: 'settings.plugins.tab',
+              name: 'settings.section',
               id: 'desktop-market-management',
-              order: 30,
+              order: 40,
               label: () => t('managementTab'),
               inject: () => ({ t, controller })
             },
