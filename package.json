@@ -1,6 +1,6 @@
 {
   "name": "dsh-desktop",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "description": "A cross-platform desktop shell for DeepSeek Harness.",
   "private": true,
   "dshDesktopUpdates": {
@@ -9,7 +9,9 @@
   "dshDesktopReports": {
     "enabled": false
   },
-  "dshDesktopHostPlugins": ["dsh-desktop-prompt-studio"],
+  "dshDesktopHostPlugins": [
+    "dsh-desktop-prompt-studio"
+  ],
   "type": "module",
   "main": "./out/main/index.js",
   "author": "Parch",
@@ -338,7 +340,9 @@
     "appId": "io.github.jrsys2021.dshdesktop",
     "productName": "DSH Desktop",
     "extraMetadata": {
-      "dshDesktopHostPlugins": ["dsh-desktop-prompt-studio"]
+      "dshDesktopHostPlugins": [
+        "dsh-desktop-prompt-studio"
+      ]
     },
     "asar": true,
     "asarUnpack": [
