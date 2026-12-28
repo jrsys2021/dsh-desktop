@@ -11,7 +11,7 @@ index 95fb86a..85a6daa 100644
  //# sourceMappingURL=client.js.map
 \ No newline at end of file
 diff --git a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js
-index 171d5e9..bd200e5 100644
+index 171d5e9..e474a11 100644
 --- a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js
 @@ -1,11 +1,11 @@
@@ -144,7 +144,7 @@ index 171d5e9..bd200e5 100644
  	}
  	/** The canonical spelling of a project directory, which new headers record; see SessionHeader.cwd. */
  	async canonical(cwd) {
-@@ -735,6 +774,132 @@ var SessionCommandController = class {
+@@ -735,6 +774,140 @@ var SessionCommandController = class {
  		}
  	}
  	/**
@@ -156,15 +156,23 @@ index 171d5e9..bd200e5 100644
 +	* `gateway/internal` when its stored log cannot be removed.
 +	*/
 +	async delete(request) {
-+		let state;
++		let header;
 +		try {
-+			state = { header: (await this.ctx.sessionQuery.readSession(request.sessionId)).session };
++			header = (await this.ctx.sessionQuery.readSession(request.sessionId)).session;
 +		} catch (error) {
 +			if (error instanceof SessionQueryError && error.code === "SESSION_QUERY_SESSION_NOT_FOUND") throw new RemoteError("session/not-found", error.message, { sessionId: request.sessionId });
-+			throw new RemoteError("gateway/internal", `failed to inspect session "${request.sessionId}" before deletion: ${String(error)}`, {});
++			// Deleting must not require a successful replay of the whole log: a damaged
++			// session keeps a readable header in the lightweight listing, which is all the
++			// subagent ownership check needs. If the listing cannot supply it, let
++			// persistence.delete decide whether the stored session exists.
++			try {
++				header = (await this.ctx.sessionQuery.listSessions()).find((record) => record.header.id === request.sessionId)?.header;
++			} catch {
++				header = void 0;
++			}
 +		}
 +		const live = this.ctx.agents.get(request.sessionId);
-+		if (hasApiSessionSubagentOwner({ header: state.header })) throw apiSessionSubagentOwnershipError(request.sessionId);
++		if (header !== void 0 && hasApiSessionSubagentOwner({ header })) throw apiSessionSubagentOwnershipError(request.sessionId);
 +		const persistence = this.ctx.get("sessionPersistence");
 +		if (persistence === void 0) throw new RemoteError("gateway/internal", "session deletion is unavailable: this deployment mounts no session-persistence service", {});
 +		const hadLiveSession = this.ctx.sessions.get(request.sessionId) !== void 0;
@@ -277,7 +285,7 @@ index 171d5e9..bd200e5 100644
  	* Create a new ordinary Session from an exact event prefix. An explicit
  	* `atSeq` is the inclusive cut; an omitted value selects the latest
  	* completed-turn prefix. An open cut receives synthetic fork closers. A
-@@ -793,14 +958,14 @@ var SessionCommandController = class {
+@@ -793,14 +966,14 @@ var SessionCommandController = class {
  						...composition.agentPreset === void 0 ? {} : { agentPreset: composition.agentPreset }
  					}
  				});
@@ -294,7 +302,7 @@ index 171d5e9..bd200e5 100644
  			} catch (error) {
  				throw new RemoteError("gateway/internal", `failed to fork session "${request.sessionId}": ${String(error)}`, {});
  			}
-@@ -3069,6 +3234,7 @@ let SessionSkillCatalog = (() => {
+@@ -3069,6 +3242,7 @@ let SessionSkillCatalog = (() => {
  						scope
  					})).filter(isUserInvocable).map((skill) => ({
  						name: skill.name,
@@ -302,7 +310,7 @@ index 171d5e9..bd200e5 100644
  						...skill.path === void 0 ? {} : { path: skill.path },
  						description: skill.description,
  						...skill.whenToUse === void 0 ? {} : { whenToUse: skill.whenToUse },
-@@ -3190,6 +3356,287 @@ const SessionMediaReferences = {
+@@ -3190,6 +3364,287 @@ const SessionMediaReferences = {
  		}), "session-controller: /api/file");
  	}
  };
@@ -590,7 +598,7 @@ index 171d5e9..bd200e5 100644
  //#endregion
  //#region lib/types/archived-session-gate.js
  /**
-@@ -3353,6 +3800,8 @@ let SessionController = (() => {
+@@ -3353,6 +3808,8 @@ let SessionController = (() => {
  	let _create_decorators;
  	let _selectModel_decorators;
  	let _rename_decorators;
@@ -599,7 +607,7 @@ index 171d5e9..bd200e5 100644
  	let _fork_decorators;
  	let _prompt_decorators;
  	let _attachment_decorators;
-@@ -3376,6 +3825,8 @@ let SessionController = (() => {
+@@ -3376,6 +3833,8 @@ let SessionController = (() => {
  			_create_decorators = [Remote("create")];
  			_selectModel_decorators = [Remote("selectModel")];
  			_rename_decorators = [Remote("rename")];
@@ -608,7 +616,7 @@ index 171d5e9..bd200e5 100644
  			_fork_decorators = [Remote("fork")];
  			_prompt_decorators = [Remote("prompt")];
  			_attachment_decorators = [Remote("attachment")];
-@@ -3446,6 +3897,28 @@ let SessionController = (() => {
+@@ -3446,6 +3905,28 @@ let SessionController = (() => {
  				},
  				metadata: _metadata
  			}, null, _instanceExtraInitializers);
@@ -637,7 +645,7 @@ index 171d5e9..bd200e5 100644
  			__esDecorate(this, null, _fork_decorators, {
  				kind: "method",
  				name: "fork",
-@@ -3679,16 +4152,20 @@ let SessionController = (() => {
+@@ -3679,16 +4160,20 @@ let SessionController = (() => {
  			await this.listState.initialize();
  			ctx.fiber.assertActive();
  			ctx.plugin(SessionMediaReferences);
@@ -660,7 +668,7 @@ index 171d5e9..bd200e5 100644
  			};
  			ctx.on("agent/created", publishAgentAvailability);
  			ctx.on("agent/disposed", publishAgentAvailability);
-@@ -3796,6 +4273,22 @@ let SessionController = (() => {
+@@ -3796,6 +4281,22 @@ let SessionController = (() => {
  			return this.commands.rename(request);
  		}
  		/**

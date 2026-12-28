@@ -30,7 +30,7 @@ const patchedPackages = [
   {
     name: 'dsh-api-session-controller',
     file: 'lib/index.js',
-    markers: ['disposeOwned(sessionId)', 'await persistence.delete(request.sessionId)', 'workspaceRegistry.forgetSession(request.sessionId)']
+    markers: ['disposeOwned(sessionId)', 'await persistence.delete(request.sessionId)', 'workspaceRegistry.forgetSession(request.sessionId)', 'sessionQuery.listSessions()']
   },
   {
     name: 'dsh-api-session-controller',
