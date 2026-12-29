@@ -1,0 +1,5 @@
+# Terminal panel bundle: mounts its host projection and client dock in the
+# standard desktop profile. Commands still run through the official executors.
+- insert:
+    - id: dsh-desktop-terminal-panel
+      name: dsh-desktop-terminal-panel

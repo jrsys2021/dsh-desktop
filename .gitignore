@@ -37,6 +37,7 @@ docs/history/harness-0.2.2-rc.4-rc.5-test-cases.md
 /.build/
 /packages/ppt-runtime/templates/
 /packages/ppt-bundles/
+/packages/dsh-desktop-terminal-panel/dist/
 
 # Local Finder visual-test disk images
 /dist-dmg-preview/

@@ -1,0 +1,345 @@
+/* Terminal panel: every selector is namespaced under .dsh-desktop-terminal-panel and
+   every color comes from host --dsw-alias-* tokens. */
+
+.dsh-desktop-terminal-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
+.dsh-desktop-terminal-panel-header-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dsh-desktop-terminal-panel-header-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-header-btn:focus-visible,
+.dsh-desktop-terminal-panel-btn:focus-visible,
+.dsh-desktop-terminal-panel-icon-btn:focus-visible,
+.dsh-desktop-terminal-panel-tab:focus-visible,
+.dsh-desktop-terminal-panel-tab-close:focus-visible,
+.dsh-desktop-terminal-panel-shell-item:focus-visible {
+  outline: 1px solid var(--dsw-alias-label-primary);
+  outline-offset: 1px;
+}
+
+.dsh-desktop-terminal-panel-badge {
+  min-width: 16px;
+  padding: 0 5px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-l2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.dsh-desktop-terminal-panel-tabbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-l2);
+  box-sizing: border-box;
+}
+
+.dsh-desktop-terminal-panel-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.dsh-desktop-terminal-panel-tab-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: 220px;
+}
+
+.dsh-desktop-terminal-panel-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dsh-desktop-terminal-panel-tab:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-tab.is-active {
+  border-color: var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-l1);
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-desktop-terminal-panel-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--dsw-alias-label-tertiary);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+
+.dsh-desktop-terminal-panel-dot.is-running {
+  background: var(--dsw-alias-label-primary);
+  border-color: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-dot.is-failed,
+.dsh-desktop-terminal-panel-dot.is-killed {
+  border-color: var(--dsw-alias-label-primary);
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-bg-base);
+  background: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-dot.is-completed,
+.dsh-desktop-terminal-panel-dot.is-terminal {
+  background: var(--dsw-alias-label-secondary);
+  border-color: var(--dsw-alias-label-secondary);
+}
+
+.dsh-desktop-terminal-panel-tab-close {
+  padding: 1px 5px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dsh-desktop-terminal-panel-tab-close:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.dsh-desktop-terminal-panel-btn {
+  padding: 3px 8px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-l1);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dsh-desktop-terminal-panel-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.dsh-desktop-terminal-panel-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dsh-desktop-terminal-panel-btn:disabled:hover {
+  background: var(--dsw-alias-bg-l1);
+}
+
+.dsh-desktop-terminal-panel-icon-btn {
+  padding: 2px 7px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dsh-desktop-terminal-panel-icon-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-shell-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 8px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+  max-width: 320px;
+  padding: 4px;
+  border: 1px solid var(--dsw-alias-border-l3);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-l1);
+  box-sizing: border-box;
+}
+
+.dsh-desktop-terminal-panel-shell-item {
+  padding: 4px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dsh-desktop-terminal-panel-shell-item:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.dsh-desktop-terminal-panel-shell-loading {
+  padding: 4px 8px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.dsh-desktop-terminal-panel-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-l2);
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-views {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-l1);
+}
+
+.dsh-desktop-terminal-panel-xterm-host {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  /* theme.ts reads these computed colors for xterm; both come from host tokens. */
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-xterm-host.is-hidden {
+  display: none;
+}
+
+.dsh-desktop-terminal-panel-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-pane.is-hidden {
+  display: none;
+}
+
+.dsh-desktop-terminal-panel-pane .dsh-desktop-terminal-panel-xterm-host {
+  position: relative;
+  inset: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.dsh-desktop-terminal-panel-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-l1);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.dsh-desktop-terminal-panel-terminal-error {
+  margin: 0;
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-l2);
+  color: var(--dsw-alias-label-primary);
+}
+
+.dsh-desktop-terminal-panel-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.dsh-desktop-terminal-panel .xterm {
+  height: 100%;
+}
+
+.dsh-desktop-terminal-panel .xterm .xterm-viewport {
+  background-color: transparent !important;
+}
