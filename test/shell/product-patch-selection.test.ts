@@ -137,6 +137,7 @@ describe('explicit Desktop product plugin selection', () => {
       ]) {
         expect(entries).toContainEqual({ id: 'session-log-deepseek', disabled: true })
         expect(entries).toContainEqual({ id: 'ui-settings-session-log', disabled: true })
+        expect(entries).toContainEqual({ id: 'ui-cua', disabled: true })
       }
       const safeEntries = loadOverlayPatches('test', await writeDesktopProductPatch(home, 'safe', declared))
       expect(safeEntries).toContainEqual({ id: 'session-log-deepseek', disabled: true })

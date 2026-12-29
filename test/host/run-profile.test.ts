@@ -422,7 +422,8 @@ const DISABLED_PRODUCT_IDS = [
   'include:desktop-product-telemetry',
   'include:ui-brand-official',
   'include:session-log-deepseek',
-  'include:ui-settings-session-log'
+  'include:ui-settings-session-log',
+  'include:ui-cua'
 ]
 
 // dsh-base enables pwsh-sandbox on Windows and bash-sandbox on other platforms.

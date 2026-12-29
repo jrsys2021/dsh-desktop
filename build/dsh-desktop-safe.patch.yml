@@ -23,6 +23,10 @@
 - id: ui-settings-session-log
   disabled: true
 
+# Desktop never enables the CUA runtime or its computer-use plugins.
+- id: ui-cua
+  disabled: true
+
 - id: agent-default-model
   disabled: false
 

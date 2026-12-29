@@ -523,6 +523,20 @@ describe('GitHub release contract', () => {
     )
   })
 
+  it('builds unsigned artifacts instead of failing when signing secrets are absent', async () => {
+    const workflow = await readFile(
+      path.join(projectRoot, '.github', 'workflows', 'release.yml'),
+      'utf8'
+    )
+
+    expect(workflow).toContain('Inspect signing secret availability')
+    expect(workflow).toContain('Missing Apple signing secret ${name}')
+    expect(workflow).toContain('name: unsigned-${{ matrix.artifact }}')
+    expect(workflow).toContain('CSC_IDENTITY_AUTO_DISCOVERY=false node scripts/verify/verify-target.mjs darwin')
+    expect(workflow).toContain("needs.validate-dispatch.outputs.windows_signing != 'false'")
+    expect(workflow).not.toContain('Missing required secret: CSC_LINK')
+  })
+
   it('keeps Windows signing independent of macOS packaging and notarization', async () => {
     const { jobs } = parse(await readFile(path.join(projectRoot, '.github/workflows/release.yml'), 'utf8')) as {
       jobs: Record<string, { needs?: string | string[]; if?: string }>

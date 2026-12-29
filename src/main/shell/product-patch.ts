@@ -42,6 +42,7 @@ const DESKTOP_PRODUCT_PATCH_BASE_ENTRIES: readonly DesktopPatchEntry[] = [
   { id: 'session-log-deepseek', disabled: true },
   { id: 'ui-settings-session-log', disabled: true },
   { id: 'deepseek-chat-import', disabled: true },
+  { id: 'ui-cua', disabled: true },
   { id: 'deepseek-account', config: { desktopPlatform: null } }
 ]
 

@@ -237,11 +237,15 @@ nested:
     const result = await installGeneration({
       dshHome: home,
       pluginSpec: `file:${source}`,
+      sourceDirectory: source,
       expectedPluginName: 'isolated-plugin',
       nodeExecutablePath: process.execPath,
       pnpmEntryPath: join(import.meta.dirname, '..', 'node_modules', 'pnpm', 'bin', 'pnpm.cjs')
     })
-    expect(result).toMatchObject({ ok: true, generation: { pluginName: 'isolated-plugin', version: '1.0.0' } })
+    expect(result, result.ok ? '' : result.detail).toMatchObject({
+      ok: true,
+      generation: { pluginName: 'isolated-plugin', version: '1.0.0' }
+    })
     expect(await readFile(join(ancestor, 'pnpm-workspace.yaml'), 'utf8')).toBe(ancestorYaml)
     expect(await readFile(join(ancestor, 'package.json'), 'utf8')).toBe(ancestorManifest)
     await expect(readFile(join(ancestor, 'pnpm-lock.yaml'))).rejects.toMatchObject({ code: 'ENOENT' })
