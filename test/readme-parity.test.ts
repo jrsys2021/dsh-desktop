@@ -2,15 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const readmes = [
-  'README.md',
-  'README.zh.md',
-  'README.en.md',
-  'README.ja.md',
-  'README.ru.md',
-  'README.es.md',
-  'README.pt.md'
-]
+const readmes = ['README.md']
 
 const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: Record<string, string> }
 const requiredFacts = [
@@ -25,9 +17,9 @@ const requiredFacts = [
   'docs/architecture.md'
 ]
 
-describe('localized README parity', () => {
+describe('README documentation contract', () => {
   it('documents the pinned Harness version in the linked development guide', () => {
-    // READMEs explain the product; the development guide owns version details.
+    // README 说明产品；版本细节由开发指南维护。
     const guide = readFileSync('docs/development.md', 'utf8')
     expect(guide).toContain(`@deepseek-ai/dsh@${manifest.dependencies['@deepseek-ai/dsh']}`)
   })
@@ -42,10 +34,25 @@ describe('localized README parity', () => {
     })
   }
 
+  it('keeps only one Chinese root README', () => {
+    for (const path of [
+      'README.zh.md',
+      'README.en.md',
+      'README.ja.md',
+      'README.ru.md',
+      'README.es.md',
+      'README.pt.md'
+    ]) {
+      expect(existsSync(path), `${path} should not exist`).toBe(false)
+    }
+  })
+
   it('keeps every relative Markdown link resolvable', () => {
     const documents = [
       ...readmes,
+      'docs/installation.md',
       'docs/development.md',
+      'docs/operations.md',
       'docs/architecture.md',
       'docs/release-runbook.md',
       'docs/preset-packages.md',

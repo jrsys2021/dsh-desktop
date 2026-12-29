@@ -580,7 +580,7 @@ describe('GitHub release contract', () => {
 
   it('routes README downloads through the website without direct asset links', async () => {
     const readmes = await Promise.all(
-      ['README.md', 'README.zh.md', 'README.en.md', 'README.ja.md', 'README.ru.md', 'README.es.md', 'README.pt.md'].map((file) =>
+      ['README.md'].map((file) =>
         readFile(path.join(projectRoot, file), 'utf8')
       )
     )
