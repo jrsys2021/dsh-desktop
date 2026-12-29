@@ -126,8 +126,6 @@ Installed macOS and Windows builds use `electron-updater`. The app checks shortl
 
 Update metadata and artifacts are produced by the native release workflow. macOS arm64 and x64 metadata is merged for the generic provider; the signed Windows installer has its blockmap and metadata regenerated after signing. Linux x64 produces a Debian package and `latest-linux.yml`, but in-app automatic updates remain disabled there; Linux upgrades are manual.
 
-How this host differs from upstream `apps/desktop` and from anywhere-labs/dsh-desktop, and the plan to migrate onto the upstream `apps/desktop` and `apps/desktop-host` sources, are in [三套 Desktop 架构对照与迁移方案](three-desktop-architecture.zh.md).
-
 ## Desktop customization boundary
 
 Most of the product UI remains upstream Harness. DSH Desktop adds native host surfaces through Electron Main and preload code, uses Harness extension slots where available, and tracks unavoidable upstream package changes as reproducible `patch-package` files. This keeps the desktop layer reviewable while making upstream upgrades an explicit compatibility exercise.

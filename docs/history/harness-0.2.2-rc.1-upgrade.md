@@ -70,5 +70,5 @@
 
 1. Windows 上复验打包、启动、Safe Mode 和这次改过的侧栏宽度。macOS 通过不能代替。
 2. 这次没有打安装包，也没有走签名后的已安装应用冒烟。
-3. 官方壳移植仍未开始。仓库外的官方 Desktop 已在 macOS 上构建并启动，观察见 [upstream-reference/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db.md](upstream-reference/66491b05e3f05ad35bcdd4f6cd7ed26041d9e3db.md)。Windows 对照还没做。
+3. 官方壳移植仍未开始。仓库外的官方 Desktop 已在 macOS 上构建并启动。Windows 对照还没做。
 4. 来源基线检查现在通过。最小壳源码已写入 `src/main/shell/`、`src/host/index.ts` 和 `src/preload/app.ts`。欢迎窗口、账号登录和 `dsh` 命令注册不移植，对应文件在 `upstream-baseline.json` 的 `skipped`。产品分析不接入。`npm run build:shell` 在 macOS 产出 `out-shell/`。`test/host/run-profile.test.ts` 用临时 `DSH_HOME`、profile 名 `desktop` 和产品分析关闭补丁启动 `runProfile`。`profiles/web` 到 `profiles/desktop` 的复制在 `test/profile/profile-rename.test.ts`。`npm run package:shell:dir` 在 macOS arm64 产出未安装的 `dist-shell/mac-arm64/DSH Desktop Shell.app`，app ID 是 `io.dsh.desktop.shell`，`Contents/Resources/THIRD_PARTY_NOTICES.md` 存在。2026-11-06 用临时 `userData` 启动了当前目录包，主窗口进入工作区并提示选择模型。这个包没有安装。Windows 没验。

@@ -12,8 +12,7 @@ Desktop 保持 `0.12.1`，本次将 Harness 从 `0.2.1-rc.2` 升至 `0.2.1-rc.3`
   `@deepseek-ai/dsh-client-ui-entry-customization`；没有删除 DSH 包。
 - Office 宿主插件的八个精确 DSH peer 与本地锁元数据同步升至 rc.3。
 - README 各语言版、开发基线及版本契约测试同步更新。
-  [rc.2 升级记录](harness-0.2.1-rc.2-upgrade.md) 与
-  [稳定性清单](0.12.1-stability-fix-checklist.md) 保留历史统计和当时的验收结论。
+  [rc.2 升级记录](harness-0.2.1-rc.2-upgrade.md) 保留历史统计和当时的验收结论。
 
 ## 原始分发包与补丁审计
 
