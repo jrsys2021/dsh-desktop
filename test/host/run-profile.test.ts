@@ -426,11 +426,19 @@ const DISABLED_PRODUCT_IDS = [
   'include:ui-cua'
 ]
 
-// dsh-base enables pwsh-sandbox on Windows and bash-sandbox on other platforms.
-// The snapshots keep bash-sandbox in sorted order; substitute before comparing.
+// dsh-base enables pwsh-sandbox on Windows, bash-sandbox on other platforms and
+// selects the directory picker backend by platform. The snapshots keep the
+// POSIX/bash and browse rows in sorted order; substitute before comparing.
 function expectedEnabledPlugins(plugins: readonly string[], platform = process.platform): string[] {
   const shellSandbox = platform === 'win32' ? 'include:pwsh-sandbox' : 'include:bash-sandbox'
-  return plugins.map(id => id === 'include:bash-sandbox' ? shellSandbox : id).sort()
+  const directoryPicker = platform === 'linux'
+    ? '@deepseek-ai/dsh-host-directory-picker-browse'
+    : '@deepseek-ai/dsh-host-directory-picker-native'
+  return plugins.map(id => {
+    if (id === 'include:bash-sandbox') return shellSandbox
+    if (id === '@deepseek-ai/dsh-host-directory-picker-browse') return directoryPicker
+    return id
+  }).sort()
 }
 
 function expectEnabledBoundaries(ids: readonly string[] | undefined, mode: 'desktop' | 'safe'): void {
@@ -459,13 +467,20 @@ it('keeps one shell sandbox in sorted order for each platform', () => {
   for (const plugins of [DESKTOP_ENABLED_PLUGINS, SAFE_MODE_ENABLED_PLUGINS]) {
     const posix = expectedEnabledPlugins(plugins, 'darwin')
     const windows = expectedEnabledPlugins(plugins, 'win32')
+    const linux = expectedEnabledPlugins(plugins, 'linux')
     expect(posix).toContain('include:bash-sandbox')
     expect(posix).not.toContain('include:pwsh-sandbox')
     expect(windows).toContain('include:pwsh-sandbox')
     expect(windows).not.toContain('include:bash-sandbox')
     expect(windows.indexOf('include:pwsh-sandbox')).toBe(windows.indexOf('include:ptc-runtime') + 1)
+    expect(posix).toContain('@deepseek-ai/dsh-host-directory-picker-native')
+    expect(posix).not.toContain('@deepseek-ai/dsh-host-directory-picker-browse')
+    expect(windows).toContain('@deepseek-ai/dsh-host-directory-picker-native')
+    expect(linux).toContain('@deepseek-ai/dsh-host-directory-picker-browse')
+    expect(linux).not.toContain('@deepseek-ai/dsh-host-directory-picker-native')
     expect(posix).toEqual([...posix].sort())
     expect(windows).toEqual([...windows].sort())
+    expect(linux).toEqual([...linux].sort())
   }
 })
 

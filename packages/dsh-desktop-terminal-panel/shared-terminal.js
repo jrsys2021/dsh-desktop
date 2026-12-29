@@ -283,7 +283,7 @@ function bashPromptHook() {
     '__dsh_arm(){ stty -echo; __dsh_shared_token="$1"; __dsh_shared_pending=1; }',
     'HISTCONTROL="${HISTCONTROL:+$HISTCONTROL:}ignorespace"',
   ]
-  return z.join('; ')
+  return z
 }
 
 function pwshPromptHook() {
@@ -295,7 +295,16 @@ function pwshPromptHook() {
     'function global:__dshSharedRun{ $j=Get-Content -LiteralPath $global:__dshQueue -Raw -Encoding UTF8 | ConvertFrom-Json; $global:__dshSharedToken=[string]$j.token; $global:__dshSharedPending=$true; $global:LASTEXITCODE=0; [Microsoft.PowerShell.PSConsoleReadLine]::RevertLine(); [Microsoft.PowerShell.PSConsoleReadLine]::Insert([string]$j.command); [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine() }',
     'Set-PSReadLineKeyHandler -Key Ctrl+g -ScriptBlock { __dshSharedRun }',
   ]
-  return z.join('; ')
+  return z
+}
+
+/**
+ * Feed startup commands one short line at a time. macOS caps canonical input
+ * lines at 1024 bytes until the shell switches the pty to raw mode, so joining
+ * the whole prompt hook into one long line drops startup input there.
+ */
+async function writeSetupLines(terminal, lines, ending) {
+  for (const line of lines) await terminal.write(`${line}${ending}`)
 }
 
 function bashCommandLine(command, display, token) {
@@ -406,12 +415,14 @@ async function setupBash(terminal, signal) {
   if (!/bash/i.test(terminal.info.shell?.name ?? 'bash')) {
     throw new Error('The shared terminal requires bash for bash tool calls.')
   }
-  // Install the hidden prompt hook first (this one line is echoed), then turn
+  // Install the hidden prompt hook first (these lines are echoed), then turn
   // echo off and clear the brand-new screen so the setup echo is not left in
   // the shared terminal's history.
   const token = markerToken('setup')
-  const setup = `${bashPromptHook()}; __dsh_shared_cwd=$PWD; __dsh_shared_token=${quoteForBash(token)}; __dsh_shared_pending=1; history -d -1 2>/dev/null || true`
-  await terminal.write(`${setup}\n`)
+  await writeSetupLines(terminal, [
+    ...bashPromptHook(),
+    `__dsh_shared_cwd=$PWD; __dsh_shared_token=${quoteForBash(token)}; __dsh_shared_pending=1; history -d -1 2>/dev/null || true`,
+  ], '\n')
   const result = await waitForMarker(terminal, token, { timeoutMs: 15_000, signal })
   if (result.reason === 'exited') throw new Error('The shared bash terminal exited during startup.')
   if (result.reason === 'aborted') throwIfAborted(signal)
@@ -441,9 +452,12 @@ async function setupPwsh(terminal, state, signal) {
     await sleep(50)
   }
   const token = markerToken('setup')
-  const setup = `$global:__dshQueue = ${quoteForPwsh(state.pwshQueue)}; ${pwshPromptHook()}; $global:__dshSharedCwd = (Get-Location).Path; $global:__dshSharedToken = '${token}'; $global:__dshSharedPending = $true`
   // PSReadLine submits on Enter (CR); a bare LF is kept as a line break.
-  await terminal.write(`${setup}\r`)
+  await writeSetupLines(terminal, [
+    `$global:__dshQueue = ${quoteForPwsh(state.pwshQueue)}`,
+    ...pwshPromptHook(),
+    `$global:__dshSharedCwd = (Get-Location).Path; $global:__dshSharedToken = '${token}'; $global:__dshSharedPending = $true`,
+  ], '\r')
   const result = await waitForMarker(terminal, token, { timeoutMs: 15_000, signal })
   if (result.reason === 'exited') throw new Error('The shared PowerShell terminal exited during startup.')
   if (result.reason === 'aborted') throwIfAborted(signal)

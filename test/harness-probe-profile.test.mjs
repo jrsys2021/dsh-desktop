@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
@@ -9,7 +9,8 @@ import { DESKTOP_SAFE_PRODUCT_PATCH } from '../src/main/shell/product-patch'
 import { parse } from 'yaml'
 
 const require = createRequire(import.meta.url)
-const { prepareHarnessProbeProfile } = require('../scripts/verify/verify-packaged-harness.cjs')
+const { prepareHarnessProbeProfile, verifyHarness } = require('../scripts/verify/verify-packaged-harness.cjs')
+const { createProbeDesktopAuth } = require('../scripts/verify/desktop-auth.cjs')
 const temporary = []
 const telemetryIds = ['desktop-product-telemetry', 'product-analytics']
 const installAnchor = resolve('node_modules/@deepseek-ai/dsh/package.json')
@@ -62,3 +63,57 @@ it.each(['probe-electron-node-runtime.mjs', 'verify-packaged-harness.cjs'])(
     expect(source).toMatch(/env: \{ \.\.\.process\.env,[\s\S]*?DSH_DESKTOP_PATCH_FILE: patchFile/u)
   }
 )
+
+it('generates a Host-compatible desktop-auth message and cookie', () => {
+  const auth = createProbeDesktopAuth()
+  expect(auth.message).toEqual({ type: 'desktop-auth', secret: auth.secret })
+  expect(auth.secret).toMatch(/^[A-Za-z0-9_-]{43}$/u)
+  expect(auth.cookie).toBe(`dsh-desktop-session=${auth.secret}`)
+})
+
+it('packaged Harness verifier sends desktop-auth and authenticates with its cookie', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-verify-harness-test-'))
+  temporary.push(home)
+  const appRoot = join(home, 'app.asar')
+  const resources = join(home, 'resources')
+  await mkdir(join(appRoot, 'out', 'main'), { recursive: true })
+  await mkdir(join(appRoot, 'node_modules'), { recursive: true })
+  await mkdir(resources, { recursive: true })
+  await writeFile(join(appRoot, 'package.json'), JSON.stringify({ name: 'probe-app', private: true }))
+  await symlink(
+    resolve('node_modules/parse5'),
+    join(appRoot, 'node_modules', 'parse5'),
+    process.platform === 'win32' ? 'junction' : 'dir'
+  )
+  await writeFile(
+    join(appRoot, 'out', 'main', 'host.js'),
+    `const http = require('node:http')
+let started = false
+process.on('message', (message) => {
+  if (started || message?.type !== 'desktop-auth' || typeof message.secret !== 'string') return
+  started = true
+  const cookie = 'dsh-desktop-session=' + message.secret
+  const server = http.createServer((request, response) => {
+    if (request.headers.cookie !== cookie) { response.statusCode = 401; response.end('unauthorized'); return }
+    if (request.url === '/') {
+      response.setHeader('content-type', 'text/html')
+      response.end('<script src="/@deepseek-ai/dsh-client-modules/client.js"></script>')
+      return
+    }
+    if (request.url === '/@deepseek-ai/dsh-client-modules/client.js') {
+      response.setHeader('content-type', 'text/javascript')
+      response.end("window.__ModuleLoader__.load({ id: '@deepseek-ai/dsh-client-modules' })")
+      return
+    }
+    response.statusCode = 404
+    response.end()
+  })
+  server.listen(0, '127.0.0.1', () => {
+    process.send({ type: 'ready', url: 'http://127.0.0.1:' + server.address().port + '/' })
+  })
+})
+process.on('disconnect', () => process.exit(0))
+`
+  )
+  await verifyHarness(appRoot, resources, process.execPath)
+}, 30000)

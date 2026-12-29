@@ -595,7 +595,7 @@ nested:
         )
         await symlink(
           external,
-          join(modules, 'linked-dependency'),
+          join(modules, 'dsh-generation'),
           process.platform === 'win32' ? 'junction' : 'dir'
         )
         await writeFile(join(staging, 'pnpm-lock.yaml'), 'linked\n')
@@ -606,6 +606,37 @@ nested:
     expect(result.detail).toMatch(/generation package tree is not self-contained/u)
     expect(await readFile(join(external, 'sentinel.txt'), 'utf8')).toBe('keep me\n')
     expect(await listGenerations(home)).toEqual([])
+  })
+
+  it('removes a pnpm workspace self-link pointing at the staging root', async () => {
+    const home = await freshHome()
+    const result = await installGeneration({
+      dshHome: home,
+      pluginSpec: 'isolated-plugin@1.0.0',
+      expectedPluginName: 'isolated-plugin',
+      nodeExecutablePath: 'node',
+      pnpmEntryPath: 'pnpm',
+      runInstall: stubInstall(async (staging) => {
+        const modules = join(staging, 'node_modules')
+        const pkg = join(modules, 'isolated-plugin')
+        await mkdir(pkg, { recursive: true })
+        await writeFile(
+          join(pkg, 'package.json'),
+          JSON.stringify({ name: 'isolated-plugin', version: '1.0.0' })
+        )
+        await symlink(
+          staging,
+          join(modules, 'dsh-generation'),
+          process.platform === 'win32' ? 'junction' : 'dir'
+        )
+        await writeFile(join(staging, 'pnpm-lock.yaml'), 'self-link\n')
+      })
+    })
+
+    expect(result.ok, result.detail).toBe(true)
+    await expect(
+      lstat(join(result.generation!.directory, 'node_modules', 'dsh-generation'))
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
   it('fails peer validation when a required host singleton cannot resolve', async () => {

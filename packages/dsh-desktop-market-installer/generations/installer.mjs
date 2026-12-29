@@ -332,6 +332,28 @@ async function defaultRunInstall(options, stagingDir) {
   })
 }
 
+async function removeGenerationSelfLink(generationDir) {
+  // pnpm on Windows may link the workspace root package into node_modules as a
+  // junction. Keep only a link resolving to this staging root itself; a link
+  // to any other target remains for walkGenerationPackages to reject.
+  const link = join(generationDir, 'node_modules', 'dsh-generation')
+  const info = await pathInfo(link, true)
+  if (info === undefined || !info.isSymbolicLink()) return false
+  let target
+  try {
+    target = await realpath(link)
+  } catch {
+    return false
+  }
+  const root = await realpath(generationDir)
+  const sameTarget = process.platform === 'win32'
+    ? target.toLowerCase() === root.toLowerCase()
+    : target === root
+  if (!sameTarget) return false
+  await unlink(link)
+  return true
+}
+
 /**
  * Delete every host-singleton package from every nested node_modules in a
  * generation, except the plugin the generation exists for. Returns what was removed.
@@ -540,6 +562,7 @@ export async function installGeneration(options) {
       }
     }
 
+    if (await removeGenerationSelfLink(stagingDir)) trace('removed pnpm workspace self-link from staging')
     const hoisted = await hoistHostSingletons(stagingDir, pluginName)
     if (hoisted.length > 0) {
       trace(`hoisted ${hoisted.length} host singletons: ${hoisted.slice(0, 6).join(', ')}…`)

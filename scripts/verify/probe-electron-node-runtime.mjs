@@ -11,6 +11,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 
 const require = createRequire(import.meta.url)
+const { createProbeDesktopAuth } = require('./desktop-auth.cjs')
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const electron = require('electron')
 const startupTimeoutMs = 90_000
@@ -67,6 +68,7 @@ async function main() {
     windowsHide: true,
     detached: process.platform === 'win32'
   })
+  const auth = createProbeDesktopAuth()
 
   let output = ''
   let launchError
@@ -74,6 +76,14 @@ async function main() {
   const append = (chunk) => { output = `${output}${chunk.toString('utf8')}`.slice(-16_384) }
   child.stdout.on('data', append)
   child.stderr.on('data', append)
+  try {
+    child.send(auth.message, (error) => {
+      if (error) { launchError = error; append(error.message) }
+    })
+  } catch (error) {
+    launchError = error
+    append(error instanceof Error ? error.message : String(error))
+  }
   child.on('message', (message) => {
     if (typeof message === 'object' && message !== null && message.type === 'ready' && typeof message.url === 'string') url = message.url
   })
@@ -86,20 +96,16 @@ async function main() {
       await new Promise((resolveDelay) => setTimeout(resolveDelay, 200))
     }
     if (!url) throw new Error('Harness did not report a ready endpoint')
-    const exchange = await fetch(url, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(10_000)
-    })
-    const cookie = exchange.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ')
-    if (!cookie) throw new Error(`Harness token exchange returned HTTP ${exchange.status} without a session cookie`)
     const response = await fetch(new URL('/', url), {
-      headers: { Cookie: cookie },
+      headers: { Cookie: auth.cookie },
       signal: AbortSignal.timeout(10_000)
     })
     if (!response.ok) throw new Error(`Harness returned HTTP ${response.status}`)
     console.log(`Electron RunAsNode Harness probe passed on ${process.platform}/${process.arch} (HTTP ${response.status})`)
   } catch (error) {
-    const diagnostic = output.replace(/token=[^\s]+/gu, 'token=[redacted]')
+    const diagnostic = output
+      .replace(/token=[^\s]+/gu, 'token=[redacted]')
+      .replace(/dsh-desktop-session=[^\s;'"]+/gu, 'dsh-desktop-session=[redacted]')
     throw new Error(`${error instanceof Error ? error.message : String(error)}\n${diagnostic}`, { cause: error })
   } finally {
     await stop(child)

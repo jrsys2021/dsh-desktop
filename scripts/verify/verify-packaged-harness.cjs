@@ -10,6 +10,7 @@ const { pathToFileURL } = require('node:url')
 const { runInNewContext } = require('node:vm')
 const { createServer, request: httpRequest } = require('node:http')
 const { request: httpsRequest } = require('node:https')
+const { createProbeDesktopAuth } = require('./desktop-auth.cjs')
 
 /** Minimal GET client for the probe: Electron's RunAsNode runtime is not guaranteed to install a global fetch. */
 function requestRaw(target, { headers = {}, timeoutMs = 10_000 } = {}) {
@@ -174,12 +175,18 @@ async function verifyHarness(appRoot, resources, executable) {
       DSH_DESKTOP_PROFILE: 'desktop-safe-mode', DSH_DESKTOP_PATCH_FILE: patchFile, DEEPSEEK_BASE_URL: 'https://api.deepseek.com/anthropic' },
     stdio: ['ignore', 'pipe', 'pipe', 'ipc']
   })
+  const auth = createProbeDesktopAuth()
   let output = ''
   let failure
   let url
   const append = chunk => { output = `${output}${chunk}`.slice(-64_000) }
   child.stdout.on('data', append)
   child.stderr.on('data', append)
+  try {
+    child.send(auth.message, error => { if (error) failure = error })
+  } catch (error) {
+    failure = error
+  }
   child.on('message', message => {
     if (typeof message === 'object' && message !== null && message.type === 'ready' && typeof message.url === 'string') url = message.url
   })
@@ -192,10 +199,7 @@ async function verifyHarness(appRoot, resources, executable) {
       await new Promise(resolve => setTimeout(resolve, 100))
     }
     if (!url) throw new Error('Packaged Harness did not become ready', { cause: failure })
-    const exchange = await requestRaw(url)
-    const cookie = exchange.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
-    if (!cookie) throw new Error('Packaged Harness token exchange did not create a session')
-    const response = await requestRaw(new URL('/', url), { headers: { Cookie: cookie } })
+    const response = await requestRaw(new URL('/', url), { headers: { cookie: auth.cookie } })
     if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) throw new Error('Packaged Harness authenticated HTML failed')
     const html = response.body
     const parser = createRequire(path.join(appRoot, 'package.json')).resolve('parse5')
@@ -211,13 +215,16 @@ async function verifyHarness(appRoot, resources, executable) {
     if (!bootstrap) throw new Error('Packaged Harness bootstrap is missing from HTML')
     const scriptUrl = new URL(bootstrap, url)
     if (scriptUrl.origin !== new URL(url).origin) throw new Error('Packaged Harness bootstrap is not local')
-    const script = await requestRaw(scriptUrl, { headers: { Cookie: cookie } })
+    const script = await requestRaw(scriptUrl, { headers: { cookie: auth.cookie } })
     if (!script.ok) throw new Error('Packaged Harness bootstrap request failed')
     const registrations = []
     runInNewContext(script.body, { window: { __ModuleLoader__: { load: registration => registrations.push(registration) } } }, { timeout: 10_000 })
     if (!registrations.some(registration => registration.id === '@deepseek-ai/dsh-client-modules')) throw new Error('Packaged Harness bootstrap did not register')
   } catch (error) {
-    throw new Error(`${error.message}\n${output.replace(/token=[^\s]+/gu, 'token=[redacted]')}`, { cause: error })
+    const diagnostic = output
+      .replace(/token=[^\s]+/gu, 'token=[redacted]')
+      .replace(/dsh-desktop-session=[^\s;'"]+/gu, 'dsh-desktop-session=[redacted]')
+    throw new Error(`${error.message}\n${diagnostic}`, { cause: error })
   } finally {
     if (child.exitCode === null) {
       try { child.kill(process.platform === 'win32' ? 'SIGKILL' : 'SIGTERM') } catch {}

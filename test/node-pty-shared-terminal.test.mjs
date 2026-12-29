@@ -34,6 +34,7 @@ class FakeTerminal {
       env: { ...process.env, TERM: 'xterm-256color' },
     })
     this.pid = this.pty.pid
+    this.writes = []
     this.term = new Terminal({ cols: 120, rows: 36, scrollback: 0, allowProposedApi: true })
     this.term.onData((data) => { this.pty.write(data) })
     this.pending = Promise.resolve()
@@ -67,7 +68,10 @@ class FakeTerminal {
   }
 
   async drain() { await this.pending }
-  async write(data) { this.pty.write(data) }
+  async write(data) {
+    this.writes.push(data)
+    this.pty.write(data)
+  }
   async inspectForeground() { return { processGroupId: this.pid, inputWaiting: true } }
   async close() {
     try { this.pty.kill() } catch { /* already gone */ }
@@ -129,6 +133,7 @@ testIfBash('shared terminal: command output, cwd, timeout, serial queue and recr
     assert.equal(result.value.exitCode, 0)
     assert.equal(result.value.stdout.text, 'hello\nerr\nworld')
     assert.doesNotMatch(result.value.stdout.text, /__DSH_SHARED|stty/)
+    assert.ok(terminals[0].writes.every(data => Buffer.byteLength(data) <= 1024))
 
     result = await bash('echo one\necho two')
     assert.equal(result.value.exitCode, 0)
@@ -191,6 +196,7 @@ testIfPwsh('shared terminal: PowerShell commands are inserted at the prompt with
     let result = await pwsh("Write-Output 'hello'; Write-Output 'world'")
     assert.equal(result.value.exitCode, 0)
     assert.equal(result.value.stdout.text, "hello\nworld\n")
+    assert.ok(terminals[0].writes.every(data => Buffer.byteLength(data) <= 1024))
     const screen = terminals[0].lines().join('\n')
     assert.doesNotMatch(screen, /__dshSharedRun|LASTEXITCODE = 0|ConvertFrom-Json/)
     assert.match(screen, /dsh> Write-Output 'hello'; Write-Output 'world'/)
