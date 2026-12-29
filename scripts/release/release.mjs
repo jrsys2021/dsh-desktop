@@ -12,6 +12,19 @@ export function nextPatchVersion(version) {
   return `${match[1]}.${match[2]}.${Number(match[3]) + 1}`
 }
 
+export function resolvePackageTarget(platform, arch) {
+  if (platform === 'darwin' && (arch === 'arm64' || arch === 'x64')) {
+    return { script: `package:mac:${arch}`, output: `dist/dsh-desktop-mac-${arch}.dmg` }
+  }
+  if (platform === 'win32' && arch === 'x64') {
+    return { script: 'package:win', output: 'dist/dsh-desktop-windows-x64-setup.exe' }
+  }
+  if (platform === 'linux' && arch === 'x64') {
+    return { script: 'package:linux:x64', output: 'dist/dsh-desktop-linux-amd64-{version}.deb' }
+  }
+  return null
+}
+
 export function parseReleaseArgs(argv) {
   let mode
   let dryRun = false
@@ -39,13 +52,15 @@ export function parseReleaseArgs(argv) {
 
 function printHelp() {
   console.log(`用法:
-  npm run release -- local   自动递增 patch 版本并在本地生成 Linux .deb
+  npm run release -- local   自动递增 patch 版本并在当前平台生成安装包
   npm run release -- publish 自动递增 patch 版本、校验、本地打包、提交、打 tag 并推送触发 GitHub Actions
 
 可选参数:
   --no-bump  沿用当前 package.json 版本，不递增版本号
   --dry-run  仅显示将执行的操作，不修改文件或执行命令
-  --help     显示此帮助`)
+  --help     显示此帮助
+
+本地打包按当前系统与架构自动选择：macOS arm64/x64、Windows x64、Linux x64。`)
 }
 
 function readVersion() {
@@ -155,18 +170,24 @@ async function main() {
   } else {
     console.log(`版本将递增: ${initialVersion} -> ${nextVersion}`)
   }
+  const target = resolvePackageTarget(process.platform, process.arch)
+  const packageStep = target
+    ? `本地打包（npm run ${target.script}）`
+    : `本地打包（当前平台 ${process.platform}/${process.arch} 不支持）`
   if (options.dryRun) {
     console.log(`\n[dry-run] mode=${options.mode}`)
     const versionStep = options.noBump ? '沿用当前版本' : '更新版本'
     if (options.mode === 'publish') {
-      console.log(`将执行: 检查 git -> ${versionStep} -> typecheck -> 全量测试 -> 本地 Linux 打包 -> commit -> tag -> push`)
+      console.log(`将执行: 检查 git -> ${versionStep} -> typecheck -> 全量测试 -> ${packageStep} -> commit -> tag -> push`)
     } else {
-      console.log(`将执行: 检查 git -> ${versionStep} -> 本地 Linux 打包`)
+      console.log(`将执行: 检查 git -> ${versionStep} -> ${packageStep}`)
     }
     console.log('不会修改文件，也不会执行命令。')
     return
   }
-  if (process.platform !== 'linux') throw new Error('当前发布脚本的本地打包步骤仅支持 Linux x64')
+  if (!target) {
+    throw new Error(`当前平台 ${process.platform}/${process.arch} 不支持本地打包；支持 darwin/arm64、darwin/x64、win32/x64、linux/x64`)
+  }
 
   const env = childEnvironment()
   ensureCleanTree(env)
@@ -186,9 +207,9 @@ async function main() {
       run(npmCommand, ['run', 'typecheck'], env)
       run(npmCommand, ['test'], env)
     }
-    run(npmCommand, ['run', 'package:linux:x64'], env)
+    run(npmCommand, ['run', target.script], env)
     if (options.mode === 'local') {
-      console.log(`\n本地包已生成: dist/dsh-desktop-linux-amd64-${nextVersion}.deb`)
+      console.log(`\n本地包已生成: ${target.output.replace('{version}', nextVersion)}`)
       if (options.noBump) {
         console.log('版本号未改变，未修改版本文件。')
       } else {

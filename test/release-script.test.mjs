@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextPatchVersion, parseReleaseArgs } from '../scripts/release/release.mjs'
+import { nextPatchVersion, parseReleaseArgs, resolvePackageTarget } from '../scripts/release/release.mjs'
 
 describe('release script', () => {
   it('increments only the patch component', () => {
@@ -10,6 +10,31 @@ describe('release script', () => {
   it('rejects versions that are not plain X.Y.Z', () => {
     expect(() => nextPatchVersion('0.13.0-test.1')).toThrow('只支持 X.Y.Z')
     expect(() => nextPatchVersion('v0.12.1')).toThrow('只支持 X.Y.Z')
+  })
+
+  it('maps each supported host platform to its package script and artifact', () => {
+    expect(resolvePackageTarget('darwin', 'arm64')).toEqual({
+      script: 'package:mac:arm64',
+      output: 'dist/dsh-desktop-mac-arm64.dmg'
+    })
+    expect(resolvePackageTarget('darwin', 'x64')).toEqual({
+      script: 'package:mac:x64',
+      output: 'dist/dsh-desktop-mac-x64.dmg'
+    })
+    expect(resolvePackageTarget('win32', 'x64')).toEqual({
+      script: 'package:win',
+      output: 'dist/dsh-desktop-windows-x64-setup.exe'
+    })
+    expect(resolvePackageTarget('linux', 'x64')).toEqual({
+      script: 'package:linux:x64',
+      output: 'dist/dsh-desktop-linux-amd64-{version}.deb'
+    })
+  })
+
+  it('rejects unsupported host platforms', () => {
+    expect(resolvePackageTarget('linux', 'arm64')).toBeNull()
+    expect(resolvePackageTarget('win32', 'arm64')).toBeNull()
+    expect(resolvePackageTarget('freebsd', 'x64')).toBeNull()
   })
 
   it('parses local and publish modes with dry-run', () => {

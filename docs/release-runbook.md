@@ -29,17 +29,17 @@ Official releases still start by pushing a `v*` tag. The form is not an alternat
 
 ## Local release helper
 
-`scripts/release/release.mjs` 默认自动递增 `patch` 版本并同步 `package-lock.json`；传入 `--no-bump` 时沿用当前版本：
+`scripts/release/release.mjs` 默认自动递增 `patch` 版本并同步 `package-lock.json`；传入 `--no-bump` 时沿用当前版本。本地打包按当前系统与架构自动选择：macOS arm64/x64 使用 `package:mac:arm64` / `package:mac:x64` 生成 `.dmg`，Windows x64 使用 `package:win` 生成 NSIS 安装包，Linux x64 使用 `package:linux:x64` 生成 `.deb`；不支持交叉打包其他平台：
 
 ```bash
-npm run release -- local    # 生成 Linux .deb，保留未提交的版本修改
-npm run release -- publish  # 校验后打包、提交版本、打 v* tag 并 push 触发 CI
+npm run release -- local    # 在当前平台生成安装包，保留未提交的版本修改
+npm run release -- publish  # 校验后打包、提交版本、打 v* tag 并 push 触发 CI（CI 构建所有平台）
 npm run release -- publish --dry-run
 npm run release -- local --no-bump    # 沿用当前版本，不递增版本号
 npm run release -- publish --no-bump  # 沿用当前版本，不提交版本修改，仍打 tag 并推送
 ```
 
-`publish` 要求当前在干净工作区的 `main` 分支，会先运行 `typecheck`、全量测试和本地 Linux 打包，再提交 `package.json` / `package-lock.json` 并推送 `main` 与 `v*` tag。正式发布仍按本文件后续流程等待飞书人工确认。
+`publish` 要求当前在干净工作区的 `main` 分支，会先运行 `typecheck`、全量测试和当前平台本地打包，再提交 `package.json` / `package-lock.json` 并推送 `main` 与 `v*` tag。正式发布仍按本文件后续流程等待飞书人工确认。
 
 传入 `--no-bump` 时沿用当前 `package.json` 版本，既不递增也不改写版本文件；`publish` 仍会校验并打包，然后基于当前 HEAD 打 `v<当前版本>` tag 并推送（若本地已存在同名 tag 会拒绝）。
 
