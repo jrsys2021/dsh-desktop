@@ -13,9 +13,14 @@ describe('release script', () => {
   })
 
   it('parses local and publish modes with dry-run', () => {
-    expect(parseReleaseArgs(['local'])).toEqual({ mode: 'local', dryRun: false })
-    expect(parseReleaseArgs(['publish', '--dry-run'])).toEqual({ mode: 'publish', dryRun: true })
+    expect(parseReleaseArgs(['local'])).toEqual({ mode: 'local', dryRun: false, noBump: false })
+    expect(parseReleaseArgs(['publish', '--dry-run'])).toEqual({ mode: 'publish', dryRun: true, noBump: false })
     expect(parseReleaseArgs(['--help'])).toEqual({ help: true })
+  })
+
+  it('keeps the current version when --no-bump is passed', () => {
+    expect(parseReleaseArgs(['local', '--no-bump'])).toEqual({ mode: 'local', dryRun: false, noBump: true })
+    expect(parseReleaseArgs(['publish', '--no-bump', '--dry-run'])).toEqual({ mode: 'publish', dryRun: true, noBump: true })
   })
 
   it('rejects missing, duplicate, and unknown arguments', () => {

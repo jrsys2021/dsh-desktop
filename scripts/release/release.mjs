@@ -15,10 +15,15 @@ export function nextPatchVersion(version) {
 export function parseReleaseArgs(argv) {
   let mode
   let dryRun = false
+  let noBump = false
   for (const arg of argv) {
     if (arg === '--help' || arg === '-h') return { help: true }
     if (arg === '--dry-run') {
       dryRun = true
+      continue
+    }
+    if (arg === '--no-bump') {
+      noBump = true
       continue
     }
     if (arg === 'local' || arg === 'publish') {
@@ -29,7 +34,7 @@ export function parseReleaseArgs(argv) {
     throw new Error(`未知参数: ${arg}`)
   }
   if (!mode) throw new Error('必须指定发布模式 local 或 publish')
-  return { mode, dryRun }
+  return { mode, dryRun, noBump }
 }
 
 function printHelp() {
@@ -38,6 +43,7 @@ function printHelp() {
   npm run release -- publish 自动递增 patch 版本、校验、本地打包、提交、打 tag 并推送触发 GitHub Actions
 
 可选参数:
+  --no-bump  沿用当前 package.json 版本，不递增版本号
   --dry-run  仅显示将执行的操作，不修改文件或执行命令
   --help     显示此帮助`)
 }
@@ -143,14 +149,19 @@ async function main() {
     return
   }
   const initialVersion = readVersion()
-  const nextVersion = nextPatchVersion(initialVersion)
-  console.log(`版本将递增: ${initialVersion} -> ${nextVersion}`)
+  const nextVersion = options.noBump ? initialVersion : nextPatchVersion(initialVersion)
+  if (options.noBump) {
+    console.log(`版本保持不变: ${nextVersion}`)
+  } else {
+    console.log(`版本将递增: ${initialVersion} -> ${nextVersion}`)
+  }
   if (options.dryRun) {
     console.log(`\n[dry-run] mode=${options.mode}`)
+    const versionStep = options.noBump ? '沿用当前版本' : '更新版本'
     if (options.mode === 'publish') {
-      console.log('将执行: 检查 git -> 更新版本 -> typecheck -> 全量测试 -> 本地 Linux 打包 -> commit -> tag -> push')
+      console.log(`将执行: 检查 git -> ${versionStep} -> typecheck -> 全量测试 -> 本地 Linux 打包 -> commit -> tag -> push`)
     } else {
-      console.log('将执行: 检查 git -> 更新版本 -> 本地 Linux 打包')
+      console.log(`将执行: 检查 git -> ${versionStep} -> 本地 Linux 打包`)
     }
     console.log('不会修改文件，也不会执行命令。')
     return
@@ -167,8 +178,10 @@ async function main() {
   let bumped = false
   let committed = false
   try {
-    bumpPatch(env, nextVersion)
-    bumped = true
+    if (!options.noBump) {
+      bumpPatch(env, nextVersion)
+      bumped = true
+    }
     if (options.mode === 'publish') {
       run(npmCommand, ['run', 'typecheck'], env)
       run(npmCommand, ['test'], env)
@@ -176,16 +189,25 @@ async function main() {
     run(npmCommand, ['run', 'package:linux:x64'], env)
     if (options.mode === 'local') {
       console.log(`\n本地包已生成: dist/dsh-desktop-linux-amd64-${nextVersion}.deb`)
-      console.log('版本文件保持未提交状态，请检查后提交。')
+      if (options.noBump) {
+        console.log('版本号未改变，未修改版本文件。')
+      } else {
+        console.log('版本文件保持未提交状态，请检查后提交。')
+      }
       return
     }
     ensureTagAbsent(env, nextVersion)
-    git(['add', 'package.json', 'package-lock.json'], env)
+    if (!options.noBump) git(['add', 'package.json', 'package-lock.json'], env)
     const staged = git(['status', '--porcelain'], env)
-    const unexpected = staged.split('\n').filter(Boolean).filter(line => !/^[MADRCU? ]{1,2} (package\.json|package-lock\.json)$/.test(line))
+    const unexpected = staged.split('\n').filter(Boolean).filter(line => {
+      if (options.noBump) return true
+      return !/^[MADRCU? ]{1,2} (package\.json|package-lock\.json)$/.test(line)
+    })
     if (unexpected.length > 0) throw new Error(`打包后出现未预期的变更:\n${unexpected.join('\n')}`)
-    git(['commit', '-m', `发布 v${nextVersion}`], env)
-    committed = true
+    if (staged) {
+      git(['commit', '-m', `发布 v${nextVersion}`], env)
+      committed = true
+    }
     git(['tag', `v${nextVersion}`], env)
     git(['push', '--atomic', 'origin', 'main', `refs/tags/v${nextVersion}`], env)
     console.log(`\n已推送 v${nextVersion}，GitHub Actions 发布流程已触发。`)
