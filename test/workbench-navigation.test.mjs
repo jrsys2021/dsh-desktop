@@ -11,10 +11,12 @@ const source = await readFile(new URL('../node_modules/@deepseek-ai/dsh-client-u
 const workbenchSource = await readFile(new URL('../packages/dsh-desktop-workbenches/client.js', import.meta.url), 'utf8')
 const classStart = source.indexOf('class extends', source.indexOf('var UiWorkspaceService ='))
 const classEnd = source.indexOf('\n\t\t};', classStart) + '\n\t\t};'.length
-const recentStart = source.indexOf('function recentWorkspace(', classEnd)
+const helperStart = source.indexOf('function sessionCreateErrorOf(', classEnd)
+const recentStart = source.indexOf('function recentWorkspace(', helperStart)
 const recentEnd = source.indexOf('\n\t\t//#endregion', recentStart)
-if ([classStart, classEnd, recentStart, recentEnd].some(index => index < 0)) throw new Error('Workspace service extraction failed; check the installed Harness navigation module.')
+if ([classStart, classEnd, helperStart, recentStart, recentEnd].some(index => index < 0)) throw new Error('Workspace service extraction failed; check the installed Harness navigation module.')
 const UiWorkspaceService = vm.runInNewContext(`(() => {
+  ${source.slice(helperStart, recentStart)}
   ${source.slice(recentStart, recentEnd)}
   return (${source.slice(classStart, classEnd).trim().replace(/;$/, '')})
 })()`, { _deepseek_ai_cordis: { Service: class {} }, AbortController, AbortSignal, console, setTimeout, clearTimeout })
@@ -44,7 +46,7 @@ function fixture() {
   const service = Object.create(UiWorkspaceService.prototype)
   let navigation = new AbortController()
   const sessionState = { phase: 'ready', ids: [], byId: {} }
-  const workspaceState = { phase: 'ready', items: [{ workspaceId: 'project', path: '/project', createdAt: '2026-01-01T00:00:00Z', sessionIds: [] }], archivedSessionIds: [] }
+  const workspaceState = { phase: 'ready', items: [{ workspaceId: 'project', path: '/project', defaultEnvironmentId: 'local', createdAt: '2026-01-01T00:00:00Z', sessionIds: [] }], archivedSessionIds: [] }
   const listeners = new Set()
   const subscribe = listener => { listeners.add(listener); return () => listeners.delete(listener) }
   service.sessionStarter = null
@@ -79,7 +81,14 @@ function fixture() {
     beginNavigation: vi.fn(() => { navigation.abort(); navigation = new AbortController(); return navigation.signal }),
     selectPanel: vi.fn(() => navigation.abort())
   } }
-  service.workspaces = { list: { getSnapshot: () => workspaceState, subscribe }, delete: vi.fn(async () => {}) }
+  service.workspaces = {
+    list: { getSnapshot: () => workspaceState, subscribe },
+    environments: {
+      getSnapshot: () => [{ environmentId: 'local', resources: [{ path: '/project' }] }],
+      subscribe
+    },
+    delete: vi.fn(async () => {})
+  }
   service.sessions = {
     list: { getSnapshot: () => sessionState, subscribe },
     create: vi.fn(async ({ workspaceId, sessionId }) => {

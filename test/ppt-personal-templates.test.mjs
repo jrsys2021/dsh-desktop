@@ -3,13 +3,23 @@ import { cp, mkdtemp, mkdir, readFile, writeFile, rm, readdir, symlink } from 'n
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32 } from 'node:zlib';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import PptxGenJS from 'pptxgenjs';
-import sharp from 'sharp';
 import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
 import { validateJsonSchemaValue } from '@deepseek-ai/dsh-tools';
+
+// Electron on Linux cannot load sharp's native backend in the template worker.
+// Install the same WASM resolution the host uses and pass it to forked workers.
+const sharpWasmRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const sharpWasmPreload = `data:text/javascript;base64,${Buffer.from(
+  `import { installSharpWasmResolution } from ${JSON.stringify(pathToFileURL(path.join(sharpWasmRoot, 'src/host/sharp-wasm.ts')).href)}; installSharpWasmResolution(${JSON.stringify(sharpWasmRoot)});`
+).toString('base64')}`;
+const originalNodeOptions = process.env.NODE_OPTIONS;
+process.env.NODE_OPTIONS = [originalNodeOptions, `--import=${sharpWasmPreload}`].filter(Boolean).join(' ');
+await import(sharpWasmPreload);
+const { default: sharp } = await import('sharp');
 
 let apply, packageRoot, MAX_PERSONAL_TEMPLATE_HTTP_BODY_BYTES, PERSONAL_TEMPLATE_CONVERSION_VERSION, PERSONAL_TEMPLATE_PREVIEW_VERSION;
 // Each scenario can import, render and export through several native processes.
@@ -21,7 +31,11 @@ beforeAll(async () => {
   ({ apply } = await import(pathToFileURL(path.join(packageRoot, 'lib/index.js'))));
   ({ MAX_PERSONAL_TEMPLATE_HTTP_BODY_BYTES, PERSONAL_TEMPLATE_CONVERSION_VERSION, PERSONAL_TEMPLATE_PREVIEW_VERSION } = await import(pathToFileURL(path.join(packageRoot, 'lib/personal-templates.js'))));
 });
-afterAll(async () => { if (packageRoot) await rm(packageRoot, { recursive: true, force: true }); });
+afterAll(async () => {
+  if (packageRoot) await rm(packageRoot, { recursive: true, force: true });
+  if (originalNodeOptions === undefined) delete process.env.NODE_OPTIONS;
+  else process.env.NODE_OPTIONS = originalNodeOptions;
+});
 afterEach(async () => { for (const root of cleanups.splice(0)) await rm(root, { recursive: true, force: true }); });
 
 async function fixture(existingRoot) {

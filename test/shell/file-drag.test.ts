@@ -28,9 +28,15 @@ describe('file drag', () => {
     await files.dispose()
   })
 
-  it('refuses an address that is not a session file', async () => {
+  it('only prepares draggable resources for local absolute session files', async () => {
     const ctx = new Context()
     await expect(localDragResource(ctx, 'dsh-resource://file/absolute/tmp/secret')).rejects.toThrow('Session')
-    await expect(localDragResource(ctx, sessionFileAddress('session-1', 'notes/a.txt'))).rejects.toThrow('File access unavailable')
+    await expect(
+      localDragResource(ctx, sessionFileAddress('session-1', '/workspace/notes/a.txt'))
+    ).rejects.toThrow('File access unavailable')
+    await expect(localDragResource(ctx, sessionFileAddress('session-1', 'notes/a.txt'))).resolves.toBeNull()
+    await expect(
+      localDragResource(ctx, sessionFileAddress('session-1', '/workspace/notes/a.txt', 'remote-host'))
+    ).resolves.toBeNull()
   })
 })

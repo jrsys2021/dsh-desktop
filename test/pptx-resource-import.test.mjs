@@ -1,3 +1,4 @@
+import './helpers/sharp-wasm.mjs';
 import { expect, it } from 'vitest';
 import PptxGenJS from 'pptxgenjs';
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';

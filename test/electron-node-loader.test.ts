@@ -40,7 +40,10 @@ describe('Electron Node mode Harness loader probe', () => {
     `)
     try {
       const result = probeElectronNodeLoader({ executable: process.execPath, anchor })
-      expect(result).toMatchObject({ ok: true, runtime: { electron: null, node: process.versions.node } })
+      expect(result).toMatchObject({
+        ok: true,
+        runtime: { electron: process.versions.electron ?? null, node: process.versions.node }
+      })
       const requested = await readFile(path.join(root, 'node_modules', 'node-addon-require-builtin', 'requested.txt'), 'utf8')
       expect(requested.trim().split('\n')).toEqual([...HARNESS_INTERNAL_MODULES])
     } finally {

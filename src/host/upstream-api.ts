@@ -4,10 +4,10 @@ import { runProfile } from '@deepseek-ai/dsh/profile-boot'
 import { SAFE_MODE_PROFILE } from '../shared/safe-mode-profile'
 import { readInstallationPlugins } from './installation-plugins'
 import { readPluginInventory } from '@deepseek-ai/dsh-host-plugin-inventory'
-import { parseFileAddress } from '@deepseek-ai/dsh-util-workspace-path'
+import { isAbsoluteWorkspacePath, parseFileAddress } from '@deepseek-ai/dsh-util-workspace-path'
 import { SessionId, type SessionId as SessionIdentity } from '@deepseek-ai/dsh-session/types'
 
-/** Keep the patched 0.3.0-rc.5 resolved-profile extension at the upstream boundary. */
+/** Keep the patched 0.4.0-rc.1 resolved-profile extension at the upstream boundary. */
 export function runHostProfile(
   runtimeDir: string,
   options: Omit<Parameters<typeof runProfile>[0], 'resolvedProfile'>,
@@ -38,11 +38,19 @@ export function disposeWithContext(ctx: PluginOperationHost, dispose: () => Prom
   ctx.effect(() => async () => { await dispose() })
 }
 
-/** A session file address. Absolute addresses are not draggable. */
-export function sessionDragAddress(address: string): { readonly sessionId: SessionIdentity, readonly path: string } | undefined {
+/** A session file address. Relative and remote-host addresses are not draggable. */
+export function sessionDragAddress(address: string): {
+  readonly sessionId: SessionIdentity
+  readonly path: string
+  readonly local: boolean
+} | undefined {
   const parsed = parseFileAddress(address)
   if (parsed?.scope !== 'session') return undefined
-  return { sessionId: SessionId(parsed.sessionId), path: parsed.path }
+  return {
+    sessionId: SessionId(parsed.sessionId),
+    path: parsed.path,
+    local: parsed.hostId === undefined && isAbsoluteWorkspacePath(parsed.path)
+  }
 }
 
 const UNSTABLE_ENTRY_ID = /^[0-9a-f]{8}$/u

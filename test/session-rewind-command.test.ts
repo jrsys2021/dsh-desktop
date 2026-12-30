@@ -86,6 +86,7 @@ function makeController(overrides: {
     },
     workspaceRegistry: { forgetSession },
     get: (name: string) => (name === 'sessionPersistence' ? persistence : undefined),
+    effect: () => () => {},
     emit
   }
   const controller = new SessionCommandControllerConstructor(

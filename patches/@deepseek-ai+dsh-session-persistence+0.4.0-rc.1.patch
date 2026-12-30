@@ -1,0 +1,103 @@
+diff --git a/node_modules/@deepseek-ai/dsh-session-persistence/lib/index.js b/node_modules/@deepseek-ai/dsh-session-persistence/lib/index.js
+index 1bca35e..f704f02 100644
+--- a/node_modules/@deepseek-ai/dsh-session-persistence/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-session-persistence/lib/index.js
+@@ -336,6 +336,16 @@ var SessionPersistence = class extends Service {
+ 			this.ctx.logger.warn(`session-persistence/flush listener threw: ${String(error)}`);
+ 		}
+ 	}
++	/**
++	* Permanently remove one stored Session identity when the backend supports
++	* deletion. Backends that cannot delete keep this refusal.
++	* @param _id - the stored session to remove.
++	* @param _options - optional cancellation.
++	* @returns whether a durable artifact was removed.
++	*/
++	delete(_id, _options) {
++		return Promise.reject(/* @__PURE__ */ new Error("this session persistence backend does not support deletion"));
++	}
+ };
+ //#endregion
+ export { SESSION_FORK_INHERITED_COUNT_MISMATCH, SessionAlreadyExistsError, SessionAlreadyOwnedError, SessionFormatUnsupportedError, SessionHandleClosedError, SessionOwnershipLostError, SessionPersistence, SessionPersistence as default, SessionPersistenceCorruptionError, SessionPersistenceNotFoundError, SessionPersistenceRevision, SessionReadOnlyError, assertContiguous, assertStoredId, assertVersion, checkForkSource, materializeAppendBatch, materializeCreateHeader, sessionFormatVersionRefusal, validateStoredEvents };
+diff --git a/node_modules/@deepseek-ai/dsh-session-persistence/lib/types/handle.d.ts b/node_modules/@deepseek-ai/dsh-session-persistence/lib/types/handle.d.ts
+index 5a921d9..6f7da1c 100644
+--- a/node_modules/@deepseek-ai/dsh-session-persistence/lib/types/handle.d.ts
++++ b/node_modules/@deepseek-ai/dsh-session-persistence/lib/types/handle.d.ts
+@@ -35,6 +35,11 @@ export interface SessionHandleFlushOptions {
+     /** Optional cancellation observed before the barrier starts. */
+     readonly signal?: AbortSignal;
+ }
++/** Options for {@link SessionHandle.truncateFrom}. */
++export interface SessionHandleTruncateOptions {
++    /** Optional cancellation observed before the rewrite starts. */
++    readonly signal?: AbortSignal;
++}
+ /**
+  * One open channel onto a stored session. A handle is single-owner state, not
+  * a shared service: `read` never backtracks below what this handle already
+@@ -97,6 +102,20 @@ export interface SessionHandle extends AsyncDisposable {
+      * @param options - optional cancellation observed before the barrier starts.
+      */
+     flush(options?: SessionHandleFlushOptions): Promise<void>;
++    /**
++     * Destructively discard every committed event at or after `seq`, keeping the
++     * prefix [0, seq). The rewrite is a single atomic durable publish: no
++     * half-written log and no discarded tail bytes survive a crash, and the
++     * dropped events leave no in-memory or on-disk trace. A `seq` equal to the
++     * current logical end is a no-op. Only a write handle may truncate; a read
++     * handle rejects with `SessionReadOnlyError`. Rejects with `RangeError` when
++     * `seq` is below the fork-inherited prefix or past the current logical end.
++     * After it resolves, this handle's cursor is `seq` and reads observe the
++     * shortened prefix.
++     * @param seq - the first logical event seq to discard; defaults to none.
++     * @param options - optional cancellation observed before the rewrite starts.
++     */
++    truncateFrom(seq: number, options?: SessionHandleTruncateOptions): Promise<void>;
+     /**
+      * Release the handle: a read handle frees local resources; a write handle
+      * completes pending durability and releases write ownership. Idempotent,
+diff --git a/node_modules/@deepseek-ai/dsh-session-persistence/lib/types/index.d.ts b/node_modules/@deepseek-ai/dsh-session-persistence/lib/types/index.d.ts
+index e2dcbe5..ed3731c 100644
+--- a/node_modules/@deepseek-ai/dsh-session-persistence/lib/types/index.d.ts
++++ b/node_modules/@deepseek-ai/dsh-session-persistence/lib/types/index.d.ts
+@@ -13,7 +13,7 @@ import type { SessionLocation } from './errors.ts';
+ import type { SessionPersistenceRevision } from './revision.ts';
+ export type { SessionHeader } from '@deepseek-ai/dsh-session';
+ export { SessionPersistenceRevision } from './revision.ts';
+-export type { SessionAccess, SessionHandle, SessionHandleAppendOptions, SessionHandleFlushOptions, SessionHandleReadOptions, SessionHandleReadResult, } from './handle.ts';
++export type { SessionAccess, SessionHandle, SessionHandleAppendOptions, SessionHandleFlushOptions, SessionHandleReadOptions, SessionHandleReadResult, SessionHandleTruncateOptions, } from './handle.ts';
+ export { SessionAlreadyExistsError, SessionAlreadyOwnedError, SessionFormatUnsupportedError, SessionHandleClosedError, SessionOwnershipLostError, SessionPersistenceCorruptionError, SessionPersistenceNotFoundError, SessionReadOnlyError, sessionFormatVersionRefusal, } from './errors.ts';
+ export type { SessionLocation } from './errors.ts';
+ export { SESSION_FORK_INHERITED_COUNT_MISMATCH, assertContiguous, assertStoredId, assertVersion, checkForkSource, materializeAppendBatch, materializeCreateHeader, validateStoredEvents, } from './storage-contract.ts';
+@@ -94,6 +94,11 @@ export interface SessionPersistenceStatOptions {
+     /** Optional cancellation for backend metadata reads. */
+     readonly signal?: AbortSignal;
+ }
++/** Options for {@link SessionPersistence.delete}. */
++export interface SessionPersistenceDeleteOptions {
++    /** Optional cancellation observed before backend work starts. */
++    readonly signal?: AbortSignal;
++}
+ /** Options for {@link SessionPersistence.list}. */
+ export interface SessionPersistenceListOptions {
+     /** Optional cancellation for backend listing work. */
+@@ -295,6 +300,18 @@ export declare abstract class SessionPersistence extends Service {
+      *   {@link capabilities} reports `delete: false`.
+      */
+     abstract reserveDeletion(id: SessionId, options?: SessionPersistenceReserveDeletionOptions): Promise<SessionDeletionReservation>;
++    /**
++     * Permanently remove one stored Session identity.
++     *
++     * Deletion is optional: the base implementation refuses, and a backend that
++     * can delete overrides it. Refuses while this process holds write ownership
++     * of the session, so a live writer never loses its artifact underneath it.
++     * @param _id - the stored session to remove.
++     * @param _options - optional cancellation.
++     * @returns whether a durable artifact was removed; `false` when the session
++     *   was already absent.
++     */
++    delete(_id: SessionId, _options?: SessionPersistenceDeleteOptions): Promise<boolean>;
+ }
+ export default SessionPersistence;
+ //# sourceMappingURL=index.d.ts.map
+\ No newline at end of file

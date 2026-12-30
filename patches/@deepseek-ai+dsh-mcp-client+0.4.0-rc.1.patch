@@ -1,0 +1,1324 @@
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js b/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
+index e4cdb64..d967244 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
+@@ -81,19 +81,19 @@ function mcpRequestError(error, operation, redact) {
+ 	if (error instanceof McpLocalError) return error;
+ 	let code = "MCP_REQUEST_FAILED";
+ 	let detail = describeError(error);
+-	if (ProtocolError.isInstance(error)) detail = `JSON-RPC error ${error.code}: ${error.message}`;
++	if (ProtocolError.isInstance(error)) detail = `JSON-RPC 错误 ${error.code}：${error.message}`;
+ 	else if (SdkError.isInstance(error)) {
+ 		code = SDK_ERROR_CODES[error.code] ?? code;
+ 		detail = `${error.code}: ${error.message}`;
+ 	}
+-	const message = `MCP ${operation} failed: ${detail}`;
++	const message = `MCP ${operation} 失败：${detail}`;
+ 	return redact === void 0 ? new McpToolError(message, code, { cause: error }) : new McpToolError(redact(message), code);
+ }
+ /** Safe authorization failure with no upstream messages or token values (`MCP_AUTHORIZATION_REQUIRED`). */
+ var McpAuthorizationRequired = class extends McpLocalError {
+ 	reason;
+ 	constructor(reason) {
+-		super("MCP OAuth requires authorization: " + reason, "MCP_AUTHORIZATION_REQUIRED");
++		super("MCP OAuth 需要授权：" + reason, "MCP_AUTHORIZATION_REQUIRED");
+ 		this.reason = reason;
+ 	}
+ };
+@@ -138,7 +138,7 @@ function eventStreamRefused(error) {
+ 	return error instanceof SdkHttpError && error.code === SdkErrorCode.ClientHttpFailedToOpenStream;
+ }
+ /** Placeholder written in place of a known secret value. */
+-const REDACTED = "[redacted]";
++const REDACTED = "[已脱敏]";
+ /**
+ * Replace every occurrence of known secret values, longest first so a secret
+ * that contains another is replaced whole.
+@@ -175,7 +175,7 @@ function describeError(error) {
+ 	}
+ 	const head = segments[0];
+ 	if (head === void 0) return String(error);
+-	return head + segments.slice(1).map((segment) => `, cause: ${segment}`).join("");
++	return head + segments.slice(1).map((segment) => `，原因：${segment}`).join("");
+ }
+ //#endregion
+ //#region lib/types/deadline.js
+@@ -278,9 +278,10 @@ var McpGeneration = class {
+ 	* @param timeoutMs - remaining operation budget; undefined leaves the SDK default.
+ 	* @param fetch - optional OAuth request wrapper bound to the active grant.
+ 	* @param authProvider - optional passive OAuth callbacks, tracked through actual settlement.
++	* @param timeoutMessage - optional caller deadline diagnostic.
+ 	* @returns completion of negotiation, or cancellation/deadline rejection.
+ 	*/
+-	connect(config, timeoutMs, fetch, authProvider) {
++	connect(config, timeoutMs, fetch, authProvider, timeoutMessage) {
+ 		this.lifetime.signal.throwIfAborted();
+ 		const transport = this.transport = createTransport(config, fetch, authProvider === void 0 ? void 0 : {
+ 			token: () => this.run(() => authProvider.token()),
+@@ -305,20 +306,21 @@ var McpGeneration = class {
+ 				...timeoutMs === void 0 ? {} : { timeout: Math.max(1, timeoutMs) }
+ 			});
+ 			this.assertOpen();
+-		}, timeoutMs);
++		}, timeoutMs, timeoutMessage);
+ 	}
+ 	/** Reject when this generation was cancelled or its transport reported closure. */
+ 	assertOpen() {
+ 		this.lifetime.signal.throwIfAborted();
+-		if (this.closeObserved) throw new McpLocalError("MCP transport closed", "MCP_CONNECTION_CLOSED");
++		if (this.closeObserved) throw new McpLocalError("MCP 传输已关闭", "MCP_CONNECTION_CLOSED");
+ 	}
+ 	/**
+ 	* Track work through settlement, even when its caller times out or is cancelled.
+ 	* @param operation - work receiving this generation's cancellation signal.
+ 	* @param timeoutMs - optional caller deadline in milliseconds; does not cancel the work.
++	* @param timeoutMessage - optional caller deadline diagnostic.
+ 	* @returns the operation's result, or a cancellation/deadline rejection.
+ 	*/
+-	run(operation, timeoutMs) {
++	run(operation, timeoutMs, timeoutMessage) {
+ 		const signal = this.lifetime.signal;
+ 		const task = Promise.resolve().then(() => {
+ 			signal.throwIfAborted();
+@@ -336,14 +338,14 @@ var McpGeneration = class {
+ 				signal.removeEventListener("abort", abort);
+ 			});
+ 		});
+-		return timeoutMs === void 0 ? interrupted : withDeadline(interrupted, timeoutMs, "MCP operation timed out");
++		return timeoutMs === void 0 ? interrupted : withDeadline(interrupted, timeoutMs, timeoutMessage ?? "MCP 操作超时");
+ 	}
+ 	/**
+ 	* Cancel callers, close the transport, and await owned work within the cleanup budget.
+ 	* @param reason - error that cancelled callers receive; the first close decides it.
+ 	* @returns the shared cleanup result, distinguishing transport closure from cleanup failure.
+ 	*/
+-	close(reason = new McpLocalError("MCP connection closed", "MCP_CONNECTION_CLOSED")) {
++       close(reason = new McpLocalError("MCP 连接已关闭", "MCP_CONNECTION_CLOSED")) {
+ 		return this.closing ??= this.finish(reason);
+ 	}
+ 	async finish(reason) {
+@@ -483,7 +485,7 @@ var McpTemplateBinding = class {
+ 	/**
+ 	* Replace every secret this binding resolved or remembered, including earlier rotations.
+ 	* @param text - diagnostic or upstream text.
+-	* @returns the text with those secrets replaced by `[redacted]`.
++	* @returns the text with those secrets replaced by `[已脱敏]`.
+ 	*/
+ 	redact(text) {
+ 		return redactSecrets(text, this.secrets);
+@@ -558,7 +560,7 @@ var McpTemplateBinding = class {
+ * @module
+ */
+ /** What a request reports when the server refused it for its session and no second attempt returned a result. */
+-const SESSION_EXPIRED_NOT_RUN = "MCP server session expired; this call was not run. A new call may succeed after the client reconnects. State the server kept for the expired session may be lost.";
++const SESSION_EXPIRED_NOT_RUN = "MCP 服务器会话已过期；此次调用未执行。客户端重新连接后，新调用可能会成功。服务器为该过期会话保留的状态可能已丢失。";
+ /**
+ * The server refused a request because it no longer knows the session, so the request did not run
+ * (`MCP_SERVER_UNAVAILABLE`).
+@@ -658,20 +660,20 @@ async function syncTools(client, ctx, opts, previous, eligible = () => true) {
+ 	const outputValidators = new AjvJsonSchemaValidator();
+ 	for (const tool of response.tools) {
+ 		const publicName = publicToolName(opts.serverName, tool.name);
+-		if (definitions.has(publicName)) throw new Error(`mcp-client(${opts.serverName}): server listed tool "${tool.name}" more than once — invalid tool list`);
++		if (definitions.has(publicName)) throw new Error(`mcp-client(${opts.serverName})：服务器多次列出工具“${tool.name}”——工具列表无效`);
+ 		if (publicName === opts.loader?.name) {
+-			ctx.logger.warn(`mcp-client(${opts.serverName}): server tool "${tool.name}" is not offered because its name is the on-demand loader's`);
++                       ctx.logger.warn(`mcp-client(${opts.serverName}): server tool "${tool.name}" is not offered because its name is the on-demand loader's`);
+ 			continue;
+ 		}
+ 		const { outputSchema: _outputSchema, ...callDefinition } = tool;
+ 		const outputCheck = compileOutputCheck(outputValidators, tool);
+ 		const invalidResult = (reason) => {
+-			const message = `Tool "${tool.name}" returned an invalid MCP result: ${reason}`;
++			const message = `工具“${tool.name}”返回了无效的 MCP 结果：${reason}`;
+ 			return new McpToolError(opts.redact === void 0 ? message : opts.redact(message), "MCP_INVALID_RESULT");
+ 		};
+ 		const send = async (args, execution) => {
+-			if (opts.signal.aborted) throw new McpToolError(`mcp-client(${opts.serverName}): server is disconnected`, "MCP_SERVER_UNAVAILABLE");
+-			if (outputCheck !== void 0 && "compileError" in outputCheck) throw invalidResult(`its output schema cannot be compiled: ${outputCheck.compileError}`);
++			if (opts.signal.aborted) throw new McpToolError(`mcp-client(${opts.serverName})：服务器已断开连接`, "MCP_SERVER_UNAVAILABLE");
++			if (outputCheck !== void 0 && "compileError" in outputCheck) throw invalidResult(`其输出 schema 无法编译：${outputCheck.compileError}`);
+ 			let result;
+ 			try {
+ 				result = await client.callTool({
+@@ -685,7 +687,7 @@ async function syncTools(client, ctx, opts, previous, eligible = () => true) {
+ 			} catch (error) {
+ 				execution.signal.throwIfAborted();
+ 				opts.signal.throwIfAborted();
+-				throw opts.recovery?.refusal(error) ?? mcpRequestError(error, `tool "${tool.name}"`, opts.redact);
++				throw opts.recovery?.refusal(error) ?? mcpRequestError(error, `工具“${tool.name}”`, opts.redact);
+ 			}
+ 			if (result.isError !== true) {
+ 				const failure = outputCheck === void 0 ? void 0 : outputCheck.check(result.structuredContent);
+@@ -734,7 +736,7 @@ async function syncTools(client, ctx, opts, previous, eligible = () => true) {
+ 	} catch (error) {
+ 		for (const dispose of disposers.values()) dispose();
+ 		ctx.logger.error(`mcp-client(${opts.serverName}): tool registration failed, no tools registered: ${String(error)}`);
+-		throw new McpToolRegistrationError("MCP tool registration failed", { cause: error });
++		throw new McpToolRegistrationError("MCP 工具注册失败", { cause: error });
+ 	}
+ 	opts.recovery?.publish(sends);
+ 	return disposers;
+@@ -781,12 +783,12 @@ function compileOutputCheck(validators, tool) {
+ 		return { compileError: describeError(error) };
+ 	}
+ 	return { check(structured) {
+-		if (structured === void 0) return "the tool has an output schema but returned no structured content";
++		if (structured === void 0) return "该工具声明了输出 schema，但没有返回结构化内容";
+ 		try {
+ 			const result = validate(structured);
+-			return result.valid ? void 0 : `structured content does not match the output schema: ${result.errorMessage}`;
++			return result.valid ? void 0 : `结构化内容与输出 schema 不匹配：${result.errorMessage}`;
+ 		} catch (error) {
+-			return `structured content could not be validated: ${describeError(error)}`;
++			return `无法验证结构化内容：${describeError(error)}`;
+ 		}
+ 	} };
+ }
+@@ -835,7 +837,7 @@ function createOutput(rawName, structuredSchema) {
+ 				content: {
+ 					type: "array",
+ 					items: {},
+-					description: "MCP content blocks in order. An image block is an Image when the program can read it; otherwise it is the raw MCP block."
++					description: "按顺序排列的 MCP 内容块。当程序可以读取时，图像块为 Image；否则为原始 MCP 块。"
+ 				},
+ 				structuredContent: structuredSchema ?? {}
+ 			},
+@@ -857,10 +859,10 @@ function createOutput(rawName, structuredSchema) {
+ function createExecutor(ctx, options, projections) {
+ 	const { rawName, taskRequired } = options;
+ 	return async (args, exec) => {
+-		if (taskRequired) throw new McpToolError(`Tool "${rawName}" requires task-based execution, which this bridge does not support`, "MCP_UNSUPPORTED_TASK_EXECUTION");
++		if (taskRequired) throw new McpToolError(`工具“${rawName}”需要基于任务的执行，但此桥接不支持该模式`, "MCP_UNSUPPORTED_TASK_EXECUTION");
+ 		const argsObj = typeof args === "object" && args !== null ? args : {};
+ 		const parsed = specTypeSchemas.CallToolResult["~standard"].validate(await options.call(argsObj, exec));
+-		if (parsed.issues !== void 0) throw new McpToolError(`Tool "${rawName}" returned an invalid MCP result: ${parsed.issues.map((issue) => issue.message).join("; ")}`, "MCP_INVALID_RESULT");
++               if (parsed.issues !== void 0) throw new McpToolError(`工具“${rawName}”返回了无效的 MCP 结果：${parsed.issues.map((issue) => issue.message).join("; ")}`, "MCP_INVALID_RESULT");
+ 		const result = parsed.value;
+ 		const content = result.content;
+ 		const text = extractText(content, rawName);
+@@ -902,10 +904,10 @@ function isImageMediaType(value) {
+ }
+ /** Decode one projected image without accepting base64 aliases. */
+ function decodeImage(block) {
+-	if (!isImageMediaType(block.mimeType)) throw new Error("the declared media type is not PNG, JPEG, WebP, or GIF");
+-	if (!CANONICAL_BASE64.test(block.data)) throw new Error("the image data is not canonical base64");
++	if (!isImageMediaType(block.mimeType)) throw new Error("声明的媒体类型不是 PNG、JPEG、WebP 或 GIF");
++	if (!CANONICAL_BASE64.test(block.data)) throw new Error("图像数据不是规范的 base64");
+ 	const data = Buffer.from(block.data, "base64");
+-	if (data.toString("base64") !== block.data) throw new Error("the image data is not canonical base64");
++	if (data.toString("base64") !== block.data) throw new Error("图像数据不是规范的 base64");
+ 	return {
+ 		data,
+ 		mediaType: block.mimeType
+@@ -919,25 +921,25 @@ function decodeImage(block) {
+ */
+ async function resolveImageAdmission(ctx, exec) {
+ 	const attachments = ctx.get("attachments");
+-	if (attachments === void 0) throw new Error("no attachment store is mounted");
++	if (attachments === void 0) throw new Error("未挂载附件存储");
+ 	const routed = exec.agent?.session.requestHeader()?.config;
+ 	const provider = routed?.provider ?? exec.agent?.options.provider;
+ 	const model = routed?.model ?? exec.agent?.options.model;
+ 	const llm = ctx.get("llm");
+-	if (provider === void 0 || model === void 0 || llm === void 0) throw new Error("the current model route could not be resolved");
++	if (provider === void 0 || model === void 0 || llm === void 0) throw new Error("无法解析当前模型路由");
+ 	let info;
+ 	try {
+ 		info = await llm.resolveModelInfo(provider, model, exec.signal);
+ 	} catch {
+-		throw new Error("the current model route could not be verified");
++		throw new Error("无法验证当前模型路由");
+ 	}
+-	if (info.inputModalities === void 0 || !info.inputModalities.includes("image")) throw new Error(`model "${model}" does not declare image input`);
+-	if (exec.signal.aborted) throw new Error("the tool call was canceled before image storage");
++	if (info.inputModalities === void 0 || !info.inputModalities.includes("image")) throw new Error(`模型“${model}”未声明支持图像输入`);
++	if (exec.signal.aborted) throw new Error("工具调用在存储图像之前被取消");
+ 	return attachments;
+ }
+ /** Stable diagnostic text for an image block that was not admitted. */
+ function imageDiagnostic(block, reason) {
+-	return `[image unavailable: ${block.mimeType ?? "unknown media type"}; ${reason}; raw image data remains available to programmatic callers]`;
++	return `[图像不可用：${block.mimeType ?? "未知媒体类型"}；${reason}；原始图像数据仍可供程序化调用方使用]`;
+ }
+ /**
+ * Decode, preflight, and durably save one MCP result's ordered image batch.
+@@ -960,7 +962,7 @@ async function prepareImageProjection(ctx, exec, content, toolName) {
+ 	}
+ 	if (validationErrors.size > 0) return { content: projectContent(content, toolName, (block, index) => ({
+ 		type: "text",
+-		text: imageDiagnostic(block, validationErrors.get(index) ?? "another image in the same result was invalid")
++		text: imageDiagnostic(block, validationErrors.get(index) ?? "同一结果中的另一张图像无效")
+ 	})) };
+ 	let attachments;
+ 	try {
+@@ -983,7 +985,7 @@ async function prepareImageProjection(ctx, exec, content, toolName) {
+ 			attachments: byIndex
+ 		};
+ 	} catch (error) {
+-		const reason = isImageAdmissionError(error) ? `image admission rejected the result: ${error.message}` : "durable image storage rejected the result";
++		const reason = isImageAdmissionError(error) ? `图像准入拒绝了该结果：${error.message}` : "持久化图像存储拒绝了该结果";
+ 		return { content: projectContent(content, toolName, (block) => ({
+ 			type: "text",
+ 			text: imageDiagnostic(block, reason)
+@@ -1007,7 +1009,7 @@ function extractText(mcpContent, toolName) {
+ */
+ function projectContent(mcpContent, toolName, image = (block) => ({
+ 	type: "text",
+-	text: imageDiagnostic(block, "this result was not admitted to durable model context")
++	text: imageDiagnostic(block, "此结果未被准入到持久模型上下文")
+ })) {
+ 	const projected = [];
+ 	const text = [];
+@@ -1020,7 +1022,7 @@ function projectContent(mcpContent, toolName, image = (block) => ({
+ 	};
+ 	for (const [index, value] of mcpContent.entries()) {
+ 		if (!isRecord(value)) {
+-			text.push("[unsupported MCP content block: expected an object]");
++			text.push("[不支持的 MCP 内容块：应为对象]");
+ 			continue;
+ 		}
+ 		const block = value;
+@@ -1033,22 +1035,22 @@ function projectContent(mcpContent, toolName, image = (block) => ({
+ 				projected.push(image(block, index));
+ 				break;
+ 			case "resource_link":
+-				if (block.name === void 0 || block.uri === void 0) text.push("[resource link unavailable: the MCP block is missing its name or URI]");
+-				else text.push(`Resource link: ${block.name} (${block.uri})`);
++				if (block.name === void 0 || block.uri === void 0) text.push("[资源链接不可用：该 MCP 块缺少 name 或 URI]");
++				else text.push(`资源链接：${block.name}（${block.uri}）`);
+ 				break;
+ 			case "audio":
+-				text.push(`[audio result unsupported: ${block.mimeType ?? "unknown media type"}; raw audio data remains available to programmatic callers]`);
++				text.push(`[不支持音频结果：${block.mimeType ?? "未知媒体类型"}；原始音频数据仍可供程序化调用方使用]`);
+ 				break;
+ 			case "resource":
+-				text.push("[embedded resource unsupported; raw resource data remains available to programmatic callers]");
++				text.push("[不支持嵌入资源；原始资源数据仍可供程序化调用方使用]");
+ 				break;
+-			default: text.push(`[unsupported MCP content type: ${block.type}]`);
++			default: text.push(`[不支持的 MCP 内容类型：${block.type}]`);
+ 		}
+ 	}
+ 	flushText();
+ 	return projected.length > 0 ? projected : [{
+ 		type: "text",
+-		text: `(${toolName} returned no model-visible content)`
++		text: `（${toolName} 未返回模型可见内容）`
+ 	}];
+ }
+ //#endregion
+@@ -1093,7 +1095,7 @@ var McpToolLoader = class {
+ 		this.name = publicToolName(serverName, LOADER_RAW_NAME);
+ 		this.tool = defineTool({
+ 			name: this.name,
+-			description: `Add tools from MCP server ${serverName} to your tool list. The system prompt lists them under "On-demand tools from MCP server ${serverName}".`,
++			description: `将 MCP 服务器 ${serverName} 的工具添加到你的工具列表中。系统提示词会在“MCP 服务器 ${serverName} 的按需工具”下列出它们。`,
+ 			guidance: {
+ 				section: `mcp:${serverName}:tools`,
+ 				order: "MCP_SERVERS",
+@@ -1103,7 +1105,7 @@ var McpToolLoader = class {
+ 				type: "array",
+ 				required: true,
+ 				items: { type: "string" },
+-				description: "Tool names exactly as that list shows them."
++				description: "与该列表所示完全一致的工具名称。"
+ 			} },
+ 			output: {
+ 				schema: { type: "string" },
+@@ -1160,8 +1162,8 @@ var McpToolLoader = class {
+ 			return summary === "" ? `- ${name}` : `- ${name}: ${summary}`;
+ 		});
+ 		return [
+-			`### On-demand tools from MCP server ${this.serverName}`,
+-			`These tools are not in your tool list. Before calling one, load it with ${this.name}.`,
++			`### MCP 服务器 ${this.serverName} 的按需工具`,
++			`这些工具不在你的工具列表中。调用其中一个之前，请使用 ${this.name} 加载它。`,
+ 			tools.join("\n")
+ 		].join("\n\n");
+ 	}
+@@ -1174,10 +1176,10 @@ var McpToolLoader = class {
+ 	}
+ 	/** Validate every requested name before registering any in the agent's own scope. */
+ 	load(requested, agent) {
+-		if (agent === void 0) throw new Error(`${this.name} requires an agent`);
+-		if (requested.length === 0) throw new Error(`${this.name} requires at least one tool name`);
++		if (agent === void 0) throw new Error(`${this.name} 需要一个 agent`);
++		if (requested.length === 0) throw new Error(`${this.name} 至少需要一个工具名称`);
+ 		const unknown = requested.filter((name) => !this.offered.has(name));
+-		if (unknown.length > 0) throw new Error(`MCP server ${this.serverName} does not offer ${unknown.map((name) => `"${name}"`).join(", ")}; use names from its on-demand tool list`);
++              if (unknown.length > 0) throw new Error(`MCP 服务器 ${this.serverName} 不提供 ${unknown.map((name) => `"${name}"`).join(", ")}；请使用其按需工具列表中的名称`);
+ 		let loads = this.loads.get(agent);
+ 		if (loads === void 0) {
+ 			loads = {
+@@ -1199,7 +1201,7 @@ var McpToolLoader = class {
+ 			loads.names.add(name);
+ 			loaded.push(definition.name);
+ 		}
+-		return [...loaded.length > 0 ? [`Loaded: ${loaded.join(", ")}.`] : [], ...present.length > 0 ? [`Already loaded: ${present.join(", ")}.`] : []].join("\n");
++		return [...loaded.length > 0 ? [`已加载：${loaded.join(", ")}。`] : [], ...present.length > 0 ? [`已加载过：${present.join(", ")}。`] : []].join("\n");
+ 	}
+ 	/** Register one loaded tool for one agent; a failure drops only that tool for that agent. */
+ 	register(loads, name, definition) {
+@@ -1232,7 +1234,7 @@ const DEFAULT_MAX_INSTRUCTION_BYTES = 32768;
+ * What requests still awaiting an answer report when the client closes a connection whose session the server no
+ * longer knows. A request the server had refused by then reports {@link McpSessionRefused} instead.
+ */
+-const SESSION_EXPIRED = "MCP server session expired; this call returned no result and may not have run. A new call may succeed after the client reconnects. State the server kept for the expired session may be lost.";
++const SESSION_EXPIRED = "MCP 服务器会话已过期；此次调用未返回结果，且可能未执行。客户端重新连接后，新调用可能会成功。服务器为该过期会话保留的状态可能已丢失。";
+ /**
+ * The one explicit resolve step from raw reconnect config to the policy the
+ * supervisor runs. Programmatic construction may bypass Schemastery
+@@ -1354,6 +1356,7 @@ function startConnection(ctx, config, policy, status, oauth) {
+ 		}
+ 		return closureFailure === void 0;
+ 	}
++	let startupSyncs = null;
+ 	function enqueueSync(record) {
+ 		const run = syncChain.then(async () => {
+ 			if (!isCurrent(record)) return;
+@@ -1375,6 +1378,7 @@ function startConnection(ctx, config, policy, status, oauth) {
+ 			});
+ 		});
+ 		syncChain = run.then(() => void 0, () => void 0);
++		if (startupSyncs !== null && record.connectedAt === void 0) startupSyncs.push(run);
+ 		return run;
+ 	}
+ 	function scheduleReconnect(error, connectedAt) {
+@@ -1581,9 +1585,11 @@ function startConnection(ctx, config, policy, status, oauth) {
+ 			}
+ 		}
+ 		try {
++			const startupTimeoutMs = config.startupTimeoutMs ?? 2e4;
+ 			const startedAt = Date.now();
+-			const remaining = () => config.startupTimeoutMs === void 0 ? void 0 : config.startupTimeoutMs - (Date.now() - startedAt);
+-			const next = await record.wire.run((signal) => resolveBinding(signal), remaining());
++			const remaining = () => startupTimeoutMs - (Date.now() - startedAt);
++			const deadlineMessage = (method) => `${label}: ${method} startup deadline exceeded after ${startupTimeoutMs}ms`;
++			const next = await record.wire.run((signal) => resolveBinding(signal), remaining(), deadlineMessage("initialize"));
+ 			const resolved = next.config;
+ 			bindingValue = {
+ 				config: resolved,
+@@ -1593,15 +1599,23 @@ function startConnection(ctx, config, policy, status, oauth) {
+ 			await record.wire.connect(resolved, remaining(), auth?.fetch, auth === void 0 ? void 0 : {
+ 				...auth.authProvider,
+ 				token: async () => binding.remember(await auth.authProvider.token())
+-			});
++			}, deadlineMessage("initialize"));
+ 			if (!isCurrent(record)) return;
+ 			const text = client.getInstructions()?.trimEnd() ?? "";
+-			const instructions = text ? `### MCP server: ${config.serverName}\n\n${text}` : "";
++			const instructions = text ? `### MCP 服务器：${config.serverName}\n\n${text}` : "";
+ 			const maxInstructionBytes = config.maxInstructionBytes ?? 32768;
+ 			if (Buffer.byteLength(instructions) > maxInstructionBytes) throw new McpLocalError(`${label}: server instructions exceed maxInstructionBytes (${maxInstructionBytes})`, "MCP_INSTRUCTIONS_TOO_LARGE");
+-			const sync = enqueueSync(record);
+-			const budget = remaining();
+-			await (budget === void 0 ? sync : withDeadline(sync, budget, `${label}: startup timed out`));
++			startupSyncs = [];
++			let observed;
++			try {
++				do {
++					observed = startupSyncs.length;
++					if (startupSyncs.length === 0) enqueueSync(record);
++					await withDeadline(Promise.all(startupSyncs), Math.max(1, remaining()), deadlineMessage("tools/list"));
++				} while (observed !== startupSyncs.length);
++			} finally {
++				startupSyncs = null;
++			}
+ 			if (!isCurrent(record)) return;
+ 			record.wire.assertOpen();
+ 			serverInstructions = instructions;
+@@ -1616,6 +1630,9 @@ function startConnection(ctx, config, policy, status, oauth) {
+ 		} catch (error) {
+ 			if (current !== record) return;
+ 			current = void 0;
++			// A stalled tools/list can register a partial page before the shared
++			// startup budget rejects. Drop that page before the profile reports ready.
++			clearTools();
+ 			const confirmed = await close(record);
+ 			readiness.resolve({ error: binding.redacting ? new Error(diagnostic(error, "startup")) : error });
+ 			if (disposed || !confirmed) return;
+@@ -1648,7 +1665,7 @@ function startConnection(ctx, config, policy, status, oauth) {
+ 		instructions: () => serverInstructions,
+ 		resources: { async request(request, exec) {
+ 			const record = current;
+-			if (record?.connectedAt === void 0) throw new McpToolError(`${label}: server is disconnected`, "MCP_SERVER_UNAVAILABLE");
++			if (record?.connectedAt === void 0) throw new McpToolError(`${label}：服务器已断开连接`, "MCP_SERVER_UNAVAILABLE");
+ 			try {
+ 				return await record.wire.run(async (signal) => {
+ 					const options = {
+@@ -1744,7 +1761,7 @@ const StdioSchema = z.object({
+ 	env: z.dict(String).default({}),
+ 	cwd: z.string().default(""),
+ 	toolCallTimeoutMs: z.number().default(DEFAULT_TOOL_CALL_TIMEOUT_MS),
+-	startupTimeoutMs: z.number().min(1).max(MAX_TIMER_DELAY_MS),
++	startupTimeoutMs: z.number().min(1).max(MAX_TIMER_DELAY_MS).default(2e4),
+ 	closeTimeoutMs: z.number().min(1).max(MAX_TIMER_DELAY_MS).default(DEFAULT_CLOSE_TIMEOUT_MS),
+ 	expandTemplates: z.boolean().default(false),
+ 	failOnStartupError: z.boolean().default(false),
+@@ -1761,7 +1778,7 @@ const StreamableHttpSchema = z.object({
+ 	url: z.string().required(),
+ 	headers: z.dict(String).default({}),
+ 	toolCallTimeoutMs: z.number().default(DEFAULT_TOOL_CALL_TIMEOUT_MS),
+-	startupTimeoutMs: z.number().min(1).max(MAX_TIMER_DELAY_MS),
++	startupTimeoutMs: z.number().min(1).max(MAX_TIMER_DELAY_MS).default(2e4),
+ 	closeTimeoutMs: z.number().min(1).max(MAX_TIMER_DELAY_MS).default(DEFAULT_CLOSE_TIMEOUT_MS),
+ 	expandTemplates: z.boolean().default(false),
+ 	failOnStartupError: z.boolean().default(false),
+@@ -1796,7 +1813,7 @@ function registerServerContext(ctx, server, connection) {
+ 		inner.mcpResources.register(server, connection.resources);
+ 	});
+ 	ctx.inject(["systemPrompt"], (inner) => {
+-		const superseded = `The earlier instructions supplied by MCP server ${JSON.stringify(server)} no longer apply.`;
++		const superseded = `MCP 服务器 ${JSON.stringify(server)} 之前提供的指令不再适用。`;
+ 		inner.systemPrompt.section({
+ 			name: `mcp:${server}`,
+ 			order: inner.systemPrompt.getSectionOrder("MCP_SERVERS"),
+@@ -2820,6 +2837,8 @@ const Config = z.union([StdioSchema, StreamableHttpSchema]);
+ * @returns startup readiness after connection and initial tool discovery settle.
+ */
+ async function apply(ctx, config) {
++	const startupTimeoutMs = config.startupTimeoutMs ?? 2e4;
++	if (!Number.isFinite(startupTimeoutMs) || startupTimeoutMs < 1 || startupTimeoutMs > MAX_TIMER_DELAY_MS) throw new Error(`mcp-client(${config.serverName}): startupTimeoutMs must be a positive finite number no greater than ${MAX_TIMER_DELAY_MS}`);
+ 	if (hasOAuthWithAuthorizationHeader(config)) throw new Error("MCP OAuth and an Authorization header cannot be configured together");
+ 	const oauth = config.transport === "streamable-http" && config.oauth !== void 0 ? new McpOAuthCredentials(ctx, config.oauth) : void 0;
+ 	const reconnect = resolveReconnectPolicy(config.reconnect, `mcp-client(${config.serverName}): reconnect`);
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/connection.js b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/connection.js
+index 787269a..1fcf15a 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/connection.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/connection.js
+@@ -27,7 +27,7 @@ export const DEFAULT_MAX_INSTRUCTION_BYTES = 32_768;
+  * What requests still awaiting an answer report when the client closes a connection whose session the server no
+  * longer knows. A request the server had refused by then reports {@link McpSessionRefused} instead.
+  */
+-const SESSION_EXPIRED = 'MCP server session expired; this call returned no result and may not have run. A new call may succeed after the client reconnects. State the server kept for the expired session may be lost.';
++const SESSION_EXPIRED = 'MCP 服务器会话已过期；此次调用未返回结果，且可能未执行。客户端重新连接后，新调用可能会成功。服务器为该过期会话保留的状态可能已丢失。';
+ /**
+  * The one explicit resolve step from raw reconnect config to the policy the
+  * supervisor runs. Programmatic construction may bypass Schemastery
+@@ -400,7 +400,7 @@ export function startConnection(ctx, config, policy, status, oauth) {
+             if (!isCurrent(record))
+                 return;
+             const text = client.getInstructions()?.trimEnd() ?? '';
+-            const instructions = text ? `### MCP server: ${config.serverName}\n\n${text}` : '';
++            const instructions = text ? `### MCP 服务器：${config.serverName}\n\n${text}` : '';
+             const maxInstructionBytes = config.maxInstructionBytes ?? DEFAULT_MAX_INSTRUCTION_BYTES;
+             if (Buffer.byteLength(instructions) > maxInstructionBytes)
+                 throw new McpLocalError(`${label}: server instructions exceed maxInstructionBytes (${maxInstructionBytes})`, 'MCP_INSTRUCTIONS_TOO_LARGE');
+@@ -449,7 +449,7 @@ export function startConnection(ctx, config, policy, status, oauth) {
+             async request(request, exec) {
+                 const record = current;
+                 if (record?.connectedAt === undefined)
+-                    throw new McpToolError(`${label}: server is disconnected`, 'MCP_SERVER_UNAVAILABLE');
++                    throw new McpToolError(`${label}：服务器已断开连接`, 'MCP_SERVER_UNAVAILABLE');
+                 try {
+                     return await record.wire.run(async (signal) => {
+                         const options = { signal: AbortSignal.any([signal, exec.signal]), timeout: config.toolCallTimeoutMs };
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/diagnostic.js b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/diagnostic.js
+index 6647930..1ad5cb8 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/diagnostic.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/diagnostic.js
+@@ -95,12 +95,12 @@ export function mcpRequestError(error, operation, redact) {
+     let code = 'MCP_REQUEST_FAILED';
+     let detail = describeError(error);
+     if (ProtocolError.isInstance(error))
+-        detail = `JSON-RPC error ${error.code}: ${error.message}`;
++        detail = `JSON-RPC 错误 ${error.code}：${error.message}`;
+     else if (SdkError.isInstance(error)) {
+         code = SDK_ERROR_CODES[error.code] ?? code;
+         detail = `${error.code}: ${error.message}`;
+     }
+-    const message = `MCP ${operation} failed: ${detail}`;
++    const message = `MCP ${operation} 失败：${detail}`;
+     return redact === undefined
+         ? new McpToolError(message, code, { cause: error })
+         : new McpToolError(redact(message), code);
+@@ -109,7 +109,7 @@ export function mcpRequestError(error, operation, redact) {
+ export class McpAuthorizationRequired extends McpLocalError {
+     reason;
+     constructor(reason) {
+-        super('MCP OAuth requires authorization: ' + reason, 'MCP_AUTHORIZATION_REQUIRED');
++        super('MCP OAuth 需要授权：' + reason, 'MCP_AUTHORIZATION_REQUIRED');
+         this.reason = reason;
+     }
+ }
+@@ -159,13 +159,13 @@ export function eventStreamRefused(error) {
+     return error instanceof SdkHttpError && error.code === SdkErrorCode.ClientHttpFailedToOpenStream;
+ }
+ /** Placeholder written in place of a known secret value. */
+-const REDACTED = '[redacted]';
++const REDACTED = '[已脱敏]';
+ /**
+  * Replace every occurrence of known secret values, longest first so a secret
+  * that contains another is replaced whole.
+  * @param text - diagnostic or upstream text.
+  * @param secrets - non-empty secret values known to the instance.
+- * @returns the text with each occurrence replaced by `[redacted]`.
++ * @returns the text with each occurrence replaced by `[已脱敏]`.
+  */
+ export function redactSecrets(text, secrets) {
+     let out = text;
+@@ -204,6 +204,6 @@ export function describeError(error) {
+     const head = segments[0];
+     if (head === undefined)
+         return String(error);
+-    return head + segments.slice(1).map(segment => `, cause: ${segment}`).join('');
++    return head + segments.slice(1).map(segment => `，原因：${segment}`).join('');
+ }
+ //# sourceMappingURL=diagnostic.js.map
+\ No newline at end of file
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/generation.js b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/generation.js
+index 9685532..a4a227b 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/generation.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/generation.js
+@@ -58,7 +58,7 @@ export class McpGeneration {
+     assertOpen() {
+         this.lifetime.signal.throwIfAborted();
+         if (this.closeObserved)
+-            throw new McpLocalError('MCP transport closed', 'MCP_CONNECTION_CLOSED');
++            throw new McpLocalError('MCP 传输已关闭', 'MCP_CONNECTION_CLOSED');
+     }
+     /**
+      * Track work through settlement, even when its caller times out or is cancelled.
+@@ -81,14 +81,14 @@ export class McpGeneration {
+                 abort();
+             void task.then(resolve, reject).finally(() => { signal.removeEventListener('abort', abort); });
+         });
+-        return timeoutMs === undefined ? interrupted : withDeadline(interrupted, timeoutMs, 'MCP operation timed out');
++        return timeoutMs === undefined ? interrupted : withDeadline(interrupted, timeoutMs, 'MCP 操作超时');
+     }
+     /**
+      * Cancel callers, close the transport, and await owned work within the cleanup budget.
+      * @param reason - error that cancelled callers receive; the first close decides it.
+      * @returns the shared cleanup result, distinguishing transport closure from cleanup failure.
+      */
+-    close(reason = new McpLocalError('MCP connection closed', 'MCP_CONNECTION_CLOSED')) {
++    close(reason = new McpLocalError('MCP 连接已关闭', 'MCP_CONNECTION_CLOSED')) {
+         return this.closing ??= this.finish(reason);
+     }
+     async finish(reason) {
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/index.d.ts b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/index.d.ts
+index 8173ae0..3e1a57b 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/index.d.ts
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/index.d.ts
+@@ -46,7 +46,7 @@ export interface StdioConfig {
+     cwd: string;
+     /** Timeout per tool call or resource request in milliseconds. */
+     toolCallTimeoutMs: number;
+-    /** Optional budget for one connection attempt plus its initial tool sync, in milliseconds. */
++    /** Total connect + all initial tools/list pages per attempt (default 20000ms; finite 1..2147483647). */
+     startupTimeoutMs?: number;
+     /** Budget for transport closure and local cleanup, in milliseconds (default 5000). */
+     closeTimeoutMs: number;
+@@ -81,7 +81,7 @@ export interface StreamableHttpConfig {
+     headers: Record<string, string>;
+     /** Timeout per tool call or resource request in milliseconds. */
+     toolCallTimeoutMs: number;
+-    /** Optional budget for one connection attempt plus its initial tool sync, in milliseconds. */
++    /** Total connect + all initial tools/list pages per attempt (default 20000ms; finite 1..2147483647). */
+     startupTimeoutMs?: number;
+     /** Budget for transport closure and local cleanup, in milliseconds (default 5000). */
+     closeTimeoutMs: number;
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/server-context.js b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/server-context.js
+index 0eeaeb4..1e063cb 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/server-context.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/server-context.js
+@@ -15,7 +15,7 @@ export function registerServerContext(ctx, server, connection) {
+     });
+     ctx.inject(['systemPrompt'], (inner) => {
+         // A connection without instructions yields empty text, so the replacement notice also has to read correctly alone.
+-        const superseded = `The earlier instructions supplied by MCP server ${JSON.stringify(server)} no longer apply.`;
++        const superseded = `MCP 服务器 ${JSON.stringify(server)} 之前提供的指令不再适用。`;
+         inner.systemPrompt.section({
+             name: `mcp:${server}`,
+             order: inner.systemPrompt.getSectionOrder('MCP_SERVERS'),
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/tool-loading.js b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/tool-loading.js
+index ea1f1e1..e819851 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/tool-loading.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/tool-loading.js
+@@ -42,10 +42,10 @@ export class McpToolLoader {
+         this.name = publicToolName(serverName, LOADER_RAW_NAME);
+         this.tool = defineTool({
+             name: this.name,
+-            description: `Add tools from MCP server ${serverName} to your tool list. The system prompt lists them under "On-demand tools from MCP server ${serverName}".`,
++            description: `将 MCP 服务器 ${serverName} 的工具添加到你的工具列表中。系统提示词会在“MCP 服务器 ${serverName} 的按需工具”下列出它们。`,
+             guidance: { section: `mcp:${serverName}:tools`, order: 'MCP_SERVERS', text: () => this.catalog() },
+             parameters: {
+-                tools: { type: 'array', required: true, items: { type: 'string' }, description: 'Tool names exactly as that list shows them.' },
++                tools: { type: 'array', required: true, items: { type: 'string' }, description: '与该列表所示完全一致的工具名称。' },
+             },
+             output: {
+                 schema: { type: 'string' },
+@@ -105,8 +105,8 @@ export class McpToolLoader {
+             return summary === '' ? `- ${name}` : `- ${name}: ${summary}`;
+         });
+         return [
+-            `### On-demand tools from MCP server ${this.serverName}`,
+-            `These tools are not in your tool list. Before calling one, load it with ${this.name}.`,
++            `### MCP 服务器 ${this.serverName} 的按需工具`,
++            `这些工具不在你的工具列表中。调用其中一个之前，请使用 ${this.name} 加载它。`,
+             tools.join('\n'),
+         ].join('\n\n');
+     }
+@@ -121,12 +121,12 @@ export class McpToolLoader {
+     /** Validate every requested name before registering any in the agent's own scope. */
+     load(requested, agent) {
+         if (agent === undefined)
+-            throw new Error(`${this.name} requires an agent`);
++            throw new Error(`${this.name} 需要一个 agent`);
+         if (requested.length === 0)
+-            throw new Error(`${this.name} requires at least one tool name`);
++            throw new Error(`${this.name} 至少需要一个工具名称`);
+         const unknown = requested.filter(name => !this.offered.has(name));
+         if (unknown.length > 0) {
+-            throw new Error(`MCP server ${this.serverName} does not offer ${unknown.map(name => `"${name}"`).join(', ')}; use names from its on-demand tool list`);
++            throw new Error(`MCP 服务器 ${this.serverName} 不提供 ${unknown.map(name => `"${name}"`).join(', ')}；请使用其按需工具列表中的名称`);
+         }
+         let loads = this.loads.get(agent);
+         if (loads === undefined) {
+@@ -147,8 +147,8 @@ export class McpToolLoader {
+             loaded.push(definition.name);
+         }
+         return [
+-            ...loaded.length > 0 ? [`Loaded: ${loaded.join(', ')}.`] : [],
+-            ...present.length > 0 ? [`Already loaded: ${present.join(', ')}.`] : [],
++            ...loaded.length > 0 ? [`已加载：${loaded.join(', ')}。`] : [],
++            ...present.length > 0 ? [`已加载过：${present.join(', ')}。`] : [],
+         ].join('\n');
+     }
+     /** Register one loaded tool for one agent; a failure drops only that tool for that agent. */
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/tools.js b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/tools.js
+index 06bb58c..6a8f499 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/tools.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/tools.js
+@@ -12,7 +12,7 @@ import { isImageAdmissionError } from '@deepseek-ai/dsh-attachment';
+ import { assertSupportedJsonSchema } from '@deepseek-ai/dsh-tools';
+ import { describeError, McpLocalError, mcpRequestError, McpToolError } from './diagnostic.js';
+ /** What a request reports when the server refused it for its session and no second attempt returned a result. */
+-const SESSION_EXPIRED_NOT_RUN = 'MCP server session expired; this call was not run. A new call may succeed after the client reconnects. State the server kept for the expired session may be lost.';
++const SESSION_EXPIRED_NOT_RUN = 'MCP 服务器会话已过期；此次调用未执行。客户端重新连接后，新调用可能会成功。服务器为该过期会话保留的状态可能已丢失。';
+ /**
+  * The server refused a request because it no longer knows the session, so the request did not run
+  * (`MCP_SERVER_UNAVAILABLE`).
+@@ -119,7 +119,7 @@ export async function syncTools(client, ctx, opts, previous, eligible = () => tr
+     for (const tool of response.tools) {
+         const publicName = publicToolName(opts.serverName, tool.name);
+         if (definitions.has(publicName)) {
+-            throw new Error(`mcp-client(${opts.serverName}): server listed tool "${tool.name}" more than once — invalid tool list`);
++            throw new Error(`mcp-client(${opts.serverName})：服务器多次列出工具“${tool.name}”——工具列表无效`);
+         }
+         if (publicName === opts.loader?.name) {
+             ctx.logger.warn(`mcp-client(${opts.serverName}): server tool "${tool.name}" is not offered because its name is the on-demand loader's`);
+@@ -130,16 +130,16 @@ export async function syncTools(client, ctx, opts, previous, eligible = () => tr
+         const { outputSchema: _outputSchema, ...callDefinition } = tool;
+         const outputCheck = compileOutputCheck(outputValidators, tool);
+         const invalidResult = (reason) => {
+-            const message = `Tool "${tool.name}" returned an invalid MCP result: ${reason}`;
++            const message = `工具“${tool.name}”返回了无效的 MCP 结果：${reason}`;
+             return new McpToolError(opts.redact === undefined ? message : opts.redact(message), 'MCP_INVALID_RESULT');
+         };
+         const send = async (args, execution) => {
+             // The generation closed and its tools await re-sync; the SDK would refuse the request unsent.
+             if (opts.signal.aborted) {
+-                throw new McpToolError(`mcp-client(${opts.serverName}): server is disconnected`, 'MCP_SERVER_UNAVAILABLE');
++                throw new McpToolError(`mcp-client(${opts.serverName})：服务器已断开连接`, 'MCP_SERVER_UNAVAILABLE');
+             }
+             if (outputCheck !== undefined && 'compileError' in outputCheck) {
+-                throw invalidResult(`its output schema cannot be compiled: ${outputCheck.compileError}`);
++                throw invalidResult(`其输出 schema 无法编译：${outputCheck.compileError}`);
+             }
+             let result;
+             try {
+@@ -151,7 +151,7 @@ export async function syncTools(client, ctx, opts, previous, eligible = () => tr
+                 // and generation closure are reported as their own reasons instead.
+                 execution.signal.throwIfAborted();
+                 opts.signal.throwIfAborted();
+-                throw opts.recovery?.refusal(error) ?? mcpRequestError(error, `tool "${tool.name}"`, opts.redact);
++                throw opts.recovery?.refusal(error) ?? mcpRequestError(error, `工具“${tool.name}”`, opts.redact);
+             }
+             if (result.isError !== true) {
+                 const failure = outputCheck === undefined ? undefined : outputCheck.check(result.structuredContent);
+@@ -209,7 +209,7 @@ export async function syncTools(client, ctx, opts, previous, eligible = () => tr
+         for (const dispose of disposers.values())
+             dispose();
+         ctx.logger.error(`mcp-client(${opts.serverName}): tool registration failed, no tools registered: ${String(error)}`);
+-        throw new McpToolRegistrationError('MCP tool registration failed', { cause: error });
++        throw new McpToolRegistrationError('MCP 工具注册失败', { cause: error });
+     }
+     opts.recovery?.publish(sends);
+     return disposers;
+@@ -261,13 +261,13 @@ function compileOutputCheck(validators, tool) {
+     return {
+         check(structured) {
+             if (structured === undefined)
+-                return 'the tool has an output schema but returned no structured content';
++                return '该工具声明了输出 schema，但没有返回结构化内容';
+             try {
+                 const result = validate(structured);
+-                return result.valid ? undefined : `structured content does not match the output schema: ${result.errorMessage}`;
++                return result.valid ? undefined : `结构化内容与输出 schema 不匹配：${result.errorMessage}`;
+             }
+             catch (error) {
+-                return `structured content could not be validated: ${describeError(error)}`;
++                return `无法验证结构化内容：${describeError(error)}`;
+             }
+         },
+     };
+@@ -319,7 +319,7 @@ function createOutput(rawName, structuredSchema) {
+         schema: {
+             type: 'object',
+             properties: {
+-                content: { type: 'array', items: {}, description: 'MCP content blocks in order. An image block is an Image when the program can read it; otherwise it is the raw MCP block.' },
++                content: { type: 'array', items: {}, description: '按顺序排列的 MCP 内容块。当程序可以读取时，图像块为 Image；否则为原始 MCP 块。' },
+                 structuredContent: structuredSchema ?? {},
+             },
+             required: structuredSchema === undefined ? ['content'] : ['content', 'structuredContent'],
+@@ -339,7 +339,7 @@ function createExecutor(ctx, options, projections) {
+     const { rawName, taskRequired } = options;
+     return async (args, exec) => {
+         if (taskRequired) {
+-            throw new McpToolError(`Tool "${rawName}" requires task-based execution, which this bridge does not support`, 'MCP_UNSUPPORTED_TASK_EXECUTION');
++            throw new McpToolError(`工具“${rawName}”需要基于任务的执行，但此桥接不支持该模式`, 'MCP_UNSUPPORTED_TASK_EXECUTION');
+         }
+         // The agent loop passes `JSON.parse(model_arguments)` which is usually an
+         // object, but can be any JSON value if the model misbehaves (outputs a bare
+@@ -348,7 +348,7 @@ function createExecutor(ctx, options, projections) {
+         const argsObj = (typeof args === 'object' && args !== null ? args : {});
+         const parsed = specTypeSchemas.CallToolResult['~standard'].validate(await options.call(argsObj, exec));
+         if (parsed.issues !== undefined) {
+-            throw new McpToolError(`Tool "${rawName}" returned an invalid MCP result: ${parsed.issues.map(issue => issue.message).join('; ')}`, 'MCP_INVALID_RESULT');
++            throw new McpToolError(`工具“${rawName}”返回了无效的 MCP 结果：${parsed.issues.map(issue => issue.message).join('; ')}`, 'MCP_INVALID_RESULT');
+         }
+         const result = parsed.value;
+         const content = result.content;
+@@ -392,14 +392,14 @@ function isImageMediaType(value) {
+ /** Decode one projected image without accepting base64 aliases. */
+ function decodeImage(block) {
+     if (!isImageMediaType(block.mimeType)) {
+-        throw new Error('the declared media type is not PNG, JPEG, WebP, or GIF');
++        throw new Error('声明的媒体类型不是 PNG、JPEG、WebP 或 GIF');
+     }
+     if (!CANONICAL_BASE64.test(block.data)) {
+-        throw new Error('the image data is not canonical base64');
++        throw new Error('图像数据不是规范的 base64');
+     }
+     const data = Buffer.from(block.data, 'base64');
+     if (data.toString('base64') !== block.data) {
+-        throw new Error('the image data is not canonical base64');
++        throw new Error('图像数据不是规范的 base64');
+     }
+     return { data, mediaType: block.mimeType };
+ }
+@@ -412,32 +412,32 @@ function decodeImage(block) {
+ async function resolveImageAdmission(ctx, exec) {
+     const attachments = ctx.get('attachments');
+     if (attachments === undefined)
+-        throw new Error('no attachment store is mounted');
++        throw new Error('未挂载附件存储');
+     const routed = exec.agent?.session.requestHeader()?.config;
+     const provider = routed?.provider ?? exec.agent?.options.provider;
+     const model = routed?.model ?? exec.agent?.options.model;
+     const llm = ctx.get('llm');
+     if (provider === undefined || model === undefined || llm === undefined) {
+-        throw new Error('the current model route could not be resolved');
++        throw new Error('无法解析当前模型路由');
+     }
+     let info;
+     try {
+         info = await llm.resolveModelInfo(provider, model, exec.signal);
+     }
+     catch {
+-        throw new Error('the current model route could not be verified');
++        throw new Error('无法验证当前模型路由');
+     }
+     if (info.inputModalities === undefined || !info.inputModalities.includes('image')) {
+-        throw new Error(`model "${model}" does not declare image input`);
++        throw new Error(`模型“${model}”未声明支持图像输入`);
+     }
+     if (exec.signal.aborted)
+-        throw new Error('the tool call was canceled before image storage');
++        throw new Error('工具调用在存储图像之前被取消');
+     return attachments;
+ }
+ /** Stable diagnostic text for an image block that was not admitted. */
+ function imageDiagnostic(block, reason) {
+-    const mediaType = block.mimeType ?? 'unknown media type';
+-    return `[image unavailable: ${mediaType}; ${reason}; raw image data remains available to programmatic callers]`;
++    const mediaType = block.mimeType ?? '未知媒体类型';
++    return `[图像不可用：${mediaType}；${reason}；原始图像数据仍可供程序化调用方使用]`;
+ }
+ /**
+  * Decode, preflight, and durably save one MCP result's ordered image batch.
+@@ -464,7 +464,7 @@ async function prepareImageProjection(ctx, exec, content, toolName) {
+     if (validationErrors.size > 0) {
+         return { content: projectContent(content, toolName, (block, index) => ({
+                 type: 'text',
+-                text: imageDiagnostic(block, validationErrors.get(index) ?? 'another image in the same result was invalid'),
++                text: imageDiagnostic(block, validationErrors.get(index) ?? '同一结果中的另一张图像无效'),
+             })) };
+     }
+     let attachments;
+@@ -489,8 +489,8 @@ async function prepareImageProjection(ctx, exec, content, toolName) {
+     }
+     catch (error) {
+         const reason = isImageAdmissionError(error)
+-            ? `image admission rejected the result: ${error.message}`
+-            : 'durable image storage rejected the result';
++            ? `图像准入拒绝了该结果：${error.message}`
++            : '持久化图像存储拒绝了该结果';
+         return { content: projectContent(content, toolName, block => ({
+                 type: 'text',
+                 text: imageDiagnostic(block, reason),
+@@ -517,7 +517,7 @@ function extractText(mcpContent, toolName) {
+  */
+ function projectContent(mcpContent, toolName, image = block => ({
+     type: 'text',
+-    text: imageDiagnostic(block, 'this result was not admitted to durable model context'),
++    text: imageDiagnostic(block, '此结果未被准入到持久模型上下文'),
+ })) {
+     const projected = [];
+     const text = [];
+@@ -528,7 +528,7 @@ function projectContent(mcpContent, toolName, image = block => ({
+     };
+     for (const [index, value] of mcpContent.entries()) {
+         if (!isRecord(value)) {
+-            text.push('[unsupported MCP content block: expected an object]');
++            text.push('[不支持的 MCP 内容块：应为对象]');
+             continue;
+         }
+         const block = value;
+@@ -543,25 +543,25 @@ function projectContent(mcpContent, toolName, image = block => ({
+                 break;
+             case 'resource_link':
+                 if (block.name === undefined || block.uri === undefined) {
+-                    text.push('[resource link unavailable: the MCP block is missing its name or URI]');
++                    text.push('[资源链接不可用：该 MCP 块缺少 name 或 URI]');
+                 }
+                 else {
+-                    text.push(`Resource link: ${block.name} (${block.uri})`);
++                    text.push(`资源链接：${block.name}（${block.uri}）`);
+                 }
+                 break;
+             case 'audio':
+-                text.push(`[audio result unsupported: ${block.mimeType ?? 'unknown media type'}; raw audio data remains available to programmatic callers]`);
++                text.push(`[不支持音频结果：${block.mimeType ?? '未知媒体类型'}；原始音频数据仍可供程序化调用方使用]`);
+                 break;
+             case 'resource':
+-                text.push('[embedded resource unsupported; raw resource data remains available to programmatic callers]');
++                text.push('[不支持嵌入资源；原始资源数据仍可供程序化调用方使用]');
+                 break;
+             default:
+-                text.push(`[unsupported MCP content type: ${block.type}]`);
++                text.push(`[不支持的 MCP 内容类型：${block.type}]`);
+         }
+     }
+     flushText();
+     return projected.length > 0
+         ? projected
+-        : [{ type: 'text', text: `(${toolName} returned no model-visible content)` }];
++        : [{ type: 'text', text: `（${toolName} 未返回模型可见内容）` }];
+ }
+-//# sourceMappingURL=tools.js.map
+\ No newline at end of file
++//# sourceMappingURL=tools.js.map
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/src/connection.ts b/node_modules/@deepseek-ai/dsh-mcp-client/src/connection.ts
+index 2268305..63cc48d 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/src/connection.ts
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/src/connection.ts
+@@ -52,7 +52,7 @@ export const DEFAULT_MAX_INSTRUCTION_BYTES = 32_768
+  * What requests still awaiting an answer report when the client closes a connection whose session the server no
+  * longer knows. A request the server had refused by then reports {@link McpSessionRefused} instead.
+  */
+-const SESSION_EXPIRED = 'MCP server session expired; this call returned no result and may not have run. A new call may succeed after the client reconnects. State the server kept for the expired session may be lost.'
++const SESSION_EXPIRED = 'MCP 服务器会话已过期；此次调用未返回结果，且可能未执行。客户端重新连接后，新调用可能会成功。服务器为该过期会话保留的状态可能已丢失。'
+ 
+ /** Fully resolved reconnect policy captured at plugin load. */
+ export type ResolvedReconnectPolicy = Readonly<Required<ReconnectConfig>>
+@@ -445,7 +445,7 @@ export function startConnection(
+       })
+       if (!isCurrent(record)) return
+       const text = client.getInstructions()?.trimEnd() ?? ''
+-      const instructions = text ? `### MCP server: ${config.serverName}\n\n${text}` : ''
++      const instructions = text ? `### MCP 服务器：${config.serverName}\n\n${text}` : ''
+       const maxInstructionBytes = config.maxInstructionBytes ?? DEFAULT_MAX_INSTRUCTION_BYTES
+       if (Buffer.byteLength(instructions) > maxInstructionBytes) throw new McpLocalError(`${label}: server instructions exceed maxInstructionBytes (${maxInstructionBytes})`, 'MCP_INSTRUCTIONS_TOO_LARGE')
+       const sync = enqueueSync(record)
+@@ -489,7 +489,7 @@ export function startConnection(
+     resources: {
+       async request(request, exec): Promise<JsonValue> {
+         const record = current
+-        if (record?.connectedAt === undefined) throw new McpToolError(`${label}: server is disconnected`, 'MCP_SERVER_UNAVAILABLE')
++        if (record?.connectedAt === undefined) throw new McpToolError(`${label}：服务器已断开连接`, 'MCP_SERVER_UNAVAILABLE')
+         try {
+           return await record.wire.run(async (signal) => {
+             const options = { signal: AbortSignal.any([signal, exec.signal]), timeout: config.toolCallTimeoutMs }
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/src/diagnostic.ts b/node_modules/@deepseek-ai/dsh-mcp-client/src/diagnostic.ts
+index 2b17f92..49bb727 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/src/diagnostic.ts
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/src/diagnostic.ts
+@@ -115,12 +115,12 @@ export function mcpRequestError(
+   if (error instanceof McpLocalError) return error
+   let code: McpToolErrorCode = 'MCP_REQUEST_FAILED'
+   let detail = describeError(error)
+-  if (ProtocolError.isInstance(error)) detail = `JSON-RPC error ${error.code}: ${error.message}`
++  if (ProtocolError.isInstance(error)) detail = `JSON-RPC 错误 ${error.code}：${error.message}`
+   else if (SdkError.isInstance(error)) {
+     code = SDK_ERROR_CODES[error.code] ?? code
+     detail = `${error.code}: ${error.message}`
+   }
+-  const message = `MCP ${operation} failed: ${detail}`
++  const message = `MCP ${operation} 失败：${detail}`
+   return redact === undefined
+     ? new McpToolError(message, code, { cause: error })
+     : new McpToolError(redact(message), code)
+@@ -129,7 +129,7 @@ export function mcpRequestError(
+ /** Safe authorization failure with no upstream messages or token values (`MCP_AUTHORIZATION_REQUIRED`). */
+ export class McpAuthorizationRequired extends McpLocalError {
+   constructor(readonly reason: McpAuthorizationReason) {
+-    super('MCP OAuth requires authorization: ' + reason, 'MCP_AUTHORIZATION_REQUIRED')
++    super('MCP OAuth 需要授权：' + reason, 'MCP_AUTHORIZATION_REQUIRED')
+   }
+ }
+ 
+@@ -180,7 +180,7 @@ export function eventStreamRefused(error: unknown): boolean {
+ }
+ 
+ /** Placeholder written in place of a known secret value. */
+-const REDACTED = '[redacted]'
++const REDACTED = '[已脱敏]'
+ 
+ /**
+  * Replace every occurrence of known secret values, longest first so a secret
+@@ -224,5 +224,5 @@ export function describeError(error: unknown): string {
+   }
+   const head = segments[0]
+   if (head === undefined) return String(error)
+-  return head + segments.slice(1).map(segment => `, cause: ${segment}`).join('')
++  return head + segments.slice(1).map(segment => `，原因：${segment}`).join('')
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/src/generation.ts b/node_modules/@deepseek-ai/dsh-mcp-client/src/generation.ts
+index 6832bb8..b8bf3df 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/src/generation.ts
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/src/generation.ts
+@@ -62,7 +62,7 @@ export class McpGeneration {
+   /** Reject when this generation was cancelled or its transport reported closure. */
+   assertOpen(): void {
+     this.lifetime.signal.throwIfAborted()
+-    if (this.closeObserved) throw new McpLocalError('MCP transport closed', 'MCP_CONNECTION_CLOSED')
++    if (this.closeObserved) throw new McpLocalError('MCP 传输已关闭', 'MCP_CONNECTION_CLOSED')
+   }
+ 
+   /**
+@@ -85,7 +85,7 @@ export class McpGeneration {
+       if (signal.aborted) abort()
+       void task.then(resolve, reject).finally(() => { signal.removeEventListener('abort', abort) })
+     })
+-    return timeoutMs === undefined ? interrupted : withDeadline(interrupted, timeoutMs, 'MCP operation timed out')
++    return timeoutMs === undefined ? interrupted : withDeadline(interrupted, timeoutMs, 'MCP 操作超时')
+   }
+ 
+   /**
+@@ -93,7 +93,7 @@ export class McpGeneration {
+    * @param reason - error that cancelled callers receive; the first close decides it.
+    * @returns the shared cleanup result, distinguishing transport closure from cleanup failure.
+    */
+-  close(reason: Error = new McpLocalError('MCP connection closed', 'MCP_CONNECTION_CLOSED')): Promise<McpCloseResult> {
++  close(reason: Error = new McpLocalError('MCP 连接已关闭', 'MCP_CONNECTION_CLOSED')): Promise<McpCloseResult> {
+     return this.closing ??= this.finish(reason)
+   }
+ 
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/src/server-context.ts b/node_modules/@deepseek-ai/dsh-mcp-client/src/server-context.ts
+index 93a6b96..ced069f 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/src/server-context.ts
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/src/server-context.ts
+@@ -31,7 +31,7 @@ export function registerServerContext(ctx: Context, server: string, connection:
+   })
+   ctx.inject(['systemPrompt'], (inner) => {
+     // A connection without instructions yields empty text, so the replacement notice also has to read correctly alone.
+-    const superseded = `The earlier instructions supplied by MCP server ${JSON.stringify(server)} no longer apply.`
++    const superseded = `MCP 服务器 ${JSON.stringify(server)} 之前提供的指令不再适用。`
+     inner.systemPrompt.section({
+       name: `mcp:${server}`,
+       order: inner.systemPrompt.getSectionOrder('MCP_SERVERS'),
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/src/tool-loading.ts b/node_modules/@deepseek-ai/dsh-mcp-client/src/tool-loading.ts
+index aedef46..e7bf117 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/src/tool-loading.ts
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/src/tool-loading.ts
+@@ -55,10 +55,10 @@ export class McpToolLoader {
+     this.name = publicToolName(serverName, LOADER_RAW_NAME)
+     this.tool = defineTool({
+       name: this.name,
+-      description: `Add tools from MCP server ${serverName} to your tool list. The system prompt lists them under "On-demand tools from MCP server ${serverName}".`,
++      description: `将 MCP 服务器 ${serverName} 的工具添加到你的工具列表中。系统提示词会在“MCP 服务器 ${serverName} 的按需工具”下列出它们。`,
+       guidance: { section: `mcp:${serverName}:tools`, order: 'MCP_SERVERS', text: () => this.catalog() },
+       parameters: {
+-        tools: { type: 'array', required: true, items: { type: 'string' }, description: 'Tool names exactly as that list shows them.' },
++        tools: { type: 'array', required: true, items: { type: 'string' }, description: '与该列表所示完全一致的工具名称。' },
+       },
+       output: {
+         schema: { type: 'string' },
+@@ -117,8 +117,8 @@ export class McpToolLoader {
+       return summary === '' ? `- ${name}` : `- ${name}: ${summary}`
+     })
+     return [
+-      `### On-demand tools from MCP server ${this.serverName}`,
+-      `These tools are not in your tool list. Before calling one, load it with ${this.name}.`,
++      `### MCP 服务器 ${this.serverName} 的按需工具`,
++      `这些工具不在你的工具列表中。调用其中一个之前，请使用 ${this.name} 加载它。`,
+       tools.join('\n'),
+     ].join('\n\n')
+   }
+@@ -133,11 +133,11 @@ export class McpToolLoader {
+ 
+   /** Validate every requested name before registering any in the agent's own scope. */
+   private load(requested: readonly string[], agent: Agent | undefined): string {
+-    if (agent === undefined) throw new Error(`${this.name} requires an agent`)
+-    if (requested.length === 0) throw new Error(`${this.name} requires at least one tool name`)
++    if (agent === undefined) throw new Error(`${this.name} 需要一个 agent`)
++    if (requested.length === 0) throw new Error(`${this.name} 至少需要一个工具名称`)
+     const unknown = requested.filter(name => !this.offered.has(name))
+     if (unknown.length > 0) {
+-      throw new Error(`MCP server ${this.serverName} does not offer ${unknown.map(name => `"${name}"`).join(', ')}; use names from its on-demand tool list`)
++      throw new Error(`MCP 服务器 ${this.serverName} 不提供 ${unknown.map(name => `"${name}"`).join(', ')}；请使用其按需工具列表中的名称`)
+     }
+     let loads = this.loads.get(agent)
+     if (loads === undefined) {
+@@ -158,8 +158,8 @@ export class McpToolLoader {
+       loaded.push(definition.name)
+     }
+     return [
+-      ...loaded.length > 0 ? [`Loaded: ${loaded.join(', ')}.`] : [],
+-      ...present.length > 0 ? [`Already loaded: ${present.join(', ')}.`] : [],
++      ...loaded.length > 0 ? [`已加载：${loaded.join(', ')}。`] : [],
++      ...present.length > 0 ? [`已加载过：${present.join(', ')}。`] : [],
+     ].join('\n')
+   }
+ 
+diff --git a/node_modules/@deepseek-ai/dsh-mcp-client/src/tools.ts b/node_modules/@deepseek-ai/dsh-mcp-client/src/tools.ts
+index c8f38dd..47f60b3 100644
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/src/tools.ts
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/src/tools.ts
+@@ -52,7 +52,7 @@ export interface ToolBridgeOptions {
+ export type McpToolSend = (args: Record<string, unknown>, execution: ToolExecution) => Promise<unknown>
+ 
+ /** What a request reports when the server refused it for its session and no second attempt returned a result. */
+-const SESSION_EXPIRED_NOT_RUN = 'MCP server session expired; this call was not run. A new call may succeed after the client reconnects. State the server kept for the expired session may be lost.'
++const SESSION_EXPIRED_NOT_RUN = 'MCP 服务器会话已过期；此次调用未执行。客户端重新连接后，新调用可能会成功。服务器为该过期会话保留的状态可能已丢失。'
+ 
+ /**
+  * The server refused a request because it no longer knows the session, so the request did not run
+@@ -201,7 +201,7 @@ export async function syncTools(
+     const publicName = publicToolName(opts.serverName, tool.name)
+     if (definitions.has(publicName)) {
+       throw new Error(
+-        `mcp-client(${opts.serverName}): server listed tool "${tool.name}" more than once — invalid tool list`,
++        `mcp-client(${opts.serverName})：服务器多次列出工具“${tool.name}”——工具列表无效`,
+       )
+     }
+     if (publicName === opts.loader?.name) {
+@@ -213,16 +213,16 @@ export async function syncTools(
+     const { outputSchema: _outputSchema, ...callDefinition } = tool
+     const outputCheck = compileOutputCheck(outputValidators, tool)
+     const invalidResult = (reason: string): McpToolError => {
+-      const message = `Tool "${tool.name}" returned an invalid MCP result: ${reason}`
++      const message = `工具“${tool.name}”返回了无效的 MCP 结果：${reason}`
+       return new McpToolError(opts.redact === undefined ? message : opts.redact(message), 'MCP_INVALID_RESULT')
+     }
+     const send: McpToolSend = async (args, execution) => {
+       // The generation closed and its tools await re-sync; the SDK would refuse the request unsent.
+       if (opts.signal.aborted) {
+-        throw new McpToolError(`mcp-client(${opts.serverName}): server is disconnected`, 'MCP_SERVER_UNAVAILABLE')
++        throw new McpToolError(`mcp-client(${opts.serverName})：服务器已断开连接`, 'MCP_SERVER_UNAVAILABLE')
+       }
+       if (outputCheck !== undefined && 'compileError' in outputCheck) {
+-        throw invalidResult(`its output schema cannot be compiled: ${outputCheck.compileError}`)
++        throw invalidResult(`其输出 schema 无法编译：${outputCheck.compileError}`)
+       }
+       let result: Awaited<ReturnType<Client['callTool']>>
+       try {
+@@ -236,7 +236,7 @@ export async function syncTools(
+         // and generation closure are reported as their own reasons instead.
+         execution.signal.throwIfAborted()
+         opts.signal.throwIfAborted()
+-        throw opts.recovery?.refusal(error) ?? mcpRequestError(error, `tool "${tool.name}"`, opts.redact)
++        throw opts.recovery?.refusal(error) ?? mcpRequestError(error, `工具“${tool.name}”`, opts.redact)
+       }
+       if (result.isError !== true) {
+         const failure = outputCheck === undefined ? undefined : outputCheck.check(result.structuredContent)
+@@ -286,7 +286,7 @@ export async function syncTools(
+     // sees either the full generation or none of it — never a partial set.
+     for (const dispose of disposers.values()) dispose()
+     ctx.logger.error(`mcp-client(${opts.serverName}): tool registration failed, no tools registered: ${String(error)}`)
+-    throw new McpToolRegistrationError('MCP tool registration failed', { cause: error })
++    throw new McpToolRegistrationError('MCP 工具注册失败', { cause: error })
+   }
+   opts.recovery?.publish(sends)
+   return disposers
+@@ -351,12 +351,12 @@ function compileOutputCheck(validators: AjvJsonSchemaValidator, tool: Tool): Out
+   }
+   return {
+     check(structured) {
+-      if (structured === undefined) return 'the tool has an output schema but returned no structured content'
++      if (structured === undefined) return '该工具声明了输出 schema，但没有返回结构化内容'
+       try {
+         const result = validate(structured)
+-        return result.valid ? undefined : `structured content does not match the output schema: ${result.errorMessage}`
++        return result.valid ? undefined : `结构化内容与输出 schema 不匹配：${result.errorMessage}`
+       } catch (error) {
+-        return `structured content could not be validated: ${describeError(error)}`
++        return `无法验证结构化内容：${describeError(error)}`
+       }
+     },
+   }
+@@ -450,7 +450,7 @@ function createOutput(rawName: string, structuredSchema: JsonSchemaNode | undefi
+     schema: {
+       type: 'object',
+       properties: {
+-        content: { type: 'array', items: {}, description: 'MCP content blocks in order. An image block is an Image when the program can read it; otherwise it is the raw MCP block.' },
++        content: { type: 'array', items: {}, description: '按顺序排列的 MCP 内容块。当程序可以读取时，图像块为 Image；否则为原始 MCP 块。' },
+         structuredContent: structuredSchema ?? {},
+       },
+       required: structuredSchema === undefined ? ['content'] : ['content', 'structuredContent'],
+@@ -475,7 +475,7 @@ function createExecutor(
+   const { rawName, taskRequired } = options
+   return async (args: unknown, exec: ToolExecution) => {
+     if (taskRequired) {
+-      throw new McpToolError(`Tool "${rawName}" requires task-based execution, which this bridge does not support`, 'MCP_UNSUPPORTED_TASK_EXECUTION')
++      throw new McpToolError(`工具“${rawName}”需要基于任务的执行，但此桥接不支持该模式`, 'MCP_UNSUPPORTED_TASK_EXECUTION')
+     }
+     // The agent loop passes `JSON.parse(model_arguments)` which is usually an
+     // object, but can be any JSON value if the model misbehaves (outputs a bare
+@@ -484,7 +484,7 @@ function createExecutor(
+     const argsObj = (typeof args === 'object' && args !== null ? args : {}) as Record<string, unknown>
+     const parsed = specTypeSchemas.CallToolResult['~standard'].validate(await options.call(argsObj, exec))
+     if (parsed.issues !== undefined) {
+-      throw new McpToolError(`Tool "${rawName}" returned an invalid MCP result: ${parsed.issues.map(issue => issue.message).join('; ')}`, 'MCP_INVALID_RESULT')
++      throw new McpToolError(`工具“${rawName}”返回了无效的 MCP 结果：${parsed.issues.map(issue => issue.message).join('; ')}`, 'MCP_INVALID_RESULT')
+     }
+     const result = parsed.value
+ 
+@@ -534,14 +534,14 @@ function isImageMediaType(value: string): value is ImageMediaType {
+ /** Decode one projected image without accepting base64 aliases. */
+ function decodeImage(block: ImageContent): SaveImageAttachment {
+   if (!isImageMediaType(block.mimeType)) {
+-    throw new Error('the declared media type is not PNG, JPEG, WebP, or GIF')
++    throw new Error('声明的媒体类型不是 PNG、JPEG、WebP 或 GIF')
+   }
+   if (!CANONICAL_BASE64.test(block.data)) {
+-    throw new Error('the image data is not canonical base64')
++    throw new Error('图像数据不是规范的 base64')
+   }
+   const data = Buffer.from(block.data, 'base64')
+   if (data.toString('base64') !== block.data) {
+-    throw new Error('the image data is not canonical base64')
++    throw new Error('图像数据不是规范的 base64')
+   }
+   return { data, mediaType: block.mimeType }
+ }
+@@ -554,31 +554,31 @@ function decodeImage(block: ImageContent): SaveImageAttachment {
+  */
+ async function resolveImageAdmission(ctx: Context, exec: ToolExecution): Promise<AttachmentStore> {
+   const attachments = ctx.get('attachments')
+-  if (attachments === undefined) throw new Error('no attachment store is mounted')
++  if (attachments === undefined) throw new Error('未挂载附件存储')
+   const routed = exec.agent?.session.requestHeader()?.config
+   const provider = routed?.provider ?? exec.agent?.options.provider
+   const model = routed?.model ?? exec.agent?.options.model
+   const llm = ctx.get('llm')
+   if (provider === undefined || model === undefined || llm === undefined) {
+-    throw new Error('the current model route could not be resolved')
++    throw new Error('无法解析当前模型路由')
+   }
+   let info: Awaited<ReturnType<typeof llm.resolveModelInfo>>
+   try {
+     info = await llm.resolveModelInfo(provider, model, exec.signal)
+   } catch {
+-    throw new Error('the current model route could not be verified')
++    throw new Error('无法验证当前模型路由')
+   }
+   if (info.inputModalities === undefined || !info.inputModalities.includes('image')) {
+-    throw new Error(`model "${model}" does not declare image input`)
++    throw new Error(`模型“${model}”未声明支持图像输入`)
+   }
+-  if (exec.signal.aborted) throw new Error('the tool call was canceled before image storage')
++  if (exec.signal.aborted) throw new Error('工具调用在存储图像之前被取消')
+   return attachments
+ }
+ 
+ /** Stable diagnostic text for an image block that was not admitted. */
+ function imageDiagnostic(block: McpContentBlock, reason: string): string {
+-  const mediaType = block.mimeType ?? 'unknown media type'
+-  return `[image unavailable: ${mediaType}; ${reason}; raw image data remains available to programmatic callers]`
++  const mediaType = block.mimeType ?? '未知媒体类型'
++  return `[图像不可用：${mediaType}；${reason}；原始图像数据仍可供程序化调用方使用]`
+ }
+ 
+ /**
+@@ -611,7 +611,7 @@ async function prepareImageProjection(
+       type: 'text',
+       text: imageDiagnostic(
+         block,
+-        validationErrors.get(index) ?? 'another image in the same result was invalid',
++        validationErrors.get(index) ?? '同一结果中的另一张图像无效',
+       ),
+     })) }
+   }
+@@ -637,8 +637,8 @@ async function prepareImageProjection(
+     }
+   } catch (error: unknown) {
+     const reason = isImageAdmissionError(error)
+-      ? `image admission rejected the result: ${error.message}`
+-      : 'durable image storage rejected the result'
++      ? `图像准入拒绝了该结果：${error.message}`
++      : '持久化图像存储拒绝了该结果'
+     return { content: projectContent(content, toolName, block => ({
+       type: 'text',
+       text: imageDiagnostic(block, reason),
+@@ -670,7 +670,7 @@ function projectContent(
+   toolName: string,
+   image: (block: McpContentBlock, index: number) => ContentBlock = block => ({
+     type: 'text',
+-    text: imageDiagnostic(block, 'this result was not admitted to durable model context'),
++    text: imageDiagnostic(block, '此结果未被准入到持久模型上下文'),
+   }),
+ ): ContentBlock[] {
+   const projected: ContentBlock[] = []
+@@ -682,7 +682,7 @@ function projectContent(
+ 
+   for (const [index, value] of mcpContent.entries()) {
+     if (!isRecord(value)) {
+-      text.push('[unsupported MCP content block: expected an object]')
++      text.push('[不支持的 MCP 内容块：应为对象]')
+       continue
+     }
+     const block = value as unknown as McpContentBlock
+@@ -696,23 +696,23 @@ function projectContent(
+         break
+       case 'resource_link':
+         if (block.name === undefined || block.uri === undefined) {
+-          text.push('[resource link unavailable: the MCP block is missing its name or URI]')
++          text.push('[资源链接不可用：该 MCP 块缺少 name 或 URI]')
+         } else {
+-          text.push(`Resource link: ${block.name} (${block.uri})`)
++          text.push(`资源链接：${block.name}（${block.uri}）`)
+         }
+         break
+       case 'audio':
+-        text.push(`[audio result unsupported: ${block.mimeType ?? 'unknown media type'}; raw audio data remains available to programmatic callers]`)
++        text.push(`[不支持音频结果：${block.mimeType ?? '未知媒体类型'}；原始音频数据仍可供程序化调用方使用]`)
+         break
+       case 'resource':
+-        text.push('[embedded resource unsupported; raw resource data remains available to programmatic callers]')
++        text.push('[不支持嵌入资源；原始资源数据仍可供程序化调用方使用]')
+         break
+       default:
+-        text.push(`[unsupported MCP content type: ${block.type}]`)
++        text.push(`[不支持的 MCP 内容类型：${block.type}]`)
+     }
+   }
+   flushText()
+   return projected.length > 0
+     ? projected
+-    : [{ type: 'text', text: `(${toolName} returned no model-visible content)` }]
++    : [{ type: 'text', text: `（${toolName} 未返回模型可见内容）` }]
+ }

@@ -13,6 +13,19 @@ import { validateJsonSchemaValue } from '@deepseek-ai/dsh-tools'
 const CLI_START_TIMEOUT_MS = 30_000
 let packageRoot, apply, cli
 const cleanups = []
+// Electron-as-node emits sharp's Linux binary warning on stderr even though the CLI itself is quiet.
+const cliStderr = (stderr) => {
+  const lines = stderr.split(/\r?\n/)
+  const kept = []
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].includes('[SharpElectronLinux] Warning:')) {
+      if (lines[i + 1]?.startsWith('(Use `') && lines[i + 1].includes('--trace-warnings')) i++
+      continue
+    }
+    kept.push(lines[i])
+  }
+  return kept.join('\n')
+}
 beforeAll(async () => {
   // Test the generated package that the unified build projected into node_modules.
   packageRoot = path.resolve('node_modules/dsh-ppt')
@@ -287,7 +300,7 @@ describe('PPT validation authoring loop', () => {
       expect(help.stdout).toContain('check')
       const check = spawnSync(process.execPath, [entry, 'check', f.project, '--json'], { encoding: 'utf8', timeout: CLI_START_TIMEOUT_MS })
       expect(check.status).toBe(1)
-      expect(check.stderr).toBe('')
+      expect(cliStderr(check.stderr)).toBe('')
       expect(JSON.parse(check.stdout).issues.filter(i => i.code === 'text-overflow')).toHaveLength(4)
       const render = spawnSync(process.execPath, [entry, 'render', f.project, '-o', path.join(f.workspace, 'failed.pptx'), '--json'], { encoding: 'utf8', timeout: CLI_START_TIMEOUT_MS })
       expect(render.status).toBe(1)

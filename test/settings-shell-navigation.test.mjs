@@ -57,7 +57,8 @@ async function settingsShell() {
       registerFactory(options, component) { if (options.name === 'settings.section.view') sectionView = component; return () => {} }
     },
     effect() {},
-    locale: { bind: () => key => key },
+    reflect: { provide: () => () => {} },
+    locale: { bind: () => key => key, register: () => () => {} },
     get: () => ({}),
     remote: { $host: { isLoopback: false } },
     remoteAccess: { whenAccess: (_name, callback) => callback() },

@@ -141,7 +141,7 @@ describe('PPT instructions follow the session composer button', () => {
           ctx.skills.register({ name, description: name, content: `General ${name}`, source: 'bundled' })
         }
         registerSkillTools({
-          skills: ctx.skills, on: ctx.on.bind(ctx),
+          skills: ctx.skills, on: ctx.on.bind(ctx), get: ctx.get.bind(ctx),
           workingDirectory: { ensure: async () => f.root, host: () => undefined },
           tools: { register: tool => { skillTool = tool }, get: () => skillTool }
         })

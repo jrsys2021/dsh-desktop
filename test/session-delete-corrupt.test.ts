@@ -50,6 +50,7 @@ function createContext(
       listSessions
     },
     get: (name: string) => name === 'sessionPersistence' ? { delete: removePersistedSession } : undefined,
+    effect: () => () => {},
     emit: vi.fn()
   }
   return { ctx, forgetSession, removePersistedSession, listSessions }

@@ -88,10 +88,10 @@ describe('assistant local path links', () => {
     )).toBe(false)
     expect(primitives).toContain('mention.kind === "folder" ? "folder"')
     expect(primitives).toContain('kind?: "file" | "folder"')
-    expect(chat).toContain('options?.revealInFileManager === true')
-    expect(chat).toContain('openWorkspacePath({ path: hostPathForOpen(cwd, workingPath) })')
-    expect(chat).toContain('if (!opened.ok) throw opened.error')
-    expect(chat).toContain('requestOpenFile(fileOpenError.path, fileOpenError.options)')
+    expect(chat).toContain('options?.revealInFileManager===true')
+    expect(chat).toContain('openWorkspacePath({path:hostPathForOpen(workingDirectory,workingPath)})')
+    expect(chat).toContain('if(!opened.ok)throw opened.error')
+    expect(chat).toContain('requestOpenFile(fileOpenError.path,fileOpenError.options)')
     expect(chat).toContain('readonly revealInFileManager?: boolean')
   })
 
@@ -282,9 +282,11 @@ describe('assistant local path links', () => {
       'node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js',
       'utf8'
     )
+    const isExplicitFilePathFn = extractFunction(primitives, 'isExplicitFilePath')
     const parseFileLinkFn = extractFunction(primitives, 'parseFileLink')
+    expect(isExplicitFilePathFn).toBeDefined()
     expect(parseFileLinkFn).toBeDefined()
-    const parseFileLink = new Function(`${parseFileLinkFn}\nreturn parseFileLink`)() as (
+    const parseFileLink = new Function(`${isExplicitFilePathFn}\n${parseFileLinkFn}\nreturn parseFileLink`)() as (
       value: string
     ) => { path: string; line?: number } | undefined
 

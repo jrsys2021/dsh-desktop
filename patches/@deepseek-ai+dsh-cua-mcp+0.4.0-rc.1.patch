@@ -1,0 +1,110 @@
+diff --git a/node_modules/@deepseek-ai/dsh-cua-mcp/lib/index.js b/node_modules/@deepseek-ai/dsh-cua-mcp/lib/index.js
+index f03691f..b9fdea2 100644
+--- a/node_modules/@deepseek-ai/dsh-cua-mcp/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-cua-mcp/lib/index.js
+@@ -152,7 +152,7 @@ function isEscalationField(field) {
+ }
+ /** MCP presentation of the program tool; its name, description, and schema come from the registration. */
+ const PROGRAM_TOOL_PRESENTATION = {
+-	title: "Computer use program",
++	title: "计算机操作程序",
+ 	annotations: {
+ 		readOnlyHint: false,
+ 		destructiveHint: true,
+@@ -166,8 +166,8 @@ const PROGRAM_TOOL_PRESENTATION = {
+ */
+ const REFERENCE_TOOL = {
+ 	name: "cua_get_api_reference",
+-	title: "Computer use API reference",
+-	description: "Return the complete `cua` API reference that every cua_run_code program must follow: methods, signatures, and operating rules. Call it before the first cua_run_code program of a conversation, and again whenever the reference is no longer in your context or a program fails on an unknown `cua` method. It only reads: nothing on the desktop or in the program environment changes.",
++	title: "计算机操作 API 参考",
++	description: "返回所有 cua_run_code 程序都必须遵循的完整 `cua` API 参考：方法、签名和操作规则。请在对话中运行第一个 cua_run_code 程序前调用，并在参考内容不在上下文中或程序因未知 `cua` 方法而失败时再次调用。它只读取内容：桌面和程序环境均不会发生变化。",
+ 	inputSchema: {
+ 		type: "object",
+ 		properties: {}
+@@ -182,8 +182,8 @@ const REFERENCE_TOOL = {
+ /** The host-level reset is not a DSH tool, so its definition lives here. */
+ const RESET_TOOL = {
+ 	name: "cua_reset",
+-	title: "Reset computer use program state",
+-	description: "Discard the program environment of this connection: every variable, import, and application or window object held by earlier cua_run_code calls. A running cua_run_code program is cancelled. Application access grants and the desktop applications themselves are unaffected; the next cua_run_code call starts a fresh environment. Use it when the environment has become unusable or its retained state must not carry into the next task.",
++	title: "重置计算机操作程序状态",
++	description: "丢弃此连接的程序的运行环境：此前 cua_run_code 调用持有的每个变量、导入以及应用或窗口对象。正在运行的 cua_run_code 程序会被取消。应用访问授权和桌面应用本身不受影响；下一次 cua_run_code 调用会启动全新环境。当环境不可用或其保留状态不应带入下一任务时使用。",
+ 	inputSchema: {
+ 		type: "object",
+ 		properties: {}
+@@ -195,8 +195,8 @@ const RESET_TOOL = {
+ 		openWorldHint: false
+ 	}
+ };
+-const INSTRUCTIONS = "DeepSeek Harness Computer Use: observe and operate desktop applications on this machine. Start every conversation by calling cua_get_api_reference: it returns the complete cua API reference, and programs written without it guess the API wrong. Then call cua_run_code with a TypeScript program that uses the global cua object; program state persists across calls on this connection. A call may ask the user for access to an application or control of the system mouse and keyboard. Call cua_reset to discard program state.";
+-const NO_PROVIDER = "Computer Use is not available on this Host: the cua-mcp profile has no active CUA provider. Providers exist for macOS and native Windows; on those Hosts the server's stderr names why the provider did not start.";
++const INSTRUCTIONS = "DeepSeek Harness Computer Use：观察并操作本机桌面应用。每次对话开始时请先调用 cua_get_api_reference：它返回完整的 cua API 参考，未读取就编写的程序会错误猜测 API。然后调用 cua_run_code，传入使用全局 cua 对象的 TypeScript 程序；程序状态会在此连接的调用间保留。调用在继续前可能会请求用户允许访问应用或控制系统的鼠标和键盘。调用 cua_reset 丢弃程序状态。";
++const NO_PROVIDER = "此宿主上 Computer Use 不可用：cua-mcp 配置没有活动的 CUA 提供方。macOS 和原生 Windows 有提供方；在这些宿主上，服务器 stderr 会说明提供方未启动的原因。";
+ function text(value) {
+ 	return { content: [{
+ 		type: "text",
+diff --git a/node_modules/@deepseek-ai/dsh-cua-mcp/src/server.ts b/node_modules/@deepseek-ai/dsh-cua-mcp/src/server.ts
+index 5882603..f3d86b1 100644
+--- a/node_modules/@deepseek-ai/dsh-cua-mcp/src/server.ts
++++ b/node_modules/@deepseek-ai/dsh-cua-mcp/src/server.ts
+@@ -60,7 +60,7 @@ function isEscalationField(field: string): field is typeof ESCALATION_FIELDS[num
+ 
+ /** MCP presentation of the program tool; its name, description, and schema come from the registration. */
+ const PROGRAM_TOOL_PRESENTATION = {
+-  title: 'Computer use program',
++  title: '计算机操作程序',
+   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+ } as const
+ 
+@@ -70,11 +70,10 @@ const PROGRAM_TOOL_PRESENTATION = {
+  */
+ const REFERENCE_TOOL: Tool = {
+   name: 'cua_get_api_reference',
+-  title: 'Computer use API reference',
+-  description: 'Return the complete `cua` API reference that every cua_run_code program must follow: methods, signatures, '
+-    + 'and operating rules. Call it before the first cua_run_code program of a conversation, and again whenever the reference '
+-    + 'is no longer in your context or a program fails on an unknown `cua` method. It only reads: nothing on the desktop or '
+-    + 'in the program environment changes.',
++  title: '计算机操作 API 参考',
++  description: '返回所有 cua_run_code 程序都必须遵循的完整 `cua` API 参考：方法、签名和操作规则。'
++    + '请在对话中运行第一个 cua_run_code 程序前调用，并在参考内容不在上下文中或程序因未知 `cua` 方法而失败时再次调用。'
++    + '它只读取内容：桌面和程序环境均不会发生变化。',
+   inputSchema: { type: 'object', properties: {} },
+   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+ }
+@@ -82,24 +81,22 @@ const REFERENCE_TOOL: Tool = {
+ /** The host-level reset is not a DSH tool, so its definition lives here. */
+ const RESET_TOOL: Tool = {
+   name: 'cua_reset',
+-  title: 'Reset computer use program state',
+-  description: 'Discard the program environment of this connection: every variable, import, and application or '
+-    + 'window object held by earlier cua_run_code calls. A running cua_run_code program is cancelled. Application access '
+-    + 'grants and the desktop applications themselves are unaffected; the next cua_run_code call starts a fresh environment. '
+-    + 'Use it when the environment has become unusable or its retained state must not carry into the next task.',
++  title: '重置计算机操作程序状态',
++  description: '丢弃此连接的程序的运行环境：此前 cua_run_code 调用持有的每个变量、导入以及应用或窗口对象。'
++    + '正在运行的 cua_run_code 程序会被取消。应用访问授权和桌面应用本身不受影响；下一次 cua_run_code 调用会启动全新环境。'
++    + '当环境不可用或其保留状态不应带入下一任务时使用。',
+   inputSchema: { type: 'object', properties: {} },
+   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+ }
+ 
+-const INSTRUCTIONS = 'DeepSeek Harness Computer Use: observe and operate desktop applications on this machine. '
+-  + 'Start every conversation by calling cua_get_api_reference: it returns the complete cua API reference, and programs '
+-  + 'written without it guess the API wrong. Then call cua_run_code with a TypeScript program that uses the global cua '
+-  + 'object; program state persists across calls on this connection. A call may ask the user for access to an application '
+-  + 'or control of the system mouse and keyboard. Call cua_reset to discard program state.'
++const INSTRUCTIONS = 'DeepSeek Harness Computer Use：观察并操作本机桌面应用。'
++  + '每次对话开始时请先调用 cua_get_api_reference：它返回完整的 cua API 参考，未读取就编写的程序会错误猜测 API。'
++  + '然后调用 cua_run_code，传入使用全局 cua 对象的 TypeScript 程序；程序状态会在此连接的调用间保留。'
++  + '调用在继续前可能会请求用户允许访问应用或控制系统的鼠标和键盘。调用 cua_reset 丢弃程序状态。'
+ 
+ 
+-const NO_PROVIDER = 'Computer Use is not available on this Host: the cua-mcp profile has no active CUA provider. '
+-  + 'Providers exist for macOS and native Windows; on those Hosts the server\'s stderr names why the provider did not start.'
++const NO_PROVIDER = '此宿主上 Computer Use 不可用：cua-mcp 配置没有活动的 CUA 提供方。'
++  + 'macOS 和原生 Windows 有提供方；在这些宿主上，服务器 stderr 会说明提供方未启动的原因。'
+ 
+ function text(value: string): CallToolResult {
+   return { content: [{ type: 'text', text: value }] }

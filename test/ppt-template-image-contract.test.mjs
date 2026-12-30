@@ -1,3 +1,4 @@
+import './helpers/sharp-wasm.mjs';
 import { describe, expect, it } from 'vitest';
 import PptxGenJS from 'pptxgenjs';
 import sharp from 'sharp';

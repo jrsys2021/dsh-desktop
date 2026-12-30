@@ -42,7 +42,8 @@ async function helpers() {
   const functions = ['encodeSegment', 'encodePath', 'sessionFileAddress', 'isWindowsStylePath', 'isAbsoluteWorkspacePath', 'fileAddressFor']
     .map(name => bundledFunction(chat, name)).join('\n')
   return new Function('const FILE_ADDRESS_PREFIX = "dsh-resource://file/";\n' + functions + '\n'
-    + bundledFunction(preview, 'isDriveSegment') + '\n' + bundledFunction(preview, 'parseFileAddress')
+    + bundledFunction(preview, 'isDriveSegment') + '\n' + bundledFunction(preview, 'parseHostQuery') + '\n'
+    + bundledFunction(preview, 'parseFileAddress')
     + '\nreturn { fileAddressFor, parseFileAddress };')()
 }
 
@@ -71,6 +72,12 @@ describe('file preview after changing Agent working directory', () => {
       .toEqual({ scope: 'session', sessionId: 'a/session', path: 'artifacts/models.json' })
     expect(parseFileAddress(fileAddressFor('session', '/repo', '../sibling/file.json')).path)
       .toBe('../sibling/file.json')
+  })
+
+  it('preserves the host query used by the installed file preview API', async () => {
+    const { fileAddressFor, parseFileAddress } = await helpers()
+    expect(parseFileAddress(fileAddressFor('session-a', '/repo', '/other/report.json', 'build host')))
+      .toEqual({ scope: 'session', sessionId: 'session-a', path: '/other/report.json', hostId: 'build host' })
   })
 
   it.each([

@@ -53,6 +53,7 @@ describe('session deletion transaction', () => {
         return { session: { origin: 'user' } }
       }) },
       get: (name: string) => name === 'sessionPersistence' ? { delete: removePersistedSession } : undefined,
+      effect: () => () => {},
       emit: vi.fn()
     }, {
       disposeOwned: vi.fn(async () => false)

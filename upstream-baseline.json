@@ -1,7 +1,7 @@
 {
   "repository": "deepseek-ai/deepseek-harness",
-  "commit": "42235f1263a2e7bd2e07617d27f498dcbb77a261",
-  "dshVersion": "0.3.0-rc.5",
+  "commit": "a27af8b2726eccfcbdbffc1c79b5100248bb81bc",
+  "dshVersion": "0.4.0-rc.1",
   "modules": [
     {
       "path": "src/main/shell/app.ts",
@@ -21,7 +21,8 @@
         "Host 离开就绪后清掉启动注入和认证 Cookie；boot 只返回仍处于就绪的那一次，失败的刷新不交回上一次",
         "启动 Host 前读取 POSIX 登录 shell 环境；Windows 使用继承的注册表环境，不读 PowerShell profile",
         "账号视图接收真实运行平台；Linux 不冒充 macOS，也不启用未支持的上游账号页面协议",
-        "Linux 与 Windows 复用隐藏标题栏、原生窗口按钮 overlay 及应用/编辑菜单；托盘仍仅 Windows 启用",
+        "Linux 与 Windows 复用隐藏标题栏、原生窗口按钮 overlay 及应用/编辑菜单；托盘仍仅 Windows 启用，不接入上游新的 Linux 原生标题栏、系统托盘、AppImage 桌面项登记和 CLI 命令管理",
+        "不接入官方凭据文档恢复对话框，致命失败仍走现有 fatal-report 与恢复页；Host 不发送 credentialsDocument 标记",
         "认证成功后清掉同一主机名上旧端口留下的 dsh-auth-* Cookie",
         "macOS 编辑菜单把粘贴并匹配样式绑到 Shift+Command+V，并保留 Option+Shift+Command+V 隐藏别名"
       ]
@@ -97,7 +98,8 @@
         "响应壳的 file-drag-resource，用会话文件系统授权本地文件",
         "DSH_DESKTOP_PATCH_FILE 指向的补丁会附加到 runProfile",
         "不注册旧壳的 @deepseek-ai host fallback；缺少宿主 peer 保留原始模块错误",
-        "连接认证使用 Host 握手 secret，不在 URL 携带 token"
+        "连接认证使用 Host 握手 secret，不在 URL 携带 token",
+        "不发送官方凭据文档恢复界面使用的 credentialsDocument，启动失败消息仍经 formatFatalMessage 整理"
       ]
     },
     {
@@ -118,7 +120,7 @@
     {
       "path": "src/host/file-drag.ts",
       "upstream": ["apps/desktop-host/src/file-drag.ts"],
-      "divergences": ["会话地址解析经过 src/host/upstream-api.ts"]
+      "divergences": ["会话地址解析、绝对路径和本机宿主判断经过 src/host/upstream-api.ts"]
     },
     {
       "path": "src/main/shell/file-drag.ts",
@@ -203,6 +205,10 @@
     "apps/desktop/src/duration-env.ts",
     "apps/desktop/src/fatal-recovery.ts",
     "apps/desktop/src/file-actions.ts",
+    "apps/desktop/src/linux-appimage-entry.ts",
+    "apps/desktop/src/linux-caption.ts",
+    "apps/desktop/src/linux-command.ts",
+    "apps/desktop/src/linux-tray.ts",
     "apps/desktop/src/locale-cache.ts",
     "apps/desktop/src/locale.ts",
     "apps/desktop/src/mandatory-update-ipc.ts",
@@ -213,6 +219,7 @@
     "apps/desktop/src/platform-ipc.ts",
     "apps/desktop/src/policy-test-auth.ts",
     "apps/desktop/src/preload-browser.ts",
+    "apps/desktop/src/preload-caption.ts",
     "apps/desktop/src/preload-mandatory-overlay.ts",
     "apps/desktop/src/preload-mandatory.ts",
     "apps/desktop/src/preload-menu.ts",

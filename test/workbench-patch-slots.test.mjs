@@ -176,7 +176,7 @@ describe('0.2.2 workbench patch slots', () => {
 
   it('keeps the native conversation as fallback for the workbench frame', async () => {
     const source = await readFile(conversationPath, 'utf8')
-    expect(source).toContain('return renderSlot("desktop.workbench.frame", { conversation }, { fallback: conversation });')
-    expect(source).toContain('"desktop.workbench.frame": { kind: "single", scope: "root" }')
+    expect(source).toContain('return renderSlot("desktop.workbench.frame",{conversation},{fallback:conversation})')
+    expect(source).toContain('"desktop.workbench.frame":{kind:"single",scope:"root"}')
   })
 })

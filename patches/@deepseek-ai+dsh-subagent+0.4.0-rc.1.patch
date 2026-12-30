@@ -1,0 +1,195 @@
+diff --git a/node_modules/@deepseek-ai/dsh-subagent/lib/index.js b/node_modules/@deepseek-ai/dsh-subagent/lib/index.js
+index a633aa2..d4c4d56 100644
+--- a/node_modules/@deepseek-ai/dsh-subagent/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-subagent/lib/index.js
+@@ -316,7 +316,7 @@ function childSessionMeta(parent, childDepth, selectedPreset) {
+ * runtime-context contribution rather than a system-prompt section, so the
+ * deployment's system prompt stays uniform across parents and children.
+ */
+-const SUBAGENT_DELEGATION_CONTEXT = "You are a delegated subagent: your permission scope was fixed when you were started and cannot be widened from inside this session — operations that require approval are rejected automatically. When the task needs access beyond that scope, do not retry the denied operation; state the limitation in your reply so the delegating agent can handle it. Messages from other agents begin with \"Agent <name> sent a message:\". Other user messages come from the human user, who reads this conversation directly. You can still message other agents to coordinate, but answer the human user in your reply.";
++const SUBAGENT_DELEGATION_CONTEXT = "你是一个被委派的子智能体：你的权限范围在启动时已固定，无法在本会话内扩大——需要审批的操作会被自动拒绝。当任务需要超出该范围的访问时，不要重试被拒绝的操作；请在回复中说明这一限制，以便委派你的智能体处理。其他智能体发送的消息以 \"智能体 <name> 发送了一条消息：\" 开头。其他用户消息直接来自人类用户，他们会直接阅读本对话。你仍然可以给其他智能体发消息进行协调，但在回复中要回答人类用户。";
+ /**
+ * Compose a child before publication and restore historical descriptor overrides.
+ * Explicit selection mounts the named preset. Omission joins a supplied creator's
+@@ -457,7 +457,7 @@ function createAgentMessage(sender, senderName, content) {
+ 	return createUserMessage({
+ 		content: [{
+ 			type: "text",
+-			text: `Agent ${senderName} sent a message: `
++			text: `智能体 ${senderName} 发送了一条消息：`
+ 		}, ...content],
+ 		source: agentMessageSource(sender)
+ 	});
+@@ -470,7 +470,7 @@ function createAgentMessage(sender, senderName, content) {
+ function withResultDeliveryGuidance(prompt) {
+ 	return [...prompt, {
+ 		type: "text",
+-		text: "Your final answer is delivered automatically if your parent is still online. Include the result and relevant evidence in that answer; the parent does not receive your full transcript, tool output, or reasoning. If your last action is a message to your parent, the completion notice omits your final answer; include the result and relevant evidence in that message."
++		text: "如果你的父智能体仍在线，你的最终答复会被自动送达。请在该答复中包含结果和相关证据；父智能体不会收到你的完整对话记录、工具输出或推理过程。如果你最后的操作是向父智能体发送消息，完成通知会省略你的最终答复；请在该消息中包含结果和相关证据。"
+ 	}];
+ }
+ /**
+@@ -482,17 +482,17 @@ function withResultDeliveryGuidance(prompt) {
+ * @returns the model-facing opening line of the settlement notice.
+ */
+ function settlementSummary(childName, stopReason, continuable) {
+-	const subject = `Background subagent ${childName}`;
++	const subject = `后台子智能体 ${childName}`;
+ 	switch (stopReason) {
+-		case "completed": return continuable ? `${subject} finished and will do no further work unless you send it more.` : `${subject} finished. It cannot receive follow-up messages.`;
+-		case "aborted": return `${subject} was stopped before it finished.`;
+-		case "max-tokens": return `${subject} ran out of room before it finished.`;
+-		case "refusal": return `${subject} declined the task.`;
+-		case "error": return `${subject} failed before it finished.`;
++		case "completed": return continuable ? `${subject} 已完成；除非你再发消息给它，否则它不会继续工作。` : `${subject} 已完成，无法接收后续消息。`;
++		case "aborted": return `${subject} 在完成前已被停止。`;
++		case "max-tokens": return `${subject} 在完成前上下文空间已耗尽。`;
++		case "refusal": return `${subject} 拒绝了这个任务。`;
++		case "error": return `${subject} 在完成前失败了。`;
+ 		/* v8 ignore next 4 -- `SubagentResult['stopReason']` is merge-extensible, so this arm
+ 		* needs a backend that adds a variant; an unnameable ending is reported as unfinished
+ 		* rather than silently as success. */
+-		default: return `${subject} ended abnormally (${String(stopReason)}) before it finished.`;
++		default: return `${subject} 在完成前异常结束（${String(stopReason)}）。`;
+ 	}
+ }
+ /**
+@@ -516,13 +516,13 @@ function createSettlementMessage(childId, childName, terminal, continuable = tru
+ 			},
+ 			...omitClosingText ? [{
+ 				type: "text",
+-				text: "It sent you a message just before finishing, so its closing message is omitted."
++				text: "它在完成前刚给你发过消息，因此此处省略其收尾消息。"
+ 			}] : closingText.length === 0 ? [{
+ 				type: "text",
+-				text: "It left no closing message."
++				text: "它没有留下收尾消息。"
+ 			}] : [{
+ 				type: "text",
+-				text: "Its closing message:"
++				text: "它的收尾消息："
+ 			}, ...closingText],
+ 			...terminal.diagnostic !== void 0 ? [{
+ 				type: "text",
+diff --git a/node_modules/@deepseek-ai/dsh-subagent/lib/types/child-agent.js b/node_modules/@deepseek-ai/dsh-subagent/lib/types/child-agent.js
+index 5cedf1a..da0df3d 100644
+--- a/node_modules/@deepseek-ai/dsh-subagent/lib/types/child-agent.js
++++ b/node_modules/@deepseek-ai/dsh-subagent/lib/types/child-agent.js
+@@ -93,12 +93,11 @@ export function childSessionMeta(parent, childDepth, selectedPreset) {
+  * runtime-context contribution rather than a system-prompt section, so the
+  * deployment's system prompt stays uniform across parents and children.
+  */
+-export const SUBAGENT_DELEGATION_CONTEXT = 'You are a delegated subagent: your permission scope was fixed when you were started and cannot be '
+-    + 'widened from inside this session — operations that require approval are rejected automatically. '
+-    + 'When the task needs access beyond that scope, do not retry the denied operation; state the '
+-    + 'limitation in your reply so the delegating agent can handle it. Messages from other agents begin with '
+-    + '"Agent <name> sent a message:". Other user messages come from the human user, who reads this conversation '
+-    + 'directly. You can still message other agents to coordinate, but answer the human user in your reply.';
++export const SUBAGENT_DELEGATION_CONTEXT = '你是一个被委派的子智能体：你的权限范围在启动时已固定，无法在本会话内扩大——需要审批的操作会被自动拒绝。'
++    + '当任务需要超出该范围的访问时，不要重试被拒绝的操作；请在回复中说明这一限制，以便委派你的智能体处理。'
++    + '其他智能体发送的消息以 "智能体 <name> 发送了一条消息：" 开头。'
++    + '其他用户消息直接来自人类用户，他们会直接阅读本对话。'
++    + '你仍然可以给其他智能体发消息进行协调，但在回复中要回答人类用户。';
+ /**
+  * Compose a child before publication and restore historical descriptor overrides.
+  * Explicit selection mounts the named preset. Omission joins a supplied creator's
+diff --git a/node_modules/@deepseek-ai/dsh-subagent/src/child-agent.ts b/node_modules/@deepseek-ai/dsh-subagent/src/child-agent.ts
+index 7146341..9d42471 100644
+--- a/node_modules/@deepseek-ai/dsh-subagent/src/child-agent.ts
++++ b/node_modules/@deepseek-ai/dsh-subagent/src/child-agent.ts
+@@ -137,12 +137,11 @@ export interface ChildComposition {
+  * deployment's system prompt stays uniform across parents and children.
+  */
+ export const SUBAGENT_DELEGATION_CONTEXT
+-  = 'You are a delegated subagent: your permission scope was fixed when you were started and cannot be '
+-    + 'widened from inside this session — operations that require approval are rejected automatically. '
+-    + 'When the task needs access beyond that scope, do not retry the denied operation; state the '
+-    + 'limitation in your reply so the delegating agent can handle it. Messages from other agents begin with '
+-    + '"Agent <name> sent a message:". Other user messages come from the human user, who reads this conversation '
+-    + 'directly. You can still message other agents to coordinate, but answer the human user in your reply.'
++  = '你是一个被委派的子智能体：你的权限范围在启动时已固定，无法在本会话内扩大——需要审批的操作会被自动拒绝。'
++    + '当任务需要超出该范围的访问时，不要重试被拒绝的操作；请在回复中说明这一限制，以便委派你的智能体处理。'
++    + '其他智能体发送的消息以 "智能体 <name> 发送了一条消息：" 开头。'
++    + '其他用户消息直接来自人类用户，他们会直接阅读本对话。'
++    + '你仍然可以给其他智能体发消息进行协调，但在回复中要回答人类用户。'
+ 
+ /**
+  * Compose a child before publication and restore historical descriptor overrides.
+diff --git a/node_modules/@deepseek-ai/dsh-subagent/src/continuation-messages.ts b/node_modules/@deepseek-ai/dsh-subagent/src/continuation-messages.ts
+index 59329b0..072d8c4 100644
+--- a/node_modules/@deepseek-ai/dsh-subagent/src/continuation-messages.ts
++++ b/node_modules/@deepseek-ai/dsh-subagent/src/continuation-messages.ts
+@@ -68,7 +68,7 @@ export function createAgentMessage(
+ ): ReturnType<typeof createUserMessage> {
+   return createUserMessage({
+     content: [
+-      { type: 'text' as const, text: `Agent ${senderName} sent a message: ` },
++      { type: 'text' as const, text: `智能体 ${senderName} 发送了一条消息：` },
+       ...content,
+     ],
+     source: agentMessageSource(sender),
+@@ -87,10 +87,10 @@ export function withResultDeliveryGuidance(
+     ...prompt,
+     {
+       type: 'text',
+-      text: 'Your final answer is delivered automatically if your '
+-        + 'parent is still online. Include the result and relevant evidence in that answer; the parent does not '
+-        + 'receive your full transcript, tool output, or reasoning. If your last action is a message to your '
+-        + 'parent, the completion notice omits your final answer; include the result and relevant evidence in that message.',
++      text: '如果你的父智能体仍在线，你的最终答复会被自动送达。'
++        + '请在该答复中包含结果和相关证据；父智能体不会收到你的完整对话记录、工具输出或推理过程。'
++        + '如果你最后的操作是向父智能体发送消息，完成通知会省略你的最终答复；'
++        + '请在该消息中包含结果和相关证据。',
+     },
+   ]
+ }
+@@ -104,27 +104,27 @@ export function withResultDeliveryGuidance(
+  * @returns the model-facing opening line of the settlement notice.
+  */
+ function settlementSummary(childName: string, stopReason: SubagentResult['stopReason'], continuable: boolean): string {
+-  const subject = `Background subagent ${childName}`
++  const subject = `后台子智能体 ${childName}`
+   switch (stopReason) {
+     case 'completed':
+       return continuable
+-        ? `${subject} finished and will do no further work unless you send it more.`
+-        : `${subject} finished. It cannot receive follow-up messages.`
++        ? `${subject} 已完成；除非你再发消息给它，否则它不会继续工作。`
++        : `${subject} 已完成，无法接收后续消息。`
+     case 'aborted':
+-      return `${subject} was stopped before it finished.`
++      return `${subject} 在完成前已被停止。`
+     case 'max-tokens':
+-      return `${subject} ran out of room before it finished.`
++      return `${subject} 在完成前上下文空间已耗尽。`
+     // A pre-step rejection — a hook deny, a policy plugin — discarded input
+     // the child had claimed, so the parent must not treat the task as done.
+     case 'refusal':
+-      return `${subject} declined the task.`
++      return `${subject} 拒绝了这个任务。`
+     case 'error':
+-      return `${subject} failed before it finished.`
++      return `${subject} 在完成前失败了。`
+     /* v8 ignore next 4 -- `SubagentResult['stopReason']` is merge-extensible, so this arm
+      * needs a backend that adds a variant; an unnameable ending is reported as unfinished
+      * rather than silently as success. */
+     default:
+-      return `${subject} ended abnormally (${String(stopReason)}) before it finished.`
++      return `${subject} 在完成前异常结束（${String(stopReason)}）。`
+   }
+ }
+ 
+@@ -156,10 +156,10 @@ export function createSettlementMessage(
+     content: [
+       { type: 'text' as const, text: summary },
+       ...omitClosingText
+-        ? [{ type: 'text' as const, text: 'It sent you a message just before finishing, so its closing message is omitted.' }]
++        ? [{ type: 'text' as const, text: '它在完成前刚给你发过消息，因此此处省略其收尾消息。' }]
+         : closingText.length === 0
+-          ? [{ type: 'text' as const, text: 'It left no closing message.' }]
+-          : [{ type: 'text' as const, text: 'Its closing message:' }, ...closingText],
++          ? [{ type: 'text' as const, text: '它没有留下收尾消息。' }]
++          : [{ type: 'text' as const, text: '它的收尾消息：' }, ...closingText],
+       ...terminal.diagnostic !== undefined
+         ? [{ type: 'text' as const, text: terminal.diagnostic }] : [],
+     ],

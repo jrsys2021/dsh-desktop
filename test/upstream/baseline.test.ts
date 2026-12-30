@@ -68,7 +68,7 @@ describe('upstream baseline', () => {
     const baseline = parseBaseline(JSON.parse(await readFile(resolve(root, 'upstream-baseline.json'), 'utf8')))
     const lock = JSON.parse(await readFile(resolve(root, 'package-lock.json'), 'utf8'))
     expect(baseline.dshVersion).toBe(resolvedDshVersion(lock))
-    expect(baseline.commit).toBe('42235f1263a2e7bd2e07617d27f498dcbb77a261')
+    expect(baseline.commit).toBe('a27af8b2726eccfcbdbffc1c79b5100248bb81bc')
     for (const file of [...mandatory, ...officialUpdate, ...feishuAuth, ...productDecision]) {
       expect(baseline.skipped, file).toContain(file)
     }

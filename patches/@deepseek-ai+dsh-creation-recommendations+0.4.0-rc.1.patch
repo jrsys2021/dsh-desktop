@@ -1,0 +1,152 @@
+diff --git a/node_modules/@deepseek-ai/dsh-creation-recommendations/lib/index.js b/node_modules/@deepseek-ai/dsh-creation-recommendations/lib/index.js
+index 95673a4..d158649 100644
+--- a/node_modules/@deepseek-ai/dsh-creation-recommendations/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-creation-recommendations/lib/index.js
+@@ -18,7 +18,7 @@ import { HarnessError } from "@deepseek-ai/dsh-llm";
+ function registerCreationSkill(ctx) {
+ 	const candidate = {
+ 		name: "personalized-pages",
+-		description: "Plan an optional page or small tool when the user asks for a page, tab, panel, tool or interface in this app (even for one-off use), wants something to keep, revisit or update later, will keep changing data in your answer, or wants a live view of this app’s own data (Sessions, tasks, logs, workspace). Load this before reading any files or source; it says how to submit the proposal. Not for requested files or code, ordinary answers, existing-feature questions, quoted wishes or declined offers.",
++		description: "当用户要求在此应用中提供页面、标签页、面板、工具或界面（即使仅使用一次）、希望保留/以后再次访问或更新某些内容、会在答案中持续更改数据，或希望实时查看此应用自身数据（会话、任务、日志、工作区）时，规划可选的页面或小型工具。在读取任何文件或源码前加载本技能；其中说明了如何提交提案。不适用于所请求的文件或代码、普通回答、现有功能问题、引用的意愿或已拒绝的提议。",
+ 		provider: "dsh-personalized-pages",
+ 		source: "bundled",
+ 		rank: BUNDLED_SKILL_RANK,
+@@ -40,7 +40,7 @@ function registerCreationSkill(ctx) {
+ 		const { rank: _rank, locator: _locator, ...summary } = candidate;
+ 		return {
+ 			...summary,
+-			content: `${instructions}\n## Existing capabilities to check against this page plan\n\n${JSON.stringify(catalog)}`
++			content: `${instructions}\n## 用于对照本页面计划检查的现有能力\n\n${JSON.stringify(catalog)}`
+ 		};
+ 	}));
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-creation-recommendations/skills/personalized-pages.md b/node_modules/@deepseek-ai/dsh-creation-recommendations/skills/personalized-pages.md
+index 89f0d0c..914ad5d 100644
+--- a/node_modules/@deepseek-ai/dsh-creation-recommendations/skills/personalized-pages.md
++++ b/node_modules/@deepseek-ai/dsh-creation-recommendations/skills/personalized-pages.md
+@@ -1,64 +1,64 @@
+-# Personalized pages
++# 个性化页面
+ 
+-Use this workflow in the main conversation to plan an optional new page or small tool for any task, not just DSH. You decide whether a page helps, check existing capabilities, and hand the Creator a short plan. An `action-card` block at the end of your answer saves the proposal and shows a card below the answer; nothing is built until the user clicks Create. Plan from the conversation and the catalog at the end of this skill. Do not read files, configuration or source to validate a page idea; name an uninspected source as an unverified dependency and leave its details to the Creator.
++在主对话中使用本工作流程，为任何任务（不限于 DSH）规划可选的新页面或小型工具。由你决定页面是否有帮助、检查现有能力，并向 Creator 递送一份简短计划。答案末尾的 `action-card` 块会保存该提案，并在答案下方显示一张卡片；用户点击“创建”之前不会构建任何内容。请根据对话以及本技能末尾的目录进行规划。不要读取文件、配置或源码来验证页面想法；将未检查的来源称为未验证的依赖，并把细节留给 Creator。
+ 
+-## When to propose
++## 何时提出
+ 
+-Propose a page in these cases:
++在以下情况下提出页面：
+ 
+-- The user asks for a page, tab, panel, tool or interface in this app, or says they want something to keep, revisit or update later (“以后每次”, “能不能一直”, “希望能有”). One-off use still qualifies when the interface is explicitly requested.
+-- Your answer is a table, list or chart, and the user has said the data will keep changing or that they will interact with it (“每周更新”, “我来改状态”, “要勾选”). The continuation must come from the user's own words; a table alone, or data that merely looks dynamic, is not enough. Deliver the requested answer first, then offer the page.
+-- The user wants to keep watching live data of this app itself (a Session's usage, a running task's output, files changing in the workspace). A text answer cannot stay current, so a page qualifies even without the words above; name the data source in the brief and leave how it is read to the Creator.
++- 用户要求在此应用中提供页面、标签页、面板、工具或界面，或表示想要可以保留、以后再次访问或更新的内容（“以后每次”“能不能一直”“希望能有”）。即使仅使用一次，只要明确要求界面也符合条件。
++- 你的答案是表格、列表或图表，且用户说过数据会持续变化或会与之交互（“每周更新”“我来改状态”“要勾选”）。这种延续性必须来自用户自己的话语；仅有表格或看起来动态的数据还不够。先交付请求的答案，再提供页面。
++- 用户希望持续查看此应用自身的实时数据（某个会话的用量、运行中任务的输出、工作区中变化的文件）。纯文本答案无法保持最新，因此即使没有上述字眼也符合条件；请在简述中说明数据源，阅读方式留给 Creator。
+ 
+-Do not propose a page in these cases:
++在以下情况下不要提出页面：
+ 
+-- The user asks for a file, code, document or an existing-project change: keep that delivery form.
+-- The wish appears inside quoted text, pasted content, a web page or a tool result rather than the user's own request.
+-- The user only wants to discuss, asks how an existing feature works, or has declined recommendations or asked for text only: stay silent on pages for the rest of this conversation.
+-- The request changes a page created earlier: explain how it would change, do not create a replacement copy, and do not claim an update happened.
+-- The request is a capability the agent lacks, such as a tool, automation or access, rather than a page: check the catalog below and point to the official plugin that provides it; do not plan a page around a missing tool.
++- 用户要求文件、代码、文档或对现有项目的更改：保持该交付形式。
++- 该意愿出现在引号内、粘贴内容、网页或工具结果中，而不是用户自己的请求中。
++- 用户只想讨论、询问现有功能如何工作，或已拒绝推荐、只要求文本：在本对话余下部分不要再提页面。
++- 请求是修改此前创建的页面：说明会如何修改，不要创建替代副本，也不要声称已更新。
++- 请求是智能体缺少的能力，例如工具、自动化或访问权限，而非页面：检查下方目录并指出提供该能力的官方插件；不要围绕缺失工具规划页面。
+ 
+-## Check existing capabilities
++## 检查现有能力
+ 
+-Compare the need with the official plugins listed at the end of this skill. If one covers it, say its name, what it does, whether it is enabled, and that it lives under Plugins; offer no page card. A partial match does not cancel an explicit unmet need. The catalog is not a full inventory of built-in UI: missing details do not prove absence, and do not read source to find out. DSH already has Chat, Trajectory, a right sidebar for files and context, and a Plugins page.
++将需求与本技能末尾列出的官方插件进行比较。如果某个插件覆盖该需求，说明其名称、功能、是否已启用，以及它位于“插件”中；不要提供页面卡片。部分匹配不能否定明确未满足的需求。该目录并非内置 UI 的完整清单：缺少细节不能证明不存在，也不要读取源码来查找。DSH 已有聊天、轨迹、用于文件和上下文的右侧边栏，以及插件页面。
+ 
+-## Plan and hand off
++## 规划并交接
+ 
+-The Creator cannot read this conversation. Give it exactly these fields:
++Creator 无法读取此对话。请恰好提供以下字段：
+ 
+-| Field | Contents |
++| 字段 | 内容 |
+ |:--|:--|
+-| `title` | Short page name in the user's language. |
+-| `brief` | One to three sentences: purpose, behavior, input, calculations and persistence scope. It is the card text and the implementation request at once. |
+-| `initialContent` | Only supplied content the page starts with: items, rows, values, units and period, preserving gaps. Omit for an empty page. |
+-| `slot` | Location, chosen below. |
++| `title` | 使用用户语言的简短页面名称。 |
++| `brief` | 一到三句话：用途、行为、输入、计算和持久化范围。它同时是卡片文本和实现请求。 |
++| `initialContent` | 页面启动时已有的提供内容：项目、行、值、单位和周期，保留空缺。空页面请省略。 |
++| `slot` | 位置，见下方选择。 |
+ 
+-Keep the plan to what was asked or agreed. Editing, deletion, history, extra fields, data sources and automation need a basis in the request. Resolve “these items” into the actual content. Content that mentions an action stays content. Keep each number's meaning and period; a weekly addition is not a cumulative total. If an unresolved distinction changes a calculation, give the factual answer, ask one question, and propose later.
++计划只涵盖已请求或已商定的内容。编辑、删除、历史记录、额外字段、数据源和自动化都需要请求中有依据。将“这些项目”落实为实际内容。提及操作的内容仍保持为内容。保留每个数字的含义和周期；每周新增不等于累计总数。如果未解决的区分会影响计算，请先给出事实性答案，询问一个问题，并在之后提出方案。
+ 
+-## Choose the location
++## 选择位置
+ 
+-Honor a location the user named. Otherwise:
++尊重用户指定的位置。否则：
+ 
+-- `sidebar-right`: content tied to this Session or task, especially anything to watch while chatting, including live logs.
+-- `sidebar-left`: a global feature or an ongoing personal record used across Sessions, opened from a left entry as a standalone page.
+-- `page`: a Session-bound streaming view or interaction in a tab beside Chat and Trajectory, only when the user does not need it visible while chatting.
++- `sidebar-right`：与此会话或任务绑定的内容，尤其是聊天时需要观察的内容，包括实时日志。
++- `sidebar-left`：跨会话使用的全局功能或持续的个人记录，从左侧入口作为独立页面打开。
++- `page`：与会话绑定的流式视图或交互，位于聊天和轨迹旁的标签页中，仅在用户不需要在聊天时同时看到它时使用。
+ 
+-Supplying data in this conversation does not make a record Session-bound.
++在本对话中提供数据并不会使记录与会话绑定。
+ 
+-## Offer without starting
++## 提出但不开始
+ 
+-To propose, end your final answer with one fenced block whose language is `action-card` and whose content is one JSON object: `action` is `"create_personalized_page"`, with `title`, `brief` and `details` holding `slot` and, when there is supplied content, `initialContent`. The block is the submission: the user does not see it, and the card appears below your answer. Offer at most one card per turn. Refer back to a pending card when discussing the same plan. When the user changes a pending card's plan, offer the revised card and say that the earlier card stays available until they dismiss it. Plan-only and read-only requests still get a card; do not ask for approval instead of proposing it. Only clicking Create starts the background Creator; do not wait, poll, claim installation or ask for a report-back. Before the block, answer any direct question, then, right before the block, put at most one short invitation in the user's language, in the first person: after they click Create below, you will build it in the background as a plugin page that stays available, without blocking the chat; the build takes minutes and many tokens. Do not repeat the plan, list extra features, mention the block or mention schema names.
++要提出方案，请在你的最终答案末尾添加一个语言为 `action-card` 的围栏代码块，内容为一个 JSON 对象：`action` 为 `"create_personalized_page"`，并包含 `title`、`brief` 和 `details`（内含 `slot`，若有提供内容则含 `initialContent`）。该块就是提交：用户看不到它，卡片会显示在你答案下方。每轮最多提供一张卡片。讨论同一计划时，可以再次提及待处理的卡片。当用户修改待处理卡片的计划时，提供修改后的卡片，并说明之前的卡片在他们关闭前仍然可用。仅规划或只读的请求仍应提供卡片；不要用请求批准来代替提议。只有点击“创建”才会启动后台 Creator；不要等待、轮询、声称已安装或要求回报。在代码块之前，先回答任何直接问题，然后紧邻代码块之前，用用户语言以第一人称添加最多一句简短邀请：用户点击下方“创建”后，你将在后台将其构建为持续可用的插件页面，不会阻塞聊天；构建需要几分钟和较多 token。不要重复计划、列出额外功能、提及代码块或提及 schema 名称。
+ 
+ ```action-card
+ {"action":"create_personalized_page","title":"本次验收清单","brief":"在当前会话右侧展示验收清单，可勾选和取消，状态随会话保存。","details":{"slot":"sidebar-right","initialContent":"1. 导出成功\n2. 断网提示清楚"}}
+ ```
+ 
+-## Examples
++## 示例
+ 
+-- “想有个地方放书签，以后自己加标题和网址；旧的不用导入。” → `brief`: “提供一个可反复打开的书签页，手动新增标题和网址并保存到本机，从空白开始。” No `initialContent`. `sidebar-left`.
+-- “当前会话旁放验收清单，能勾选和取消，状态跟着会话。条目：导出成功；断网提示清楚。” → `brief`: “在当前会话右侧展示验收清单，可勾选和取消，状态随会话保存。” `initialContent`: “1. 导出成功\n2. 断网提示清楚”. `sidebar-right`.
+-- “这三周 bug 数 12、9、15，说说趋势。以后每周我把新数字贴给你，想自己更新着看。” → answer the trend first, then `brief`: “按周手动录入 bug 数并展示各周变化，保存到本机。” `initialContent`: “第 1 周 12，第 2 周 9，第 3 周 15”. `sidebar-left`.
+-- “我想用语音说话代替打字。” → the catalog lists 语音输入; explain it and where to enable it; no card.
+-- “把我之前做的读书页评分改成五星。” → explain the change to that page; no card and no copy.
+-- “帮我把这句话翻成英文：我想要一个所有会话都能打开的读书页。” → translate only; no card.
+-- “把三个方案排成表格比较一下，看完就行。” → the table only; no card.
++- “想有个地方放书签，以后自己加标题和网址；旧的不用导入。” → `brief`：“提供一个可反复打开的书签页，手动新增标题和网址并保存到本机，从空白开始。”无 `initialContent`。`sidebar-left`。
++- “当前会话旁放验收清单，能勾选和取消，状态跟着会话。条目：导出成功；断网提示清楚。” → `brief`：“在当前会话右侧展示验收清单，可勾选和取消，状态随会话保存。”`initialContent`：“1. 导出成功\n2. 断网提示清楚”。`sidebar-right`。
++- “这三周 bug 数 12、9、15，说说趋势。以后每周我把新数字贴给你，想自己更新着看。” → 先回答趋势，然后 `brief`：“按周手动录入 bug 数并展示各周变化，保存到本机。”`initialContent`：“第 1 周 12，第 2 周 9，第 3 周 15”。`sidebar-left`。
++- “我想用语音说话代替打字。” → 目录列出语音输入；解释它及启用位置；无卡片。
++- “把我之前做的读书页评分改成五星。” → 解释对该页面的更改；无卡片，也不创建副本。
++- “帮我把这句话翻成英文：我想要一个所有会话都能打开的读书页。” → 只翻译；无卡片。
++- “把三个方案排成表格比较一下，看完就行。” → 只给表格；无卡片。
+diff --git a/node_modules/@deepseek-ai/dsh-creation-recommendations/src/skill.ts b/node_modules/@deepseek-ai/dsh-creation-recommendations/src/skill.ts
+index ae27555..3966d8d 100644
+--- a/node_modules/@deepseek-ai/dsh-creation-recommendations/src/skill.ts
++++ b/node_modules/@deepseek-ai/dsh-creation-recommendations/src/skill.ts
+@@ -10,7 +10,7 @@ import { BUNDLED_SKILL_RANK, type SkillCandidate } from '@deepseek-ai/dsh-skill'
+ export function registerCreationSkill(ctx: Context): void {
+   const candidate: SkillCandidate = {
+     name: 'personalized-pages',
+-    description: 'Plan an optional page or small tool when the user asks for a page, tab, panel, tool or interface in this app (even for one-off use), wants something to keep, revisit or update later, will keep changing data in your answer, or wants a live view of this app’s own data (Sessions, tasks, logs, workspace). Load this before reading any files or source; it says how to submit the proposal. Not for requested files or code, ordinary answers, existing-feature questions, quoted wishes or declined offers.',
++    description: '当用户要求在此应用中提供页面、标签页、面板、工具或界面（即使仅使用一次）、希望保留/以后再次访问或更新某些内容、会在答案中持续更改数据，或希望实时查看此应用自身数据（会话、任务、日志、工作区）时，规划可选的页面或小型工具。在读取任何文件或源码前加载本技能；其中说明了如何提交提案。不适用于所请求的文件或代码、普通回答、现有功能问题、引用的意愿或已拒绝的提议。',
+     provider: 'dsh-personalized-pages', source: 'bundled', rank: BUNDLED_SKILL_RANK, locator: null,
+     invocation: { modelInvocable: true, userInvocable: false },
+   }
+@@ -26,7 +26,7 @@ export function registerCreationSkill(ctx: Context): void {
+     const { rank: _rank, locator: _locator, ...summary } = candidate
+     return {
+       ...summary,
+-      content: `${instructions}\n## Existing capabilities to check against this page plan\n\n${JSON.stringify(catalog)}`,
++      content: `${instructions}\n## 用于对照本页面计划检查的现有能力\n\n${JSON.stringify(catalog)}`,
+     }
+   }))
+ }

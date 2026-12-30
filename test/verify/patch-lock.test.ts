@@ -16,20 +16,21 @@ describe('patch lock', () => {
   it('matches the tracked patches to the lockfile release set', async () => {
     const patches = (await readdir(join(root, 'patches'))).filter(name => name.endsWith('.patch'))
     expect(patches.length).toBeGreaterThan(0)
-    expect(patches).toContain('@deepseek-ai+dsh-client-ui-layout+0.3.0-rc.5.patch')
-    expect(patches).toContain('@deepseek-ai+dsh-client-ui-sidebar-browser+0.3.0-rc.5.patch')
+    expect(patches).toContain('@deepseek-ai+dsh-client-ui-layout+0.4.0-rc.1.patch')
+    expect(patches).toContain('@deepseek-ai+dsh-client-ui-sidebar-browser+0.4.0-rc.1.patch')
     expect(patches).toEqual(expect.arrayContaining([
-      '@deepseek-ai+dsh-http-proxy+0.3.0-rc.5.patch',
-      '@deepseek-ai+dsh-agent-loop+0.3.0-rc.5.patch',
-      '@deepseek-ai+dsh-client-ui-input-trigger+0.3.0-rc.5.patch',
-      '@deepseek-ai+dsh-client-ui-sidebar-browser+0.3.0-rc.5.patch',
-      '@deepseek-ai+dsh-client-ui-skill+0.3.0-rc.5.patch',
-      '@deepseek-ai+dsh-subprocess-local+0.3.0-rc.5.patch',
-      '@deepseek-ai+dsh-system-prompt+0.3.0-rc.5.patch',
+      '@deepseek-ai+dsh-http-proxy+0.4.0-rc.1.patch',
+      '@deepseek-ai+dsh-agent-loop+0.4.0-rc.1.patch',
+      '@deepseek-ai+dsh-client-input-trigger+0.4.0-rc.1.patch',
+      '@deepseek-ai+dsh-client-ui-input-trigger+0.4.0-rc.1.patch',
+      '@deepseek-ai+dsh-client-ui-sidebar-browser+0.4.0-rc.1.patch',
+      '@deepseek-ai+dsh-client-ui-skill+0.4.0-rc.1.patch',
+      '@deepseek-ai+dsh-subprocess-local+0.4.0-rc.1.patch',
+      '@deepseek-ai+dsh-system-prompt+0.4.0-rc.1.patch',
       '@deepseek-ai+node-addon-system+0.1.2.patch',
       'sherpa-onnx-node+1.13.8.patch',
       'pnpm+11.28.5.patch',
-      '@earendil-works+pi-ai+1.9.0.patch'
+      '@earendil-works+pi-ai+1.11.0.patch'
     ]))
     expect(await checkPatchLock(root)).toEqual([])
   })

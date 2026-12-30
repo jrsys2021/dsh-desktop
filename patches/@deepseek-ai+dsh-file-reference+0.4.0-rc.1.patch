@@ -1,0 +1,52 @@
+diff --git a/node_modules/@deepseek-ai/dsh-file-reference/lib/index.js b/node_modules/@deepseek-ai/dsh-file-reference/lib/index.js
+index 8c69d2f..a4a34be 100644
+--- a/node_modules/@deepseek-ai/dsh-file-reference/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-file-reference/lib/index.js
+@@ -89,7 +89,7 @@ var __esDecorate = function(ctor, descriptorIn, decorators, contextIn, initializ
+ 	done = true;
+ };
+ /** Model guidance for path-only references selected by a user interface. */
+-const FILE_REFERENCE_PROMPT = "Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @\"...\" quotes a path containing spaces.";
++const FILE_REFERENCE_PROMPT = "以 @ 为前缀的 token 是用户显式引用的路径。相对路径从工作区根目录解析；绝对路径标识宿主机上的文件或目录。末尾的斜杠表示目录：当其内容重要时，请列出目录内容。其他内容都是文件：需要其内容时使用 read 工具，并且在读取之前不要声称已经检查过它。@\"...\" 用于引用包含空格的路径。";
+ /**
+ * Host capability for cancellable file-reference discovery. The seam owns the
+ * `fileReferences` Remote namespace, so every provider exports it.
+diff --git a/node_modules/@deepseek-ai/dsh-file-reference/lib/types/index.d.ts b/node_modules/@deepseek-ai/dsh-file-reference/lib/types/index.d.ts
+index c398734..5cf19ea 100644
+--- a/node_modules/@deepseek-ai/dsh-file-reference/lib/types/index.d.ts
++++ b/node_modules/@deepseek-ai/dsh-file-reference/lib/types/index.d.ts
+@@ -10,7 +10,7 @@ import type { FileReferenceCandidate } from './types.ts';
+ export { activeAtToken, formatFileMention } from './grammar.ts';
+ export type { ActiveAtToken, FileReferenceCandidate } from './types.ts';
+ /** Model guidance for path-only references selected by a user interface. */
+-export declare const FILE_REFERENCE_PROMPT = "Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @\"...\" quotes a path containing spaces.";
++export declare const FILE_REFERENCE_PROMPT = "以 @ 为前缀的 token 是用户显式引用的路径。相对路径从工作区根目录解析；绝对路径标识宿主机上的文件或目录。末尾的斜杠表示目录：当其内容重要时，请列出目录内容。其他内容都是文件：需要其内容时使用 read 工具，并且在读取之前不要声称已经检查过它。@\"...\" 用于引用包含空格的路径。";
+ declare module '@deepseek-ai/cordis' {
+     interface Context {
+         fileReferences: FileReferenceService;
+diff --git a/node_modules/@deepseek-ai/dsh-file-reference/lib/types/index.js b/node_modules/@deepseek-ai/dsh-file-reference/lib/types/index.js
+index 11c916b..a144e7b 100644
+--- a/node_modules/@deepseek-ai/dsh-file-reference/lib/types/index.js
++++ b/node_modules/@deepseek-ai/dsh-file-reference/lib/types/index.js
+@@ -40,7 +40,7 @@ var __esDecorate = (this && this.__esDecorate) || function (ctor, descriptorIn,
+ import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
+ export { activeAtToken, formatFileMention } from './grammar.js';
+ /** Model guidance for path-only references selected by a user interface. */
+-export const FILE_REFERENCE_PROMPT = 'Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @"..." quotes a path containing spaces.';
++export const FILE_REFERENCE_PROMPT = '以 @ 为前缀的 token 是用户显式引用的路径。相对路径从工作区根目录解析；绝对路径标识宿主机上的文件或目录。末尾的斜杠表示目录：当其内容重要时，请列出目录内容。其他内容都是文件：需要其内容时使用 read 工具，并且在读取之前不要声称已经检查过它。@"..." 用于引用包含空格的路径。';
+ /**
+  * Host capability for cancellable file-reference discovery. The seam owns the
+  * `fileReferences` Remote namespace, so every provider exports it.
+diff --git a/node_modules/@deepseek-ai/dsh-file-reference/src/index.ts b/node_modules/@deepseek-ai/dsh-file-reference/src/index.ts
+index 40d65a1..133908b 100644
+--- a/node_modules/@deepseek-ai/dsh-file-reference/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-file-reference/src/index.ts
+@@ -14,7 +14,7 @@ export { activeAtToken, formatFileMention } from './grammar.ts'
+ export type { ActiveAtToken, FileReferenceCandidate } from './types.ts'
+ 
+ /** Model guidance for path-only references selected by a user interface. */
+-export const FILE_REFERENCE_PROMPT = 'Tokens prefixed with @ are paths the user explicitly referenced. Relative paths resolve from the workspace root; absolute paths identify files or directories on the host. A trailing slash marks a directory: list it when its contents matter. Anything else is a file: use the read tool when its contents are needed, and do not claim to have inspected it before reading. @"..." quotes a path containing spaces.'
++export const FILE_REFERENCE_PROMPT = '以 @ 为前缀的 token 是用户显式引用的路径。相对路径从工作区根目录解析；绝对路径标识宿主机上的文件或目录。末尾的斜杠表示目录：当其内容重要时，请列出目录内容。其他内容都是文件：需要其内容时使用 read 工具，并且在读取之前不要声称已经检查过它。@"..." 用于引用包含空格的路径。'
+ 
+ declare module '@deepseek-ai/cordis' {
+   interface Context {

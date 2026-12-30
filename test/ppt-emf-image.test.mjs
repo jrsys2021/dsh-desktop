@@ -1,3 +1,4 @@
+import './helpers/sharp-wasm.mjs';
 import {it,expect} from'vitest';import sharp from'sharp';import PptxGenJS from'pptxgenjs';import{unzipSync,zipSync,strToU8,strFromU8}from'fflate';import yaml from'js-yaml';
 import{emfToSvg}from'../packages/ppt-runtime/core/lib/emf-image.js';
 import{convertPptxToPptd}from'../packages/ppt-runtime/core/lib/pptx-converter.js';

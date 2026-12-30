@@ -7,8 +7,9 @@ import * as jsx from 'react/jsx-runtime'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const source = readFileSync(path.resolve('node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js'), 'utf8')
-function sliceBetween(startMarker, endMarker) {
+const viewSource = readFileSync(path.resolve('node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js'), 'utf8')
+const triggerSource = readFileSync(path.resolve('node_modules/@deepseek-ai/dsh-client-input-trigger/lib/client.js'), 'utf8')
+function sliceBetween(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker)
   const end = source.indexOf(endMarker, start)
   if (start < 0 || end < 0) throw new Error(`Missing runtime slice: ${startMarker} .. ${endMarker}`)
@@ -16,8 +17,8 @@ function sliceBetween(startMarker, endMarker) {
 }
 
 const { menuReduce, MenuView } = vm.runInNewContext(`(() => {
-  ${sliceBetween('const MENU_CLOSED=', 'function dismissedHit(')}
-  ${sliceBetween('const MAX_HEIGHT=', 'const zh=')}
+  ${sliceBetween(triggerSource, 'const MENU_CLOSED=', 'function sameCaret')}
+  ${sliceBetween(viewSource, 'const MAX_HEIGHT=', 'const zh=')}
   return { menuReduce, MenuView }
 })()`, {
   react: React,

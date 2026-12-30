@@ -160,6 +160,7 @@ function createView(current) {
     },
     resolveText: text => text,
     t: key => key,
+    useProjection: (_name, select) => select(undefined),
     useMobile: () => false,
     useDocumentPortal: () => ({ children }) => ({ type: 'div', props: { children } }),
     renderSlot(_name, _slotProps, options) { return options?.fallback ?? null }

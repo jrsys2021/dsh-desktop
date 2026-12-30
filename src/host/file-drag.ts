@@ -26,6 +26,7 @@ export async function localDragResource(
 ): Promise<LocalDragResource | null> {
   const resource = sessionDragAddress(address)
   if (resource === undefined) throw new Error('File drag requires a Session resource')
+  if (!resource.local) return null
   const fs = ctx.get('fs')
   const workspaceFiles = ctx.get('workspaceFiles')
   if (fs === undefined || workspaceFiles === undefined) throw new Error('File access unavailable')
@@ -35,10 +36,10 @@ export async function localDragResource(
   signal.throwIfAborted()
   const scope = await workspaceFiles.scopeOf(resource.sessionId, signal)
   if (scope === undefined) throw new Error('File drag Session unavailable')
-  const cwd = scope.workspaceRoot
-  const entry = await fs.lstat(resource.path, { cwd }, signal)
+  if (!scope.roots.some(root => root.host.kind === 'local')) return null
+  const entry = await fs.lstat(resource.path, undefined, signal)
   if (entry?.type !== 'file') return null
-  const target = await fs.resolve(resource.path, { cwd, signal })
+  const target = await fs.resolve(resource.path, { signal })
   const path = fs.processPath(target)
   const mapped = fs.processPathFromHostPath(path)
   if (mapped === undefined) return null

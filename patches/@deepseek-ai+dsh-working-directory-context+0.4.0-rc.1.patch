@@ -1,0 +1,26 @@
+diff --git a/node_modules/@deepseek-ai/dsh-working-directory-context/lib/index.js b/node_modules/@deepseek-ai/dsh-working-directory-context/lib/index.js
+index 15e2701..0d5af2f 100644
+--- a/node_modules/@deepseek-ai/dsh-working-directory-context/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-working-directory-context/lib/index.js
+@@ -27,7 +27,7 @@ function apply(ctx, config) {
+ 	const text = (agent) => {
+ 		let directory = ctx.workingDirectory.get(agent.session);
+ 		if (ctx.get("execHostPolicy")?.canSwitchHosts(agent.session) === false) directory = ctx.workingDirectory.host(agent.session)?.cwd ?? directory;
+-		return `Current working directory: ${JSON.stringify(directory)}.`;
++		return `当前工作目录：${JSON.stringify(directory)}。`;
+ 	};
+ 	ctx.systemPrompt.context({
+ 		name: CONTEXT,
+diff --git a/node_modules/@deepseek-ai/dsh-working-directory-context/src/index.ts b/node_modules/@deepseek-ai/dsh-working-directory-context/src/index.ts
+index 9e3d30a..98a2156 100644
+--- a/node_modules/@deepseek-ai/dsh-working-directory-context/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-working-directory-context/src/index.ts
+@@ -44,7 +44,7 @@ export function apply(ctx: Context, config?: Config): void {
+     let directory = ctx.workingDirectory.get(agent.session)
+     // While the model cannot switch hosts, a selected execution host is the Agent's only machine.
+     if (ctx.get('execHostPolicy')?.canSwitchHosts(agent.session) === false) directory = ctx.workingDirectory.host(agent.session)?.cwd ?? directory
+-    return `Current working directory: ${JSON.stringify(directory)}.`
++    return `当前工作目录：${JSON.stringify(directory)}。`
+   }
+   ctx.systemPrompt.context({
+     name: CONTEXT,

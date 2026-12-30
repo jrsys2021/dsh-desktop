@@ -59,7 +59,7 @@ type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent | {
 } | {
   readonly type: 'update-tasks'
   readonly requestId: number
-  readonly active: boolean
+  readonly work: 'session' | 'background' | null
   readonly error?: string
 } | {
   readonly type: 'quit-inspection'
@@ -253,7 +253,7 @@ export class DesktopHostProcess {
     return this.readyPromise
   }
 
-  async updateTasks(action: 'inspect' | 'lock' | 'unlock'): Promise<boolean> {
+  async updateTasks(action: 'inspect' | 'lock' | 'unlock'): Promise<'session' | 'background' | null> {
     const response = await this.control(
       { type: 'update-tasks', action },
       10_000,
@@ -261,7 +261,7 @@ export class DesktopHostProcess {
       'desktop update'
     )
     if (response.type !== 'update-tasks') throw new Error('desktop update: Host answered with a different control response')
-    return response.active
+    return response.work
   }
 
   async inspectQuit(): Promise<DesktopQuitInspection> {
@@ -448,12 +448,13 @@ export function readDesktopHostEvent(message: unknown): DesktopHostEvent | undef
         ? { type: 'fatal', message: candidate.message, ...(typeof candidate.diagnostic === 'string' ? { diagnostic: candidate.diagnostic } : {}) }
         : undefined
     case 'update-tasks':
-      return isSafeInteger(candidate.requestId) && typeof candidate.active === 'boolean'
+      return isSafeInteger(candidate.requestId)
+        && (candidate.work === null || candidate.work === 'session' || candidate.work === 'background')
         && (candidate.error === undefined || typeof candidate.error === 'string')
         ? {
           type: 'update-tasks',
           requestId: candidate.requestId,
-          active: candidate.active,
+          work: candidate.work,
           ...(typeof candidate.error === 'string' ? { error: candidate.error } : {})
         }
         : undefined

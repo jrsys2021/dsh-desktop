@@ -1,0 +1,264 @@
+diff --git a/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js b/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js
+index 7fdb205..0ea8b01 100644
+--- a/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js
+@@ -38,9 +38,9 @@ function appendRetirement(target, section) {
+ 	});
+ }
+ function supersession(complete, hasInstructions) {
+-	if (!hasInstructions) return "From this point onward, none of the earlier system-prompt sections apply.";
+-	if (complete) return "From this point onward, the following complete system prompt replaces all earlier system-prompt sections.";
+-	return "From this point onward, the following system-prompt sections replace all earlier system-prompt sections.";
++        if (!hasInstructions) return "从现在起，之前的系统提示词段落均不再适用。";
++        if (complete) return "从现在起，以下完整系统提示词替换之前的所有系统提示词段落。";
++        return "从现在起，以下系统提示词段落替换之前的所有系统提示词段落。";
+ }
+ /**
+ * Reject contributions that cannot be attributed to one named source.
+@@ -105,7 +105,7 @@ function assembleSystemAdmission(state, sections) {
+ 			continue;
+ 		}
+ 		let notice = section.replacement;
+-		if (notice === void 0) notice = section.text.length === 0 ? `The earlier instructions from ${section.name} no longer apply.` : `The following replaces the earlier instructions from ${section.name}.`;
++                if (notice === void 0) notice = section.text.length === 0 ? `${section.name} 之前的指令不再适用。` : `以下内容替换 ${section.name} 之前的指令。`;
+ 		appendSection(result, section, notice);
+ 	}
+ 	return {
+@@ -355,7 +355,7 @@ function renderContextSnapshot(assembly) {
+ function joinContextSections(sections) {
+ 	const body = sections.map((section) => section.text).join("\n\n");
+ 	if (body.length === 0) return "";
+-	return `Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\n${body}`;
++        return `当前运行时上下文。此快照取代之前的运行时上下文快照。\n\n${body}`;
+ }
+ /**
+ * The same snapshot, kept as the named contributions it was assembled from.
+@@ -449,6 +449,7 @@ var SystemPrompt = class extends Service {
+ 	retirementOrder = { next: 0 };
+ 	/** Visible owners captured per Session, including disposed definitions awaiting admission. */
+ 	sessionSources = /* @__PURE__ */ new WeakMap();
++	preparations = /* @__PURE__ */ new WeakMap();
+ 	/** Initialized before dependent plugins activate. */
+ 	admission;
+ 	constructor(ctx, config) {
+@@ -463,7 +464,7 @@ var SystemPrompt = class extends Service {
+ 		this.section({
+ 			name: "harness:identity",
+ 			order: this.getSectionOrder("HARNESS_IDENTITY"),
+-			text: () => config.includeHarnessIdentity.get() ? "You are an AI agent powered by DeepSeek Harness." : ""
++			text: () => config.includeHarnessIdentity.get() ? "你是由 DeepSeek Harness 驱动的 AI 智能体。" : ""
+ 		});
+ 		this.section({
+ 			name: PERSONA_PREFIX_SECTION,
+@@ -618,7 +619,24 @@ var SystemPrompt = class extends Service {
+ 	* @param context - the optional scope, model step, and plugin-defined assembly fields.
+ 	* @returns the post-waterfall presentation and the system updates for the supplied Session.
+ 	*/
+-	async assemble(context = {}) {
++	/** Await all scoped preparation listeners before reading providers. Use the same context object when passing its handle to assemble. */
++	async prepare(context = {}) {
++		context.signal?.throwIfAborted();
++		await this.ctx.serial(scopeTarget(this, context.scope), "system-prompt/prepare", context);
++		context.signal?.throwIfAborted();
++		const handle = Object.freeze({});
++		this.preparations.set(handle, {
++			context,
++			fields: Object.entries(context)
++		});
++		return handle;
++	}
++	async assemble(context = {}, prepared) {
++		const handle = prepared ?? await this.prepare(context);
++		const admission = this.preparations.get(handle);
++		this.preparations.delete(handle);
++		if (admission?.context !== context || admission.fields.some(([key, value]) => context[key] !== value)) throw new Error("Prompt preparation handle is expired or belongs to another assembly context");
++		context.signal?.throwIfAborted();
+ 		const scope = context.scope;
+ 		const session = context.session;
+ 		const committed = session === void 0 ? void 0 : this.admission.stateOf(session);
+@@ -657,7 +675,7 @@ var SystemPrompt = class extends Service {
+ 			sectionByName.set(name, {
+ 				name,
+ 				order: retiredDefinition.order,
+-				text: retiredDefinition.retirement ?? `The earlier instructions from ${name} no longer apply.`,
++                                text: retiredDefinition.retirement ?? `${name} 之前的指令不再适用。`,
+ 				interpolate: false,
+ 				retire: true
+ 			});
+diff --git a/node_modules/@deepseek-ai/dsh-system-prompt/lib/types/index.d.ts b/node_modules/@deepseek-ai/dsh-system-prompt/lib/types/index.d.ts
+index 72c07da..853fb17 100644
+--- a/node_modules/@deepseek-ai/dsh-system-prompt/lib/types/index.d.ts
++++ b/node_modules/@deepseek-ai/dsh-system-prompt/lib/types/index.d.ts
+@@ -14,6 +14,8 @@ declare module '@deepseek-ai/cordis' {
+         systemPrompt: SystemPrompt;
+     }
+     interface Events {
++        /** Awaited before provider collection and before AgentLoop resolves its step tool set. Scope-filtered; failure rejects admission. */
++        'system-prompt/prepare'(this: Scoped<SystemPrompt>, context: AssembleContext): Promise<void>;
+         /**
+          * Presentation waterfall over assembled sections, contexts, and variables.
+          * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): scoped listeners
+@@ -288,6 +290,11 @@ export declare function joinContextSections(sections: readonly ContextSnapshotSe
+  * @returns one entry per contributing context that rendered to non-empty text.
+  */
+ export declare function renderContextSections(assembly: PromptAssembly): ContextSnapshotSection[];
++declare const preparedPromptBrand: unique symbol;
++/** Opaque, single-use proof of completed preparation for the same context object. Never retain across steps. */
++export interface PreparedPrompt {
++    readonly [preparedPromptBrand]: true;
++}
+ /** Registry service for the prompt inputs assembled before each model step. */
+ export declare class SystemPrompt extends Service {
+     static inject: string[];
+@@ -309,6 +316,7 @@ export declare class SystemPrompt extends Service {
+     /** The configured value last read, valid or not, with the last valid order. */
+     private acceptedToolOrder;
+     private readonly includeRuntimeContext;
++    private readonly preparations;
+     /** Orders disposals without retaining dead registrations in the shared registry. */
+     private readonly retirementOrder;
+     /** Visible owners captured per Session, including disposed definitions awaiting admission. */
+@@ -381,6 +389,8 @@ export declare class SystemPrompt extends Service {
+      * @returns the accepted assembly with current runtime-context provider text.
+      */
+     refreshContext(assembly: PromptAssembly, context?: AssembleContext): PromptAssembly;
++    /** Await all scoped preparation listeners before reading providers. Use the same context object when passing its handle to assemble. */
++    prepare(context?: AssembleContext): Promise<PreparedPrompt>;
+     /**
+      * Assemble global and scoped providers, detach tool parameters, apply
+      * canonical ordering, then run the presentation waterfall. Scoped variables
+@@ -389,9 +399,10 @@ export declare class SystemPrompt extends Service {
+      * prompt section; tool declarations stay provider-owned. Section text and
+      * lifecycle are fixed here; `systemUpdates()` compares them with committed state later.
+      * @param context - the optional scope, model step, and plugin-defined assembly fields.
++     * @param prepared - an optional single-use handle from {@link prepare} to skip duplicate preparation after step tool resolution. Existing callers still prepare automatically.
+      * @returns the post-waterfall presentation and the system updates for the supplied Session.
+      */
+-    assemble(context?: AssembleContext): Promise<PromptAssembly>;
++    assemble(context?: AssembleContext, prepared?: PreparedPrompt): Promise<PromptAssembly>;
+     /** Writes that bring a Session's committed sections to one assembly's captured sections. */
+     private systemUpdates;
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-system-prompt/src/admission.ts b/node_modules/@deepseek-ai/dsh-system-prompt/src/admission.ts
+index c20a7d0..8ada361 100644
+--- a/node_modules/@deepseek-ai/dsh-system-prompt/src/admission.ts
++++ b/node_modules/@deepseek-ai/dsh-system-prompt/src/admission.ts
+@@ -60,9 +60,9 @@ function appendRetirement(target: MessageParts, section: Extract<RenderedSection
+ }
+ 
+ function supersession(complete: boolean, hasInstructions: boolean): string {
+-  if (!hasInstructions) return 'From this point onward, none of the earlier system-prompt sections apply.'
+-  if (complete) return 'From this point onward, the following complete system prompt replaces all earlier system-prompt sections.'
+-  return 'From this point onward, the following system-prompt sections replace all earlier system-prompt sections.'
++  if (!hasInstructions) return '从现在起，之前的系统提示词段落均不再适用。'
++  if (complete) return '从现在起，以下完整系统提示词替换之前的所有系统提示词段落。'
++  return '从现在起，以下系统提示词段落替换之前的所有系统提示词段落。'
+ }
+ 
+ /**
+@@ -134,8 +134,8 @@ export function assembleSystemAdmission(
+     let notice = section.replacement
+     if (notice === undefined) {
+       notice = section.text.length === 0
+-        ? `The earlier instructions from ${section.name} no longer apply.`
+-        : `The following replaces the earlier instructions from ${section.name}.`
++        ? `${section.name} 之前的指令不再适用。`
++        : `以下内容替换 ${section.name} 之前的指令。`
+     }
+     appendSection(result, section, notice)
+   }
+diff --git a/node_modules/@deepseek-ai/dsh-system-prompt/src/index.ts b/node_modules/@deepseek-ai/dsh-system-prompt/src/index.ts
+index 78cfc53..8f768bf 100644
+--- a/node_modules/@deepseek-ai/dsh-system-prompt/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-system-prompt/src/index.ts
+@@ -24,6 +24,8 @@ declare module '@deepseek-ai/cordis' {
+   }
+ 
+   interface Events {
++    /** Awaited before provider collection and before AgentLoop resolves its step tool set. Scope-filtered; failure rejects admission. */
++    'system-prompt/prepare'(this: Scoped<SystemPrompt>, context: AssembleContext): Promise<void>
+     /**
+      * Presentation waterfall over assembled sections, contexts, and variables.
+      * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): scoped listeners
+@@ -390,7 +392,7 @@ export function renderContextSnapshot(assembly: PromptAssembly): string {
+ export function joinContextSections(sections: readonly ContextSnapshotSection[]): string {
+   const body = sections.map(section => section.text).join('\n\n')
+   if (body.length === 0) return ''
+-  return `Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\n${body}`
++  return `当前运行时上下文。此快照取代之前的运行时上下文快照。\n\n${body}`
+ }
+ 
+ /**
+@@ -499,6 +501,10 @@ class PromptLayer implements ScopeLayer {
+   }
+ }
+ 
++declare const preparedPromptBrand: unique symbol
++/** Opaque, single-use proof of completed preparation for the same context object. Never retain across steps. */
++export interface PreparedPrompt { readonly [preparedPromptBrand]: true }
++
+ /** Registry service for the prompt inputs assembled before each model step. */
+ export class SystemPrompt extends Service {
+   static inject = ['sessionProjections']
+@@ -519,6 +525,7 @@ export class SystemPrompt extends Service {
+   /** The configured value last read, valid or not, with the last valid order. */
+   private acceptedToolOrder: { configured: readonly string[] | null | undefined; order: readonly string[] | undefined }
+   private readonly includeRuntimeContext: Volatile<boolean>
++  private readonly preparations = new WeakMap<PreparedPrompt, { context: AssembleContext; fields: [string, unknown][] }>()
+   /** Orders disposals without retaining dead registrations in the shared registry. */
+   private readonly retirementOrder = { next: 0 }
+   /** Visible owners captured per Session, including disposed definitions awaiting admission. */
+@@ -537,7 +544,7 @@ export class SystemPrompt extends Service {
+     this.section({
+       name: 'harness:identity',
+       order: this.getSectionOrder('HARNESS_IDENTITY'),
+-      text: () => config.includeHarnessIdentity.get() ? 'You are an AI agent powered by DeepSeek Harness.' : '',
++      text: () => config.includeHarnessIdentity.get() ? '你是由 DeepSeek Harness 驱动的 AI 智能体。' : '',
+     })
+     this.section({
+       name: PERSONA_PREFIX_SECTION,
+@@ -714,6 +721,16 @@ export class SystemPrompt extends Service {
+     return { ...assembly, contexts }
+   }
+ 
++  /** Await all scoped preparation listeners before reading providers. Use the same context object when passing its handle to assemble. */
++  async prepare(context: AssembleContext = {}): Promise<PreparedPrompt> {
++    context.signal?.throwIfAborted()
++    await this.ctx.serial(scopeTarget(this, context.scope), 'system-prompt/prepare', context)
++    context.signal?.throwIfAborted()
++    const handle: PreparedPrompt = Object.freeze({}) as PreparedPrompt
++    this.preparations.set(handle, { context, fields: Object.entries(context) })
++    return handle
++  }
++
+   /**
+    * Assemble global and scoped providers, detach tool parameters, apply
+    * canonical ordering, then run the presentation waterfall. Scoped variables
+@@ -722,9 +739,17 @@ export class SystemPrompt extends Service {
+    * prompt section; tool declarations stay provider-owned. Section text and
+    * lifecycle are fixed here; `systemUpdates()` compares them with committed state later.
+    * @param context - the optional scope, model step, and plugin-defined assembly fields.
++   * @param prepared - an optional single-use handle from {@link prepare} to skip duplicate preparation after step tool resolution. Existing callers still prepare automatically.
+    * @returns the post-waterfall presentation and the system updates for the supplied Session.
+    */
+-  async assemble(context: AssembleContext = {}): Promise<PromptAssembly> {
++  async assemble(context: AssembleContext = {}, prepared?: PreparedPrompt): Promise<PromptAssembly> {
++    const handle = prepared ?? await this.prepare(context)
++    const admission = this.preparations.get(handle)
++    this.preparations.delete(handle)
++    if (admission?.context !== context || admission.fields.some(([key, value]) => (context as Record<string, unknown>)[key] !== value)) {
++      throw new Error('Prompt preparation handle is expired or belongs to another assembly context')
++    }
++    context.signal?.throwIfAborted()
+     const scope = context.scope
+ 
+     // Committed names and provider values are captured before the waterfall can yield.
+@@ -775,7 +800,7 @@ export class SystemPrompt extends Service {
+       sectionByName.set(name, {
+         name,
+         order: retiredDefinition.order,
+-        text: retiredDefinition.retirement ?? `The earlier instructions from ${name} no longer apply.`,
++        text: retiredDefinition.retirement ?? `${name} 之前的指令不再适用。`,
+         interpolate: false,
+         retire: true,
+       })

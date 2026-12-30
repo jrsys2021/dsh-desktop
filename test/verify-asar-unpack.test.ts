@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -13,8 +14,10 @@ const { verifyAsarUnpack } = require('../scripts/verify/verify-asar-unpack.cjs')
 }
 
 const roots: string[] = []
-afterEach(async () => {
-  await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
+afterEach(() => {
+  // Electron's node:fs exposes app.asar as a virtual directory, so async rm
+  // fails with ENOTEMPTY when removing the surrounding temporary tree.
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
 /** A 64-bit Mach-O header followed by padding. */

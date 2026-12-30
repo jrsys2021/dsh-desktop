@@ -1,0 +1,26 @@
+diff --git a/node_modules/@deepseek-ai/dsh-file-reference-local/lib/index.js b/node_modules/@deepseek-ai/dsh-file-reference-local/lib/index.js
+index 079959e..403e48f 100644
+--- a/node_modules/@deepseek-ai/dsh-file-reference-local/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-file-reference-local/lib/index.js
+@@ -388,7 +388,7 @@ var LocalFileReferenceService = class extends FileReferenceService {
+ 					name: "context:file-reference",
+ 					order: scope.systemPrompt.getSectionOrder("FILE_REFERENCE"),
+ 					text: FILE_REFERENCE_PROMPT,
+-					retirement: "The instructions for context:file-reference no longer apply."
++                                      retirement: "context:file-reference 的指令不再适用。"
+ 				});
+ 			});
+ 			this.promptFibers.set(agent, fiber);
+diff --git a/node_modules/@deepseek-ai/dsh-file-reference-local/src/index.ts b/node_modules/@deepseek-ai/dsh-file-reference-local/src/index.ts
+index 7c90181..1d26e07 100644
+--- a/node_modules/@deepseek-ai/dsh-file-reference-local/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-file-reference-local/src/index.ts
+@@ -82,7 +82,7 @@ export class LocalFileReferenceService extends FileReferenceService {
+           name: 'context:file-reference',
+           order: scope.systemPrompt.getSectionOrder('FILE_REFERENCE'),
+           text: FILE_REFERENCE_PROMPT,
+-          retirement: 'The instructions for context:file-reference no longer apply.',
++          retirement: 'context:file-reference 的指令不再适用。',
+         })
+       })
+       this.promptFibers.set(agent, fiber)

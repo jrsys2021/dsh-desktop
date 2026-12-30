@@ -1,3 +1,4 @@
+import './helpers/sharp-wasm.mjs';
 import { randomBytes } from 'node:crypto';
 import { expect, it } from 'vitest';
 import sharp from 'sharp';

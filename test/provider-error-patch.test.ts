@@ -6,6 +6,13 @@ async function readPatch(packageName: string): Promise<string> {
   return readFile(patchPath(packageName), 'utf8')
 }
 
+function decodeBundledStrings(patch: string): string {
+  return patch
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\'/g, "'")
+}
+
 describe('provider error classification patches', () => {
   it('distinguishes quota, authentication, and forbidden failures', async () => {
     const deepseekPatch = await readPatch('@deepseek-ai/dsh-llm-deepseek')
@@ -39,15 +46,16 @@ describe('provider error classification patches', () => {
       ['@deepseek-ai/dsh-client-ui-trajectory', 'details']
     ] as const) {
       const patch = await readPatch(packageName)
+      const copy = decodeBundledStrings(patch)
 
       expect(patch).toContain(`"${prefix}.failure.quota"`)
       expect(patch).toContain(`"${prefix}.failure.forbidden"`)
-      expect(patch).toContain('账户额度或余额不足')
-      expect(patch).toContain('模型服务商拒绝了本次请求')
-      expect(patch).toContain(
+      expect(copy).toContain('账户额度或余额不足')
+      expect(copy).toContain('模型服务商拒绝了本次请求')
+      expect(copy).toContain(
         "Your account has insufficient quota or balance. Add credits or check your provider's usage limits."
       )
-      expect(patch).toContain(
+      expect(copy).toContain(
         'The model provider denied this request. Check your account permissions, region, or model access.'
       )
     }

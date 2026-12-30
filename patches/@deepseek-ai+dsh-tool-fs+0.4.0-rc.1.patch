@@ -1,0 +1,1079 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-fs/lib/index.js
+index 4493394..a564c70 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/lib/index.js
+@@ -32,7 +32,7 @@ function newAccumulator() {
+ 	};
+ }
+ function truncateLine(line, maxLineLength) {
+-	return line.length > maxLineLength ? `${line.substring(0, maxLineLength)}... (line truncated to ${maxLineLength} chars)` : line;
++    return line.length > maxLineLength ? `${line.substring(0, maxLineLength)}...（该行已截断为 ${maxLineLength} 个字符）` : line;
+ }
+ function lineByteSize(line, currentLineCount) {
+ 	return Buffer.byteLength(line, "utf8") + (currentLineCount > 0 ? 1 : 0);
+@@ -60,7 +60,7 @@ function stripCarriageReturn(line) {
+ 	return line.endsWith("\r") ? line.slice(0, -1) : line;
+ }
+ function finish(acc, request, displayPath) {
+-	if (!acc.truncatedByBytes && request.offset > acc.totalLines && !(acc.totalLines === 0 && request.offset === 1)) throw new FsError(`offset ${request.offset} is out of range for "${displayPath}" (${acc.totalLines} lines)`, "FS_NOT_FOUND");
++    if (!acc.truncatedByBytes && request.offset > acc.totalLines && !(acc.totalLines === 0 && request.offset === 1)) throw new FsError(`offset ${request.offset} 超出 "${displayPath}" 的范围（共 ${acc.totalLines} 行）`, "FS_NOT_FOUND");
+ 	return {
+ 		lines: acc.lines,
+ 		totalLines: acc.totalLines,
+@@ -121,9 +121,9 @@ async function buildWindow(chunks, request, displayPath) {
+ function formatReadOutput(displayPath, outcome) {
+ 	const endLine = outcome.lines.at(-1)?.number ?? Math.max(0, outcome.offset - 1);
+ 	let footer;
+-	if (outcome.truncatedByBytes) footer = `(Output capped. Showing lines ${outcome.offset}-${endLine}. Use offset=${endLine + 1} to continue.)`;
+-	else if (endLine < outcome.totalLines) footer = `(Showing lines ${outcome.offset}-${endLine} of ${outcome.totalLines}. Use offset=${endLine + 1} to continue.)`;
+-	else footer = `(End of file - total ${outcome.totalLines} lines)`;
++    if (outcome.truncatedByBytes) footer = `（输出已达上限。显示第 ${outcome.offset}-${endLine} 行。使用 offset=${endLine + 1} 继续读取。）`;
++    else if (endLine < outcome.totalLines) footer = `（显示第 ${outcome.offset}-${endLine} 行，共 ${outcome.totalLines} 行。使用 offset=${endLine + 1} 继续读取。）`;
++    else footer = `（文件结束 - 共 ${outcome.totalLines} 行）`;
+ 	return `<path>${displayPath}</path>
+ <type>file</type>
+ <content>
+@@ -192,9 +192,9 @@ function readMetaFromMeta(meta) {
+ function requireRegularReadTarget(ctx, target, info, exec) {
+ 	if (info === void 0) {
+ 		ctx.emit("fs/observed", target, { kind: "absent" }, exec);
+-		throw new FsError(`cannot read "${target.displayPath}": not found`, "FS_NOT_FOUND");
++            throw new FsError(`无法读取 "${target.displayPath}"：文件不存在`, "FS_NOT_FOUND");
+ 	}
+-	if (info.type !== "file") throw new FsError(`cannot read "${target.displayPath}": not a regular file`, "FS_NOT_REGULAR_FILE");
++    if (info.type !== "file") throw new FsError(`无法读取 "${target.displayPath}"：不是常规文件`, "FS_NOT_REGULAR_FILE");
+ 	return info;
+ }
+ /**
+@@ -227,7 +227,7 @@ const READ_LIMIT = 2e3;
+ */
+ const STREAM_MIN_SIZE = 10 * 1024 * 1024;
+ function parsePositiveInteger(value, name) {
+-	if (!Number.isFinite(value) || !Number.isInteger(value) || value < 1) throw new ToolArgsError([`${name} must be a positive integer`]);
++    if (!Number.isFinite(value) || !Number.isInteger(value) || value < 1) throw new ToolArgsError([`${name} 必须是正整数`]);
+ 	return value;
+ }
+ /**
+@@ -237,10 +237,10 @@ function parsePositiveInteger(value, name) {
+ * @returns the validated input with `offset` defaulted to 1 and `limit` to `maxLimit`.
+ */
+ function parseReadArgs(args, maxLimit) {
+-	if (args.file_path.trim().length === 0) throw new ToolArgsError(["file_path must be a non-empty string"]);
+-	const offset = args.offset === void 0 ? 1 : parsePositiveInteger(args.offset, "offset");
+-	const limit = args.limit === void 0 ? maxLimit : parsePositiveInteger(args.limit, "limit");
+-	if (limit > maxLimit) throw new ToolArgsError([`limit must be less than or equal to ${maxLimit}`]);
++    if (args.file_path.trim().length === 0) throw new ToolArgsError(["file_path 必须是非空字符串"]);
++    const offset = args.offset === void 0 ? 1 : parsePositiveInteger(args.offset, "offset");
++    const limit = args.limit === void 0 ? maxLimit : parsePositiveInteger(args.limit, "limit");
++    if (limit > maxLimit) throw new ToolArgsError([`limit 必须小于或等于 ${maxLimit}`]);
+ 	return {
+ 		filePath: args.file_path,
+ 		offset,
+@@ -279,23 +279,23 @@ function applyReadTool(ctx, caps, selection) {
+ 		name: "read",
+ 		guidance: {
+ 			order: "TOOL_READ",
+-			text: "Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.",
+-			retirement: "The read tool is no longer available. Its guidance no longer applies."
++			text: "使用 read 工具查看文本文件，不要使用 cat、sed、head、tail 等 shell 命令。可用 offset 和 limit 读取指定行范围，或继续读取大文件。",
++			retirement: "read 工具已不再可用，其指引不再适用。"
+ 		},
+-		description: "Read a UTF-8 text file and return line-numbered content.",
++		description: "读取 UTF-8 文本文件并返回带行号的内容。",
+ 		parameters: {
+ 			file_path: {
+ 				type: "string",
+ 				required: true,
+-				description: "Path to read, resolved by the filesystem backend."
++				description: "要读取的路径，由文件系统后端解析。"
+ 			},
+ 			offset: {
+ 				type: "number",
+-				description: "1-based first line to return. Defaults to 1."
++				description: "要返回的起始行（从 1 开始）。默认为 1。"
+ 			},
+ 			limit: {
+ 				type: "number",
+-				description: `Maximum number of lines to return. Defaults to ${caps.limit}.`
++                                description: `最多返回的行数。默认值为 ${caps.limit}。`
+ 			}
+ 		},
+ 		output: {
+@@ -306,7 +306,7 @@ function applyReadTool(ctx, caps, selection) {
+ 					path: {
+ 						type: "string",
+ 						required: true,
+-						description: "Canonical absolute path in the filesystem execution world."
++						description: "文件系统执行世界中的规范绝对路径。"
+ 					},
+ 					offset: {
+ 						type: "integer",
+@@ -506,8 +506,8 @@ function pathFromMeta(meta) {
+ */
+ function remediateFsError(error, displayPath) {
+ 	if (!(error instanceof FsError)) return error;
+-	if (error.code === "FS_NOT_OBSERVED") return new FsError(`cannot modify "${displayPath}": file has not been read — read the file, then retry`, error.code, { cause: error });
+-	if (error.code === "FS_STALE_VERSION") return new FsError(`${error.message} — re-read the file, then retry`, error.code, { cause: error });
++    if (error.code === "FS_NOT_OBSERVED") return new FsError(`无法修改 "${displayPath}"：文件尚未被读取——请先读取该文件，然后重试`, error.code, { cause: error });
++    if (error.code === "FS_STALE_VERSION") return new FsError(`${error.message}——请重新读取该文件，然后重试`, error.code, { cause: error });
+ 	return error;
+ }
+ //#endregion
+@@ -548,7 +548,7 @@ function mutationResult(ctx, fs, target, outcome, exec) {
+ * @returns the camelCased input; `content` passes through untouched.
+ */
+ function parseWriteArgs(args) {
+-	if (args.file_path.trim().length === 0) throw new ToolArgsError(["file_path must be a non-empty string"]);
++    if (args.file_path.trim().length === 0) throw new ToolArgsError(["file_path 必须是非空字符串"]);
+ 	return {
+ 		filePath: args.file_path,
+ 		content: args.content
+@@ -564,7 +564,7 @@ function formatWriteOutput(displayPath, outcome) {
+ 	return `<path>${displayPath}</path>
+ <type>file</type>
+ <content>
+-${outcome.operation === "create" ? "Created" : "Updated"} file
++${outcome.operation === "create" ? "已创建" : "已更新"}文件
+ </content>`;
+ }
+ /**
+@@ -579,20 +579,20 @@ function applyWriteTool(ctx, sandbox, withEdit, selection) {
+ 		name: "write",
+ 		guidance: {
+ 			order: "TOOL_WRITE",
+-			text: `Read an existing file before overwriting it with write${withEdit ? " and prefer edit for targeted changes" : ""}.`,
+-			retirement: "The write tool is no longer available. Its guidance no longer applies."
++			text: `使用 write 覆盖已有文件前，请先读取该文件${withEdit ? "；局部修改优先使用 edit" : ""}。`,
++			retirement: "write 工具已不再可用，其指引不再适用。"
+ 		},
+-		description: "Create or fully replace a UTF-8 text file.",
++		description: "创建或完全替换 UTF-8 文本文件。",
+ 		parameters: {
+ 			file_path: {
+ 				type: "string",
+ 				required: true,
+-				description: "Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."
++				description: "要写入的路径，由文件系统后端解析。请在参数中把 `file_path` 放在 `content` 之前。"
+ 			},
+ 			content: {
+ 				type: "string",
+ 				required: true,
+-				description: "Full UTF-8 text content to write."
++				description: "要写入的完整 UTF-8 文本内容。"
+ 			},
+ 			...sandbox.escalationModes.length > 0 ? ESCALATION_SCHEMA_FIELDS.operation : {}
+ 		},
+@@ -604,7 +604,7 @@ function applyWriteTool(ctx, sandbox, withEdit, selection) {
+ 					path: {
+ 						type: "string",
+ 						required: true,
+-						description: "Canonical absolute path in the filesystem execution world."
++						description: "文件系统执行世界中的规范绝对路径。"
+ 					},
+ 					operation: {
+ 						type: "string",
+@@ -954,7 +954,7 @@ async function commitPatch(ctx, fs, sandbox, exec, policy, operations) {
+ 				operation: record,
+ 				failure: {
+ 					...failure,
+-					message: `${failure.message} — re-read the affected files before retrying`
++                                    message: `${failure.message}——重试前请重新读取受影响的文件`
+ 				}
+ 			} : {
+ 				status: "failed",
+@@ -978,6 +978,7 @@ async function commitPatch(ctx, fs, sandbox, exec, policy, operations) {
+ }
+ //#endregion
+ //#region lib/types/patch/preflight.js
++const OPERATION_VERB = { add: "添加", update: "更新", delete: "删除", move: "移动", edit: "编辑" };
+ var Preflight = class {
+ 	ctx;
+ 	files;
+@@ -1006,24 +1007,24 @@ var Preflight = class {
+ 		return state;
+ 	}
+ 	regular(state, target) {
+-		if (state.info !== void 0 && state.info.type !== "file") throw new FsError(`cannot modify "${target.displayPath}": not a regular file`, "FS_NOT_REGULAR_FILE");
++           if (state.info !== void 0 && state.info.type !== "file") throw new FsError(`无法修改 "${target.displayPath}"：不是常规文件`, "FS_NOT_REGULAR_FILE");
+ 	}
+ 	async source(state, target, kind) {
+ 		const intent = state.touched ? void 0 : await sourceIntent(this.ctx, this.exec, target, kind === "delete" ? "delete" : "edit");
+-		if (!state.exists) throw new FsError(`cannot ${kind} "${target.displayPath}": not found`, "FS_NOT_FOUND");
++                   if (!state.exists) throw new FsError(`无法${OPERATION_VERB[kind]} "${target.displayPath}"：文件不存在`, "FS_NOT_FOUND");
+ 		this.regular(state, target);
+-		if (intent !== void 0 && intent.version !== state.info?.version) throw new FsError(`cannot ${kind} "${target.displayPath}": file changed since it was read`, "FS_STALE_VERSION");
++                   if (intent !== void 0 && intent.version !== state.info?.version) throw new FsError(`无法${OPERATION_VERB[kind]} "${target.displayPath}"：文件在读取后发生了变化`, "FS_STALE_VERSION");
+ 	}
+ 	async destination(state, target) {
+ 		const intent = state.touched ? void 0 : await destinationIntent(this.ctx, this.exec, target);
+ 		this.regular(state, target);
+-		if (intent?.kind === "createIfAbsent" && state.exists) throw new FsError(`cannot overwrite existing "${target.displayPath}" without reading it first`, "FS_NOT_OBSERVED");
+-		if (intent?.kind === "replaceIfVersion" && (!state.exists || state.info?.version !== intent.version)) throw new FsError(`cannot write "${target.displayPath}": file changed since it was read`, "FS_STALE_VERSION");
++                   if (intent?.kind === "createIfAbsent" && state.exists) throw new FsError(`无法覆盖已存在的 "${target.displayPath}"：请先读取该文件`, "FS_NOT_OBSERVED");
++                   if (intent?.kind === "replaceIfVersion" && (!state.exists || state.info?.version !== intent.version)) throw new FsError(`无法写入 "${target.displayPath}"：文件在读取后发生了变化`, "FS_STALE_VERSION");
+ 	}
+ 	async content(state, target) {
+ 		if (state.content === void 0) {
+ 			const text = await this.files.fs.readText(target, this.exec.signal);
+-			if (text.includes("\0")) throw new FsError(`cannot patch "${target.displayPath}": binary file`, "FS_NOT_TEXT");
++                           if (text.includes("\0")) throw new FsError(`无法打补丁 "${target.displayPath}"：这是二进制文件`, "FS_NOT_TEXT");
+ 			state.content = text.replace(/\r\n/g, "\n");
+ 		}
+ 		return state.content;
+@@ -1047,11 +1048,11 @@ var Preflight = class {
+ 		}
+ 	}
+ 	async simulate(operation) {
+-		if (operation.kind === "move" && operation.target.targetKey === operation.destination.targetKey) throw new FsError(`cannot move "${operation.target.displayPath}" to itself`, "FS_SAME_TARGET");
++           if (operation.kind === "move" && operation.target.targetKey === operation.destination.targetKey) throw new FsError(`无法将 "${operation.target.displayPath}" 移动到自身`, "FS_SAME_TARGET");
+ 		if (operation.kind === "delete" || operation.kind === "move") {
+ 			if ((await this.files.fs.lstat(operation.rawPath, this.files.resolveOptions, this.exec.signal))?.type === "symlink") return {
+ 				code: "PATCH_SYMLINK_SOURCE",
+-				message: `cannot ${operation.kind} "${operation.target.displayPath}": path is a symbolic link — operate on its target path instead`
++                           message: `无法${OPERATION_VERB[operation.kind]} "${operation.target.displayPath}"：路径是符号链接——请改为操作其目标路径`
+ 			};
+ 		}
+ 		const state = await this.state(operation.target);
+@@ -1080,7 +1081,7 @@ var Preflight = class {
+ 					return {
+ 						code: "FS_PATCH_MISMATCH",
+ 						hunkLine: result.failure.hunkLineNumber,
+-						message: `cannot patch "${operation.target.displayPath}": hunk at patch line ${result.failure.hunkLineNumber} (${result.failure.stage}) does not match — ${preview}`
++                                           message: `无法打补丁 "${operation.target.displayPath}"：补丁第 ${result.failure.hunkLineNumber} 行的 hunk（${result.failure.stage}）不匹配——${preview}`
+ 					};
+ 				}
+ 				if (operation.kind === "move") {
+@@ -1248,8 +1249,8 @@ function rejection(code, message) {
+ }
+ function refusalError(first, ...rest) {
+ 	const refusals = [first, ...rest];
+-	const lines = refusals.map(({ operation, failure }) => `- operation ${operation.index + 1} (${operation.kind} ${operation.path}, patch line ${operation.patchLine}): ${failure.message}`);
+-	return rejection(first.failure.code, `Patch rejected before any change (${refusals.length} problems):\n${lines.join("\n")}`);
++   const lines = refusals.map(({ operation, failure }) => `- 操作 ${operation.index + 1}（${operation.kind} ${operation.path}，补丁行 ${operation.patchLine}）：${failure.message}`);
++   return rejection(first.failure.code, `补丁在任何改动前被拒绝（${refusals.length} 个问题）：\n${lines.join("\n")}`);
+ }
+ /**
+ * Convert a report into a commit value, or reject while no disk change exists.
+@@ -1297,27 +1298,27 @@ function completedLines(operations) {
+ * @returns concise model-visible text without whole-file contents.
+ */
+ function renderPatch(value) {
+-	if (!patchStopped(value)) return value.operations.length === 0 ? "Success. No operations in patch." : ["Success. Updated the following files:", ...completedLines(value.operations)].join("\n");
++   if (!patchStopped(value)) return value.operations.length === 0 ? "成功。补丁中没有操作。" : ["成功。已更新以下文件：", ...completedLines(value.operations)].join("\n");
+ 	const completed = value.operations.filter((operation) => operation.status === "completed").length;
+-	const lines = [`Patch stopped after ${completed} of ${value.operations.length} operations.`];
+-	if (completed > 0) lines.push("Completed:", ...completedLines(value.operations));
++   const lines = [`补丁在完成 ${completed}/${value.operations.length} 个操作后停止。`];
++   if (completed > 0) lines.push("已完成：", ...completedLines(value.operations));
+ 	for (const [status, title] of [
+-		["failed", "Failed:"],
+-		["unknown", "Outcome unknown:"],
+-		["skipped", "Not executed:"]
++           ["failed", "失败："],
++           ["unknown", "结果未知："],
++           ["skipped", "未执行："]
+ 	]) {
+ 		const operations = value.operations.filter((operation) => operation.status === status);
+ 		if (operations.length === 0) continue;
+ 		lines.push(title);
+ 		for (const operation of operations) {
+-			const label = `- operation ${operation.index + 1} (${operation.kind} ${operation.path}`;
++                   const label = `- 操作 ${operation.index + 1}（${operation.kind} ${operation.path}`;
+ 			if (status === "skipped") {
+-				lines.push(`${label})`);
++				lines.push(`${label}）`);
+ 				continue;
+ 			}
+ 			const destination = operation.destination === void 0 ? "" : ` -> ${operation.destination}`;
+-			lines.push(`${label}${destination}, patch line ${operation.patchLine}): ${operation.message}`);
+-			if (status === "failed" && operation.kind === "move" && operation.changes?.length) lines.push(`  destination ${operation.destination} was written; source ${operation.path} remains`);
++                           lines.push(`${label}${destination}，补丁行 ${operation.patchLine}）：${operation.message}`);
++                           if (status === "failed" && operation.kind === "move" && operation.changes?.length) lines.push(`  已写入目标 ${operation.destination}；源文件 ${operation.path} 仍保留`);
+ 		}
+ 	}
+ 	return lines.join("\n");
+@@ -1420,14 +1421,14 @@ function applyApplyPatchTool(ctx, sandbox, selection) {
+ 		name: "apply_patch",
+ 		guidance: {
+ 			order: "TOOL_APPLY_PATCH",
+-			text: "Prefer apply_patch over separate edit calls for changes across files or separated regions. Give every hunk enough surrounding context lines to match one place in the current file. The whole patch is checked first (syntax, hunk matching, missing files) and a rejected patch changes nothing; once applying starts, operations run in order, stop at the first failure, and are not rolled back, so re-read affected files before retrying when needed."
++			text: "跨文件或多个分离区域的修改，优先使用 apply_patch，而不是分别调用 edit。每个 hunk 都应带足上下文行，以便在当前文件中唯一匹配到目标位置。整个补丁会先经过校验（语法、hunk 匹配、文件缺失等），被拒绝的补丁不会产生任何改动；补丁开始应用后，操作会按顺序执行，并在第一个失败处停止，且不会回滚，因此重试前需要重新读取受影响的文件。"
+ 		},
+-		description: "Create, update, delete, or move UTF-8 text files with one patch; prefer it over multiple edit calls when a change spans several files or separated regions.",
++		description: "使用一个补丁创建、更新、删除或移动 UTF-8 文本文件；当改动跨多个文件或多个分离区域时，优先使用它而非多次调用 edit。",
+ 		parameters: {
+ 			input: {
+ 				type: "string",
+ 				required: true,
+-				description: "Patch text: start with *** Begin Patch and end with *** End Patch. Use *** Add File: path with + lines; *** Update File: path, optionally followed by *** Move to: path, with @@ or @@ context and space-prefixed context, + added, or - removed lines; *** End of File anchors the last hunk to the file end. Use *** Delete File: path to delete. Paths are relative to the Session working directory."
++				description: "补丁文本：以 *** Begin Patch 开头，以 *** End Patch 结尾。使用 *** Add File: path 并跟以 + 开头的行；使用 *** Update File: path，后可跟 *** Move to: path，并包含 @@ 或 @@ 上下文行以及以空格开头的上下文行、以 + 开头的新增行或以 - 开头的删除行；*** End of File 用于将最后一个 hunk 锚定到文件末尾。使用 *** Delete File: path 删除文件。路径相对于会话工作目录。"
+ 			},
+ 			...sandbox.escalationModes.length > 0 ? ESCALATION_SCHEMA_FIELDS.operation : {}
+ 		},
+@@ -1467,9 +1468,9 @@ function applyApplyPatchTool(ctx, sandbox, selection) {
+ * @returns the camelCased input with `replace_all` defaulted to false.
+ */
+ function parseEditArgs(args) {
+-	if (args.file_path.trim().length === 0) throw new ToolArgsError(["file_path must be a non-empty string"]);
+-	if (args.old_string.length === 0) throw new ToolArgsError(["old_string must be a non-empty string"]);
+-	if (args.old_string === args.new_string) throw new ToolArgsError(["old_string and new_string must differ"]);
++    if (args.file_path.trim().length === 0) throw new ToolArgsError(["file_path 必须是非空字符串"]);
++    if (args.old_string.length === 0) throw new ToolArgsError(["old_string 必须是非空字符串"]);
++    if (args.old_string === args.new_string) throw new ToolArgsError(["old_string 和 new_string 必须不同"]);
+ 	return {
+ 		filePath: args.file_path,
+ 		oldString: args.old_string,
+@@ -1484,7 +1485,7 @@ function parseEditArgs(args) {
+ * @returns the confirmation sentence the model sees as the tool result.
+ */
+ function formatEditOutput(displayPath, replaceAll) {
+-	return replaceAll ? `The file ${displayPath} has been updated. All occurrences were successfully replaced.` : `The file ${displayPath} has been updated successfully.`;
++    return replaceAll ? `文件 ${displayPath} 已更新。所有匹配项均已成功替换。` : `文件 ${displayPath} 已成功更新。`;
+ }
+ /**
+ * Register the `edit` tool and its system-prompt guidance with the same lifetime.
+@@ -1497,29 +1498,29 @@ function applyEditTool(ctx, sandbox, selection) {
+ 		name: "edit",
+ 		guidance: {
+ 			order: "TOOL_EDIT",
+-			text: "Read a file before editing it unless you just created or edited it in this session.",
+-			retirement: "The edit tool is no longer available. Its guidance no longer applies."
++			text: "修改文件前请先读取该文件，除非它是在本次会话中刚刚创建或修改过的。",
++			retirement: "edit 工具已不再可用，其指引不再适用。"
+ 		},
+-		description: "Edit an existing UTF-8 text file by replacing literal text.",
++		description: "通过替换字面文本编辑现有的 UTF-8 文本文件。",
+ 		parameters: {
+ 			file_path: {
+ 				type: "string",
+ 				required: true,
+-				description: "Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."
++				description: "要编辑的路径，由文件系统后端解析。请在参数中把 `file_path` 放在 `old_string` 和 `new_string` 之前。"
+ 			},
+ 			old_string: {
+ 				type: "string",
+ 				required: true,
+-				description: "Literal text to replace."
++				description: "要替换的字面文本。"
+ 			},
+ 			new_string: {
+ 				type: "string",
+ 				required: true,
+-				description: "Literal replacement text. Use an empty string to delete the match."
++				description: "替换用的字面文本。使用空字符串可删除匹配内容。"
+ 			},
+ 			replace_all: {
+ 				type: "boolean",
+-				description: "Replace all matches. Defaults to false; when false, old_string must appear exactly once."
++				description: "替换所有匹配项。默认为 false；为 false 时，old_string 必须恰好出现一次。"
+ 			},
+ 			...sandbox.escalationModes.length > 0 ? ESCALATION_SCHEMA_FIELDS.operation : {}
+ 		},
+@@ -1531,7 +1532,7 @@ function applyEditTool(ctx, sandbox, selection) {
+ 					path: {
+ 						type: "string",
+ 						required: true,
+-						description: "Canonical absolute path in the filesystem execution world."
++						description: "文件系统执行世界中的规范绝对路径。"
+ 					},
+ 					before: {
+ 						type: "string",
+@@ -1738,13 +1739,13 @@ async function assertImageCapableRoute(ctx, exec, requestedPath) {
+ 	const provider = routed?.provider ?? exec.agent?.options.provider;
+ 	const model = routed?.model ?? exec.agent?.options.model;
+ 	const llm = ctx.get("llm");
+-	if (provider === void 0 || model === void 0 || llm === void 0) throw new ToolContextUnavailableError(`cannot read "${requestedPath}" as an image: the current model route could not be resolved`);
++    if (provider === void 0 || model === void 0 || llm === void 0) throw new ToolContextUnavailableError(`无法将 "${requestedPath}" 作为图像读取：无法解析当前模型路由`);
+ 	const active = await llm.resolveModelInfo(provider, model, exec.signal);
+-	if (active.inputModalities === void 0 || !active.inputModalities.includes("image")) throw new ImageInputError(`cannot read "${requestedPath}" as an image: model "${model}" does not declare image input; switch to an image-capable model to read images`, "MODEL_DOES_NOT_SUPPORT_IMAGES");
++    if (active.inputModalities === void 0 || !active.inputModalities.includes("image")) throw new ImageInputError(`无法将 "${requestedPath}" 作为图像读取：模型 "${model}" 未声明支持图像输入；请切换到支持图像的模型后再读取图像`, "MODEL_DOES_NOT_SUPPORT_IMAGES");
+ }
+ /** Refuse a media type outside the deployment's accepted set, naming the offending path. */
+ function assertDeploymentAccepts(attachments, mediaType, displayPath) {
+-	if (!attachments.imageLimits.mediaTypes.includes(mediaType)) throw new ImageInputError(`cannot read "${displayPath}": ${mediaType} images are not accepted by this deployment`, "IMAGE_UNSUPPORTED_FORMAT");
++    if (!attachments.imageLimits.mediaTypes.includes(mediaType)) throw new ImageInputError(`无法读取 "${displayPath}"：当前部署不接受 ${mediaType} 图像`, "IMAGE_UNSUPPORTED_FORMAT");
+ }
+ /**
+ * Re-brand a structured image outcome into the durable attachment reference an
+@@ -1776,13 +1777,13 @@ function formatImageReadOutput(displayPath, image) {
+ 	if (image.originalDimensions !== void 0) {
+ 		const x = (image.originalDimensions.width / image.width).toFixed(2);
+ 		const y = (image.originalDimensions.height / image.height).toFixed(2);
+-		const advice = x === y ? `multiply coordinates by ${x}` : `multiply x coordinates by ${x} and y coordinates by ${y}`;
+-		scaled = ` (downscaled from ${image.originalDimensions.width}x${image.originalDimensions.height} px; ${advice} to locate features in the original file)`;
++           const advice = x === y ? `将所有坐标乘以 ${x}` : `将 x 坐标乘以 ${x}，y 坐标乘以 ${y}`;
++           scaled = `（从 ${image.originalDimensions.width}x${image.originalDimensions.height} px 缩小而来；${advice}，以便在原文件中定位特征）`;
+ 	}
+ 	return `<path>${displayPath}</path>
+ <type>image</type>
+ <content>
+-${image.mediaType} image, ${image.width}x${image.height} px, ${image.bytes} bytes${scaled}
++${image.mediaType} 图像，${image.width}x${image.height} px，${image.bytes} 字节${scaled}
+ </content>`;
+ }
+ /**
+@@ -1812,20 +1813,20 @@ function imageReadContent(value) {
+ function saveFailure(error, attachments, facts) {
+ 	if (!(error instanceof AttachmentError)) return error;
+ 	const detail = saveFailureDetail(error, attachments, facts);
+-	return detail === void 0 ? error : new AttachmentError(`cannot read "${facts.displayPath}": ${detail}`, error.code, { cause: error });
++    return detail === void 0 ? error : new AttachmentError(`无法读取 "${facts.displayPath}"：${detail}`, error.code, { cause: error });
+ }
+ /** The model-facing remedy for one attachment rejection, or undefined when the store message stands. */
+ function saveFailureDetail(error, attachments, facts) {
+ 	const { extension, mediaType, sniffed } = facts;
+ 	switch (error.code) {
+-		case "IMAGE_DIMENSION_TOO_LARGE": return `at least one image side exceeds the ${attachments.imageLimits.maxImageDimension}px limit; downscale the image and read the smaller copy`;
+-		case "IMAGE_TOO_MANY_PIXELS": return `the image exceeds the ${attachments.imageLimits.maxImagePixels}-pixel decoded-size limit; downscale the image and read the smaller copy`;
++                   case "IMAGE_DIMENSION_TOO_LARGE": return `至少有一条图像边超过了 ${attachments.imageLimits.maxImageDimension}px 的限制；请缩小图像后读取较小的副本`;
++                   case "IMAGE_TOO_MANY_PIXELS": return `图像超过了解码后 ${attachments.imageLimits.maxImagePixels} 像素的限制；请缩小图像后读取较小的副本`;
+ 		case "IMAGE_TOO_LARGE":
+-		case "IMAGES_TOO_LARGE": return "the image cannot be stored within the deployment's byte limits; downscale the image and read the smaller copy";
+-		case "UNSUPPORTED_IMAGE_TYPE": return `${mediaType} images are not accepted by this deployment`;
+-		case "INVALID_IMAGE": return "the bytes do not decode as a supported PNG/JPEG/WebP/GIF image; the file may be truncated or corrupt";
+-		case "IMAGE_TYPE_MISMATCH": return sniffed ? `the file signature claims ${mediaType}, but the bytes decode as a different image format; the file may be corrupt` : `the ${extension} extension declares ${mediaType}, but the bytes use a different image format; rename the file to match its actual format if it is PNG/JPEG/WebP/GIF, or convert it to one of those formats`;
+-		case "ATTACHMENT_WRITE_FAILED": return /16-bit PNG/iu.test(error.message) ? "the 16-bit PNG could not be converted to the normalized 8-bit sRGB form; convert it to an 8-bit PNG/JPEG/WebP and retry" : void 0;
++                   case "IMAGES_TOO_LARGE": return "图像无法在当前部署的字节限制内存储；请缩小图像后读取较小的副本";
++                   case "UNSUPPORTED_IMAGE_TYPE": return `当前部署不接受 ${mediaType} 图像`;
++                   case "INVALID_IMAGE": return "这些字节无法解码为受支持的 PNG/JPEG/WebP/GIF 图像；文件可能已截断或损坏";
++                   case "IMAGE_TYPE_MISMATCH": return sniffed ? `文件签名声明为 ${mediaType}，但字节解码为另一种图像格式；文件可能已损坏` : `${extension} 扩展名声明为 ${mediaType}，但字节使用了另一种图像格式；如果实际格式是 PNG/JPEG/WebP/GIF，请重命名文件以匹配其实际格式，或将其转换为这些格式之一`;
++                   case "ATTACHMENT_WRITE_FAILED": return /16-bit PNG/iu.test(error.message) ? "无法将 16 位 PNG 转换为规范化的 8 位 sRGB 形式；请将其转换为 8 位 PNG/JPEG/WebP 后重试" : void 0;
+ 		case "TOO_MANY_IMAGES":
+ 		case "INVALID_IMAGE_BASE64":
+ 		case "INVALID_FILE_BASE64":
+@@ -1853,11 +1854,11 @@ function saveFailureDetail(error, attachments, facts) {
+ function applyReadImageTool(ctx, selection) {
+ 	ctx.tools.register(defineTool({
+ 		name: "read_image",
+-		description: "Read a PNG/JPEG/WebP/GIF file and return the image itself. Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.",
++		description: "读取 PNG/JPEG/WebP/GIF 文件并返回图像本身。大图像会自动缩小；不要为了查看图像而安装图像库或创建缩略图。",
+ 		parameters: { file_path: {
+ 			type: "string",
+ 			required: true,
+-			description: "Path to the image file, resolved by the filesystem backend."
++			description: "图像文件路径，由文件系统后端解析。"
+ 		} },
+ 		output: {
+ 			schema: {
+@@ -1867,7 +1868,7 @@ function applyReadImageTool(ctx, selection) {
+ 					path: {
+ 						type: "string",
+ 						required: true,
+-						description: "Canonical absolute path in the filesystem execution world."
++						description: "文件系统执行世界中的规范绝对路径。"
+ 					},
+ 					image: IMAGE_VALUE_SCHEMA
+ 				}
+@@ -1878,12 +1879,12 @@ function applyReadImageTool(ctx, selection) {
+ 		isConcurrencySafe: () => true,
+ 		host: "bound",
+ 		async execute(args, exec) {
+-			if (args.file_path.trim().length === 0) throw new ToolArgsError(["file_path must be a non-empty string"]);
++                   if (args.file_path.trim().length === 0) throw new ToolArgsError(["file_path 必须是非空字符串"]);
+ 			const extension = extname(args.file_path).toLowerCase();
+ 			const declared = imageMediaTypeForPath(args.file_path);
+-			if (declared === void 0 && extension !== "") throw new ImageInputError(`cannot read "${args.file_path}": the ${extension} extension does not declare a supported image format; read_image accepts PNG/JPEG/WebP/GIF files, including extension-less files in those formats`, "IMAGE_UNSUPPORTED_FORMAT");
++                   if (declared === void 0 && extension !== "") throw new ImageInputError(`无法读取 "${args.file_path}"：${extension} 扩展名未声明受支持的图像格式；read_image 接受 PNG/JPEG/WebP/GIF 文件，包括这些格式的无扩展名文件`, "IMAGE_UNSUPPORTED_FORMAT");
+ 			const attachments = ctx.get("attachments");
+-			if (attachments === void 0) throw new ToolContextUnavailableError(`cannot read "${args.file_path}" as an image: no attachment service is mounted`);
++                   if (attachments === void 0) throw new ToolContextUnavailableError(`无法将 "${args.file_path}" 作为图像读取：未挂载附件服务`);
+ 			if (declared !== void 0) assertDeploymentAccepts(attachments, declared, args.file_path);
+ 			await assertImageCapableRoute(ctx, exec, args.file_path);
+ 			const files = await selection.files(exec);
+@@ -1891,7 +1892,7 @@ function applyReadImageTool(ctx, selection) {
+ 			const byteCap = Math.min(attachments.imageLimits.maxImageBytes, attachments.imageLimits.maxMessageImageBytes);
+ 			const data = await files.fs.readBytes(target, exec.signal, byteCap);
+ 			const mediaType = declared ?? sniffImageMediaType(data);
+-			if (mediaType === void 0) throw new ImageInputError(`cannot read "${target.displayPath}": the file content is not a supported image format; read_image accepts PNG/JPEG/WebP/GIF`, "IMAGE_UNSUPPORTED_FORMAT");
++                   if (mediaType === void 0) throw new ImageInputError(`无法读取 "${target.displayPath}"：文件内容不是受支持的图像格式；read_image 接受 PNG/JPEG/WebP/GIF`, "IMAGE_UNSUPPORTED_FORMAT");
+ 			if (declared === void 0) assertDeploymentAccepts(attachments, mediaType, target.displayPath);
+ 			let ref;
+ 			try {
+@@ -1985,7 +1986,7 @@ var FsSandboxController = class {
+ 	* @returns the policy, or undefined under an unsandboxed backend.
+ 	*/
+ 	async resolvePolicy(toolName, args, exec) {
+-		if (this.escalationModes.length === 0 && (args.sandbox_permissions !== void 0 || (args.justification ?? "").trim() !== "")) throw new ToolArgsError(["sandbox_permissions and justification are not available in this composition (no sandboxing filesystem to escalate)"]);
++           if (this.escalationModes.length === 0 && (args.sandbox_permissions !== void 0 || (args.justification ?? "").trim() !== "")) throw new ToolArgsError(["当前组合中不支持 sandbox_permissions 和 justification（没有可用于提权的沙箱文件系统）"]);
+ 		const target = exec.host;
+ 		const request = {};
+ 		if (exec.agent !== void 0) request.session = exec.agent.session;
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/apply-patch-output.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/apply-patch-output.ts
+index 5388b46..2ede21c 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/apply-patch-output.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/apply-patch-output.ts
+@@ -51,8 +51,8 @@ function rejection(code: PatchFailureCode, message: string): HarnessError {
+ function refusalError(first: PatchRefusal, ...rest: PatchRefusal[]): HarnessError {
+   const refusals = [first, ...rest]
+   const lines = refusals.map(({ operation, failure }) =>
+-    `- operation ${operation.index + 1} (${operation.kind} ${operation.path}, patch line ${operation.patchLine}): ${failure.message}`)
+-  return rejection(first.failure.code, `Patch rejected before any change (${refusals.length} problems):\n${lines.join('\n')}`)
++    `- 操作 ${operation.index + 1}（${operation.kind} ${operation.path}，补丁行 ${operation.patchLine}）：${failure.message}`)
++  return rejection(first.failure.code, `补丁在任何改动前被拒绝（${refusals.length} 个问题）：\n${lines.join('\n')}`)
+ }
+ 
+ /**
+@@ -104,23 +104,23 @@ function completedLines(operations: PatchToolValue['operations']): string[] {
+  */
+ export function renderPatch(value: PatchToolValue): string {
+   if (!patchStopped(value)) {
+-    return value.operations.length === 0 ? 'Success. No operations in patch.'
+-      : ['Success. Updated the following files:', ...completedLines(value.operations)].join('\n')
++    return value.operations.length === 0 ? '成功。补丁中没有操作。'
++      : ['成功。已更新以下文件：', ...completedLines(value.operations)].join('\n')
+   }
+   const completed = value.operations.filter(operation => operation.status === 'completed').length
+-  const lines = [`Patch stopped after ${completed} of ${value.operations.length} operations.`]
+-  if (completed > 0) lines.push('Completed:', ...completedLines(value.operations))
+-  for (const [status, title] of [['failed', 'Failed:'], ['unknown', 'Outcome unknown:'], ['skipped', 'Not executed:']] as const) {
++  const lines = [`补丁在完成 ${completed}/${value.operations.length} 个操作后停止。`]
++  if (completed > 0) lines.push('已完成：', ...completedLines(value.operations))
++  for (const [status, title] of [['failed', '失败：'], ['unknown', '结果未知：'], ['skipped', '未执行：']] as const) {
+     const operations = value.operations.filter(operation => operation.status === status)
+     if (operations.length === 0) continue
+     lines.push(title)
+     for (const operation of operations) {
+-      const label = `- operation ${operation.index + 1} (${operation.kind} ${operation.path}`
+-      if (status === 'skipped') { lines.push(`${label})`); continue }
++      const label = `- 操作 ${operation.index + 1}（${operation.kind} ${operation.path}`
++      if (status === 'skipped') { lines.push(`${label}）`); continue }
+       const destination = operation.destination === undefined ? '' : ` -> ${operation.destination}`
+-      lines.push(`${label}${destination}, patch line ${operation.patchLine}): ${operation.message}`)
++      lines.push(`${label}${destination}，补丁行 ${operation.patchLine}）：${operation.message}`)
+       if (status === 'failed' && operation.kind === 'move' && operation.changes?.length) {
+-        lines.push(`  destination ${operation.destination} was written; source ${operation.path} remains`)
++        lines.push(`  已写入目标 ${operation.destination}；源文件 ${operation.path} 仍保留`)
+       }
+     }
+   }
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/apply-patch.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/apply-patch.ts
+index 36693fd..b91e576 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/apply-patch.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/apply-patch.ts
+@@ -22,20 +22,15 @@ export function applyApplyPatchTool(ctx: Context, sandbox: FsSandboxController,
+     name: 'apply_patch',
+     guidance: {
+       order: 'TOOL_APPLY_PATCH',
+-      text: 'Prefer apply_patch over separate edit calls for changes across files or separated regions. '
+-        + 'Give every hunk enough surrounding context lines to match one place in the current file. '
+-        + 'The whole patch is checked first (syntax, hunk matching, missing files) and a rejected patch changes nothing; '
+-        + 'once applying starts, operations run in order, stop at the first failure, and are not rolled back, so re-read affected files before retrying when needed.',
++      text: '跨文件或多个分离区域的修改，优先使用 apply_patch，而不是分别调用 edit。'
++        + '每个 hunk 都应带足上下文行，以便在当前文件中唯一匹配到目标位置。'
++        + '整个补丁会先经过校验（语法、hunk 匹配、文件缺失等），被拒绝的补丁不会产生任何改动；'
++        + '补丁开始应用后，操作会按顺序执行，并在第一个失败处停止，且不会回滚，因此重试前需要重新读取受影响的文件。',
+     },
+-    description: 'Create, update, delete, or move UTF-8 text files with one patch; '
+-      + 'prefer it over multiple edit calls when a change spans several files or separated regions.',
++    description: '使用一个补丁创建、更新、删除或移动 UTF-8 文本文件；当改动跨多个文件或多个分离区域时，优先使用它而非多次调用 edit。',
+     parameters: {
+       input: { type: 'string', required: true,
+-        description: 'Patch text: start with *** Begin Patch and end with *** End Patch. '
+-          + 'Use *** Add File: path with + lines; *** Update File: path, optionally followed by *** Move to: path, '
+-          + 'with @@ or @@ context and space-prefixed context, + added, or - removed lines; '
+-          + '*** End of File anchors the last hunk to the file end. Use *** Delete File: path to delete. '
+-          + 'Paths are relative to the Session working directory.',
++        description: '补丁文本：以 *** Begin Patch 开头，以 *** End Patch 结尾。使用 *** Add File: path 并跟以 + 开头的行；使用 *** Update File: path，后可跟 *** Move to: path，并包含 @@ 或 @@ 上下文行以及以空格开头的上下文行、以 + 开头的新增行或以 - 开头的删除行；*** End of File 用于将最后一个 hunk 锚定到文件末尾。使用 *** Delete File: path 删除文件。路径相对于会话工作目录。',
+       },
+       ...sandbox.escalationModes.length > 0 ? ESCALATION_SCHEMA_FIELDS.operation : {},
+     },
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/edit.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/edit.ts
+index 66ea07c..b855627 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/edit.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/edit.ts
+@@ -46,9 +46,9 @@ interface EditToolArgs {
+  * @returns the camelCased input with `replace_all` defaulted to false.
+  */
+ export function parseEditArgs(args: { file_path: string; old_string: string; new_string: string; replace_all?: boolean }): EditInput {
+-  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path must be a non-empty string'])
+-  if (args.old_string.length === 0) throw new ToolArgsError(['old_string must be a non-empty string'])
+-  if (args.old_string === args.new_string) throw new ToolArgsError(['old_string and new_string must differ'])
++  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path 必须是非空字符串'])
++  if (args.old_string.length === 0) throw new ToolArgsError(['old_string 必须是非空字符串'])
++  if (args.old_string === args.new_string) throw new ToolArgsError(['old_string 和 new_string 必须不同'])
+   return {
+     filePath: args.file_path,
+     oldString: args.old_string,
+@@ -65,8 +65,8 @@ export function parseEditArgs(args: { file_path: string; old_string: string; new
+  */
+ export function formatEditOutput(displayPath: string, replaceAll: boolean): string {
+   return replaceAll
+-    ? `The file ${displayPath} has been updated. All occurrences were successfully replaced.`
+-    : `The file ${displayPath} has been updated successfully.`
++    ? `文件 ${displayPath} 已更新。所有匹配项均已成功替换。`
++    : `文件 ${displayPath} 已成功更新。`
+ }
+ 
+ /**
+@@ -80,19 +80,18 @@ export function applyEditTool(ctx: Context, sandbox: FsSandboxController, select
+     name: 'edit',
+     guidance: {
+       order: 'TOOL_EDIT',
+-      text: 'Read a file before editing it unless you just created or edited it in this session.',
+-      retirement: 'The edit tool is no longer available. Its guidance no longer applies.',
++      text: '修改文件前请先读取该文件，除非它是在本次会话中刚刚创建或修改过的。',
++      retirement: 'edit 工具已不再可用，其指引不再适用。',
+     },
+-    description: 'Edit an existing UTF-8 text file by replacing literal text.',
++    description: '通过替换字面文本编辑现有的 UTF-8 文本文件。',
+     parameters: {
+       file_path: {
+         type: 'string', required: true,
+-        description: 'Path to edit, resolved by the filesystem backend. '
+-          + 'Provide `file_path` before `old_string` and `new_string` in the arguments.',
++        description: '要编辑的路径，由文件系统后端解析。请在参数中把 `file_path` 放在 `old_string` 和 `new_string` 之前。',
+       },
+-      old_string: { type: 'string', required: true, description: 'Literal text to replace.' },
+-      new_string: { type: 'string', required: true, description: 'Literal replacement text. Use an empty string to delete the match.' },
+-      replace_all: { type: 'boolean', description: 'Replace all matches. Defaults to false; when false, old_string must appear exactly once.' },
++      old_string: { type: 'string', required: true, description: '要替换的字面文本。' },
++      new_string: { type: 'string', required: true, description: '替换用的字面文本。使用空字符串可删除匹配内容。' },
++      replace_all: { type: 'boolean', description: '替换所有匹配项。默认为 false；为 false 时，old_string 必须恰好出现一次。' },
+       ...sandbox.escalationModes.length > 0 ? ESCALATION_SCHEMA_FIELDS.operation : {},
+     },
+     output: {
+@@ -100,7 +99,7 @@ export function applyEditTool(ctx: Context, sandbox: FsSandboxController, select
+         type: 'object',
+         additionalProperties: false,
+         properties: {
+-          path: { type: 'string', required: true, description: 'Canonical absolute path in the filesystem execution world.' },
++          path: { type: 'string', required: true, description: '文件系统执行世界中的规范绝对路径。' },
+           before: { type: 'string', required: true },
+           after: { type: 'string', required: true },
+         },
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/error.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/error.ts
+index bd8028a..ca59f05 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/error.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/error.ts
+@@ -30,13 +30,13 @@ export function remediateFsError(error: unknown, displayPath: string): unknown {
+   if (!(error instanceof FsError)) return error
+   if (error.code === 'FS_NOT_OBSERVED') {
+     return new FsError(
+-      `cannot modify "${displayPath}": file has not been read — read the file, then retry`,
++      `无法修改 "${displayPath}"：文件尚未被读取——请先读取该文件，然后重试`,
+       error.code,
+       { cause: error },
+     )
+   }
+   if (error.code === 'FS_STALE_VERSION') {
+-    return new FsError(`${error.message} — re-read the file, then retry`, error.code, { cause: error })
++    return new FsError(`${error.message}——请重新读取该文件，然后重试`, error.code, { cause: error })
+   }
+   return error
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/patch/execute.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/patch/execute.ts
+index 24b5331..8adccf3 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/patch/execute.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/patch/execute.ts
+@@ -112,7 +112,7 @@ export async function commitPatch(
+       // stat can settle an aborted mutation; an I/O failure is settled by unchanged versions.
+       const uncertain = started && (error.code === 'FS_ABORTED' || (error.code === 'FS_IO_ERROR' && !await unchanged(fs, before)))
+       outcome = uncertain
+-        ? { status: 'unknown', operation: record, failure: { ...failure, message: `${failure.message} — re-read the affected files before retrying` } }
++        ? { status: 'unknown', operation: record, failure: { ...failure, message: `${failure.message}——重试前请重新读取受影响的文件` } }
+         : { status: 'failed', operation: record, failure, changes: [] }
+     }
+     outcomes[index] = outcome
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/patch/preflight.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/patch/preflight.ts
+index 668ded1..8eae41d 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/patch/preflight.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/patch/preflight.ts
+@@ -11,6 +11,8 @@ import type { FsSandboxController } from '../sandbox.ts'
+ import { destinationIntent, patchFailure, sourceIntent } from './plan.ts'
+ import type { PatchFailure, PatchRefusal, PlannedOperation } from './types.ts'
+ 
++const OPERATION_VERB = { add: '添加', update: '更新', delete: '删除', move: '移动', edit: '编辑' } as const
++
+ interface SimulatedFile {
+   exists: boolean
+   info: FsInfo | undefined
+@@ -39,16 +41,16 @@ class Preflight {
+ 
+   private regular(state: SimulatedFile, target: FsTarget): void {
+     if (state.info !== undefined && state.info.type !== 'file') {
+-      throw new FsError(`cannot modify "${target.displayPath}": not a regular file`, 'FS_NOT_REGULAR_FILE')
++      throw new FsError(`无法修改 "${target.displayPath}"：不是常规文件`, 'FS_NOT_REGULAR_FILE')
+     }
+   }
+ 
+   private async source(state: SimulatedFile, target: FsTarget, kind: 'delete' | 'edit' | 'move'): Promise<void> {
+     const intent = state.touched ? undefined : await sourceIntent(this.ctx, this.exec, target, kind === 'delete' ? 'delete' : 'edit')
+-    if (!state.exists) throw new FsError(`cannot ${kind} "${target.displayPath}": not found`, 'FS_NOT_FOUND')
++    if (!state.exists) throw new FsError(`无法${OPERATION_VERB[kind]} "${target.displayPath}"：文件不存在`, 'FS_NOT_FOUND')
+     this.regular(state, target)
+     if (intent !== undefined && intent.version !== state.info?.version) {
+-      throw new FsError(`cannot ${kind} "${target.displayPath}": file changed since it was read`, 'FS_STALE_VERSION')
++      throw new FsError(`无法${OPERATION_VERB[kind]} "${target.displayPath}"：文件在读取后发生了变化`, 'FS_STALE_VERSION')
+     }
+   }
+ 
+@@ -56,10 +58,10 @@ class Preflight {
+     const intent = state.touched ? undefined : await destinationIntent(this.ctx, this.exec, target)
+     this.regular(state, target)
+     if (intent?.kind === 'createIfAbsent' && state.exists) {
+-      throw new FsError(`cannot overwrite existing "${target.displayPath}" without reading it first`, 'FS_NOT_OBSERVED')
++      throw new FsError(`无法覆盖已存在的 "${target.displayPath}"：请先读取该文件`, 'FS_NOT_OBSERVED')
+     }
+     if (intent?.kind === 'replaceIfVersion' && (!state.exists || state.info?.version !== intent.version)) {
+-      throw new FsError(`cannot write "${target.displayPath}": file changed since it was read`, 'FS_STALE_VERSION')
++      throw new FsError(`无法写入 "${target.displayPath}"：文件在读取后发生了变化`, 'FS_STALE_VERSION')
+     }
+   }
+ 
+@@ -67,7 +69,7 @@ class Preflight {
+     if (state.content === undefined) {
+       const text = await this.files.fs.readText(target, this.exec.signal)
+       // readText samples only a prefix for NUL bytes; the mutation path rejects any NUL.
+-      if (text.includes('\0')) throw new FsError(`cannot patch "${target.displayPath}": binary file`, 'FS_NOT_TEXT')
++      if (text.includes('\0')) throw new FsError(`无法打补丁 "${target.displayPath}"：这是二进制文件`, 'FS_NOT_TEXT')
+       state.content = text.replace(/\r\n/g, '\n')
+     }
+     return state.content
+@@ -89,12 +91,12 @@ class Preflight {
+ 
+   private async simulate(operation: PlannedOperation): Promise<PatchFailure | undefined> {
+     if (operation.kind === 'move' && operation.target.targetKey === operation.destination.targetKey) {
+-      throw new FsError(`cannot move "${operation.target.displayPath}" to itself`, 'FS_SAME_TARGET')
++      throw new FsError(`无法将 "${operation.target.displayPath}" 移动到自身`, 'FS_SAME_TARGET')
+     }
+     if (operation.kind === 'delete' || operation.kind === 'move') {
+       const info = await this.files.fs.lstat(operation.rawPath, this.files.resolveOptions, this.exec.signal)
+       if (info?.type === 'symlink') return { code: 'PATCH_SYMLINK_SOURCE',
+-        message: `cannot ${operation.kind} "${operation.target.displayPath}": path is a symbolic link — operate on its target path instead` }
++        message: `无法${OPERATION_VERB[operation.kind]} "${operation.target.displayPath}"：路径是符号链接——请改为操作其目标路径` }
+     }
+     const state = await this.state(operation.target)
+     switch (operation.kind) {
+@@ -120,7 +122,7 @@ class Preflight {
+           const characters = Array.from(first)
+           const preview = characters.length > 80 ? `${characters.slice(0, 80).join('')}…` : first
+           return { code: 'FS_PATCH_MISMATCH', hunkLine: result.failure.hunkLineNumber,
+-            message: `cannot patch "${operation.target.displayPath}": hunk at patch line ${result.failure.hunkLineNumber} (${result.failure.stage}) does not match — ${preview}` }
++            message: `无法打补丁 "${operation.target.displayPath}"：补丁第 ${result.failure.hunkLineNumber} 行的 hunk（${result.failure.stage}）不匹配——${preview}` }
+         }
+         if (operation.kind === 'move') {
+           this.publish(operation.destination, result.after)
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/read-image.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/read-image.ts
+index 339226b..9108b2c 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/read-image.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/read-image.ts
+@@ -123,12 +123,12 @@ export async function assertImageCapableRoute(ctx: Context, exec: ToolExecution,
+   const model = routed?.model ?? exec.agent?.options.model
+   const llm = ctx.get('llm')
+   if (provider === undefined || model === undefined || llm === undefined) {
+-    throw new ToolContextUnavailableError(`cannot read "${requestedPath}" as an image: the current model route could not be resolved`)
++    throw new ToolContextUnavailableError(`无法将 "${requestedPath}" 作为图像读取：无法解析当前模型路由`)
+   }
+   const active = await llm.resolveModelInfo(provider, model, exec.signal)
+   if (active.inputModalities === undefined || !active.inputModalities.includes('image')) {
+     throw new ImageInputError(
+-      `cannot read "${requestedPath}" as an image: model "${model}" does not declare image input; switch to an image-capable model to read images`,
++      `无法将 "${requestedPath}" 作为图像读取：模型 "${model}" 未声明支持图像输入；请切换到支持图像的模型后再读取图像`,
+       'MODEL_DOES_NOT_SUPPORT_IMAGES',
+     )
+   }
+@@ -137,7 +137,7 @@ export async function assertImageCapableRoute(ctx: Context, exec: ToolExecution,
+ /** Refuse a media type outside the deployment's accepted set, naming the offending path. */
+ function assertDeploymentAccepts(attachments: AttachmentStore, mediaType: ImageMediaType, displayPath: string): void {
+   if (!attachments.imageLimits.mediaTypes.includes(mediaType)) {
+-    throw new ImageInputError(`cannot read "${displayPath}": ${mediaType} images are not accepted by this deployment`, 'IMAGE_UNSUPPORTED_FORMAT')
++    throw new ImageInputError(`无法读取 "${displayPath}"：当前部署不接受 ${mediaType} 图像`, 'IMAGE_UNSUPPORTED_FORMAT')
+   }
+ }
+ 
+@@ -177,14 +177,14 @@ export function formatImageReadOutput(displayPath: string, image: ImageReadValue
+     const x = (image.originalDimensions.width / image.width).toFixed(2)
+     const y = (image.originalDimensions.height / image.height).toFixed(2)
+     const advice = x === y
+-      ? `multiply coordinates by ${x}`
+-      : `multiply x coordinates by ${x} and y coordinates by ${y}`
+-    scaled = ` (downscaled from ${image.originalDimensions.width}x${image.originalDimensions.height} px; ${advice} to locate features in the original file)`
++      ? `将所有坐标乘以 ${x}`
++      : `将 x 坐标乘以 ${x}，y 坐标乘以 ${y}`
++    scaled = `（从 ${image.originalDimensions.width}x${image.originalDimensions.height} px 缩小而来；${advice}，以便在原文件中定位特征）`
+   }
+   return `<path>${displayPath}</path>
+ <type>image</type>
+ <content>
+-${image.mediaType} image, ${image.width}x${image.height} px, ${image.bytes} bytes${scaled}
++${image.mediaType} 图像，${image.width}x${image.height} px，${image.bytes} 字节${scaled}
+ </content>`
+ }
+ 
+@@ -225,7 +225,7 @@ function saveFailure(error: unknown, attachments: AttachmentStore, facts: SaveFa
+   const detail = saveFailureDetail(error, attachments, facts)
+   return detail === undefined
+     ? error
+-    : new AttachmentError(`cannot read "${facts.displayPath}": ${detail}`, error.code, { cause: error })
++    : new AttachmentError(`无法读取 "${facts.displayPath}"：${detail}`, error.code, { cause: error })
+ }
+ 
+ /** The model-facing remedy for one attachment rejection, or undefined when the store message stands. */
+@@ -236,23 +236,23 @@ function saveFailureDetail(error: AttachmentError, attachments: AttachmentStore,
+   // provider-side dimension rejections.
+   switch (error.code) {
+     case 'IMAGE_DIMENSION_TOO_LARGE':
+-      return `at least one image side exceeds the ${attachments.imageLimits.maxImageDimension}px limit; downscale the image and read the smaller copy`
++      return `至少有一条图像边超过了 ${attachments.imageLimits.maxImageDimension}px 的限制；请缩小图像后读取较小的副本`
+     case 'IMAGE_TOO_MANY_PIXELS':
+-      return `the image exceeds the ${attachments.imageLimits.maxImagePixels}-pixel decoded-size limit; downscale the image and read the smaller copy`
++      return `图像超过了解码后 ${attachments.imageLimits.maxImagePixels} 像素的限制；请缩小图像后读取较小的副本`
+     case 'IMAGE_TOO_LARGE':
+     case 'IMAGES_TOO_LARGE':
+-      return 'the image cannot be stored within the deployment\'s byte limits; downscale the image and read the smaller copy'
++      return '图像无法在当前部署的字节限制内存储；请缩小图像后读取较小的副本'
+     case 'UNSUPPORTED_IMAGE_TYPE':
+-      return `${mediaType} images are not accepted by this deployment`
++      return `当前部署不接受 ${mediaType} 图像`
+     case 'INVALID_IMAGE':
+-      return 'the bytes do not decode as a supported PNG/JPEG/WebP/GIF image; the file may be truncated or corrupt'
++      return '这些字节无法解码为受支持的 PNG/JPEG/WebP/GIF 图像；文件可能已截断或损坏'
+     case 'IMAGE_TYPE_MISMATCH':
+       return sniffed
+-        ? `the file signature claims ${mediaType}, but the bytes decode as a different image format; the file may be corrupt`
+-        : `the ${extension} extension declares ${mediaType}, but the bytes use a different image format; rename the file to match its actual format if it is PNG/JPEG/WebP/GIF, or convert it to one of those formats`
++        ? `文件签名声明为 ${mediaType}，但字节解码为另一种图像格式；文件可能已损坏`
++        : `${extension} 扩展名声明为 ${mediaType}，但字节使用了另一种图像格式；如果实际格式是 PNG/JPEG/WebP/GIF，请重命名文件以匹配其实际格式，或将其转换为这些格式之一`
+     case 'ATTACHMENT_WRITE_FAILED':
+       return /16-bit PNG/iu.test(error.message)
+-        ? 'the 16-bit PNG could not be converted to the normalized 8-bit sRGB form; convert it to an 8-bit PNG/JPEG/WebP and retry'
++        ? '无法将 16 位 PNG 转换为规范化的 8 位 sRGB 形式；请将其转换为 8 位 PNG/JPEG/WebP 后重试'
+         : undefined
+     case 'TOO_MANY_IMAGES':
+     case 'INVALID_IMAGE_BASE64':
+@@ -284,17 +284,16 @@ function saveFailureDetail(error: AttachmentError, attachments: AttachmentStore,
+ export function applyReadImageTool(ctx: Context, selection: CallFileSelection): void {
+   ctx.tools.register(defineTool({
+     name: 'read_image',
+-    description: 'Read a PNG/JPEG/WebP/GIF file and return the image itself. '
+-      + 'Large images are downscaled automatically; do not install image libraries or create thumbnails to inspect an image.',
++    description: '读取 PNG/JPEG/WebP/GIF 文件并返回图像本身。大图像会自动缩小；不要为了查看图像而安装图像库或创建缩略图。',
+     parameters: {
+-      file_path: { type: 'string', required: true, description: 'Path to the image file, resolved by the filesystem backend.' },
++      file_path: { type: 'string', required: true, description: '图像文件路径，由文件系统后端解析。' },
+     },
+     output: {
+       schema: {
+         type: 'object',
+         additionalProperties: false,
+         properties: {
+-          path: { type: 'string', required: true, description: 'Canonical absolute path in the filesystem execution world.' },
++          path: { type: 'string', required: true, description: '文件系统执行世界中的规范绝对路径。' },
+           image: IMAGE_VALUE_SCHEMA,
+         },
+       },
+@@ -308,7 +307,7 @@ export function applyReadImageTool(ctx: Context, selection: CallFileSelection):
+     isConcurrencySafe: () => true,
+     host: 'bound',
+     async execute(args, exec) {
+-      if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path must be a non-empty string'])
++      if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path 必须是非空字符串'])
+ 
+       // Every pre-read gate runs before any filesystem I/O so a refusal never
+       // leaks partial reads or attachment writes. An extension-less path
+@@ -318,13 +317,13 @@ export function applyReadImageTool(ctx: Context, selection: CallFileSelection):
+       const declared = imageMediaTypeForPath(args.file_path)
+       if (declared === undefined && extension !== '') {
+         throw new ImageInputError(
+-          `cannot read "${args.file_path}": the ${extension} extension does not declare a supported image format; read_image accepts PNG/JPEG/WebP/GIF files, including extension-less files in those formats`,
++          `无法读取 "${args.file_path}"：${extension} 扩展名未声明受支持的图像格式；read_image 接受 PNG/JPEG/WebP/GIF 文件，包括这些格式的无扩展名文件`,
+           'IMAGE_UNSUPPORTED_FORMAT',
+         )
+       }
+       const attachments = ctx.get('attachments')
+       if (attachments === undefined) {
+-        throw new ToolContextUnavailableError(`cannot read "${args.file_path}" as an image: no attachment service is mounted`)
++        throw new ToolContextUnavailableError(`无法将 "${args.file_path}" 作为图像读取：未挂载附件服务`)
+       }
+       if (declared !== undefined) assertDeploymentAccepts(attachments, declared, args.file_path)
+       await assertImageCapableRoute(ctx, exec, args.file_path)
+@@ -339,7 +338,7 @@ export function applyReadImageTool(ctx: Context, selection: CallFileSelection):
+       const mediaType = declared ?? sniffImageMediaType(data)
+       if (mediaType === undefined) {
+         throw new ImageInputError(
+-          `cannot read "${target.displayPath}": the file content is not a supported image format; read_image accepts PNG/JPEG/WebP/GIF`,
++          `无法读取 "${target.displayPath}"：文件内容不是受支持的图像格式；read_image 接受 PNG/JPEG/WebP/GIF`,
+           'IMAGE_UNSUPPORTED_FORMAT',
+         )
+       }
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/read-render.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/read-render.ts
+index 28ab978..487cdd6 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/read-render.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/read-render.ts
+@@ -67,7 +67,7 @@ function newAccumulator(): WindowAccumulator {
+ }
+ 
+ function truncateLine(line: string, maxLineLength: number): string {
+-  return line.length > maxLineLength ? `${line.substring(0, maxLineLength)}... (line truncated to ${maxLineLength} chars)` : line
++  return line.length > maxLineLength ? `${line.substring(0, maxLineLength)}...（该行已截断为 ${maxLineLength} 个字符）` : line
+ }
+ 
+ function lineByteSize(line: string, currentLineCount: number): number {
+@@ -99,7 +99,7 @@ function stripCarriageReturn(line: string): string {
+ 
+ function finish(acc: WindowAccumulator, request: ReadWindow, displayPath: string): WindowResult {
+   if (!acc.truncatedByBytes && request.offset > acc.totalLines && !(acc.totalLines === 0 && request.offset === 1)) {
+-    throw new FsError(`offset ${request.offset} is out of range for "${displayPath}" (${acc.totalLines} lines)`, 'FS_NOT_FOUND')
++    throw new FsError(`offset ${request.offset} 超出 "${displayPath}" 的范围（共 ${acc.totalLines} 行）`, 'FS_NOT_FOUND')
+   }
+   return { lines: acc.lines, totalLines: acc.totalLines, truncatedByBytes: acc.truncatedByBytes }
+ }
+@@ -173,11 +173,11 @@ export function formatReadOutput(displayPath: string, outcome: FileReadOutcome):
+   const endLine = outcome.lines.at(-1)?.number ?? Math.max(0, outcome.offset - 1)
+   let footer: string
+   if (outcome.truncatedByBytes) {
+-    footer = `(Output capped. Showing lines ${outcome.offset}-${endLine}. Use offset=${endLine + 1} to continue.)`
++    footer = `（输出已达上限。显示第 ${outcome.offset}-${endLine} 行。使用 offset=${endLine + 1} 继续读取。）`
+   } else if (endLine < outcome.totalLines) {
+-    footer = `(Showing lines ${outcome.offset}-${endLine} of ${outcome.totalLines}. Use offset=${endLine + 1} to continue.)`
++    footer = `（显示第 ${outcome.offset}-${endLine} 行，共 ${outcome.totalLines} 行。使用 offset=${endLine + 1} 继续读取。）`
+   } else {
+-    footer = `(End of file - total ${outcome.totalLines} lines)`
++    footer = `（文件结束 - 共 ${outcome.totalLines} 行）`
+   }
+   const body = outcome.lines.length > 0
+     ? `${outcome.lines.map(line => `${line.number}: ${line.text}`).join('\n')}\n\n${footer}`
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/read-target.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/read-target.ts
+index b2f24d5..063a3d3 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/read-target.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/read-target.ts
+@@ -25,10 +25,10 @@ export function requireRegularReadTarget(
+ ): FsInfo {
+   if (info === undefined) {
+     ctx.emit('fs/observed', target, { kind: 'absent' }, exec)
+-    throw new FsError(`cannot read "${target.displayPath}": not found`, 'FS_NOT_FOUND')
++    throw new FsError(`无法读取 "${target.displayPath}"：文件不存在`, 'FS_NOT_FOUND')
+   }
+   if (info.type !== 'file') {
+-    throw new FsError(`cannot read "${target.displayPath}": not a regular file`, 'FS_NOT_REGULAR_FILE')
++    throw new FsError(`无法读取 "${target.displayPath}"：不是常规文件`, 'FS_NOT_REGULAR_FILE')
+   }
+   return info
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/read.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/read.ts
+index fd44cf4..4aef688 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/read.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/read.ts
+@@ -42,7 +42,7 @@ interface ReadInput {
+ 
+ function parsePositiveInteger(value: number, name: string): number {
+   if (!Number.isFinite(value) || !Number.isInteger(value) || value < 1) {
+-    throw new ToolArgsError([`${name} must be a positive integer`])
++    throw new ToolArgsError([`${name} 必须是正整数`])
+   }
+   return value
+ }
+@@ -54,10 +54,10 @@ function parsePositiveInteger(value: number, name: string): number {
+  * @returns the validated input with `offset` defaulted to 1 and `limit` to `maxLimit`.
+  */
+ export function parseReadArgs(args: { file_path: string; offset?: number; limit?: number }, maxLimit: number): ReadInput {
+-  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path must be a non-empty string'])
++  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path 必须是非空字符串'])
+   const offset = args.offset === undefined ? 1 : parsePositiveInteger(args.offset, 'offset')
+   const limit = args.limit === undefined ? maxLimit : parsePositiveInteger(args.limit, 'limit')
+-  if (limit > maxLimit) throw new ToolArgsError([`limit must be less than or equal to ${maxLimit}`])
++  if (limit > maxLimit) throw new ToolArgsError([`limit 必须小于或等于 ${maxLimit}`])
+   return { filePath: args.file_path, offset, limit }
+ }
+ 
+@@ -96,21 +96,21 @@ export function applyReadTool(ctx: Context, caps: ReadToolCaps, selection: CallF
+     name: 'read',
+     guidance: {
+       order: 'TOOL_READ',
+-      text: 'Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.',
+-      retirement: 'The read tool is no longer available. Its guidance no longer applies.',
++      text: '使用 read 工具查看文本文件，不要使用 cat、sed、head、tail 等 shell 命令。可用 offset 和 limit 读取指定行范围，或继续读取大文件。',
++      retirement: 'read 工具已不再可用，其指引不再适用。',
+     },
+-    description: 'Read a UTF-8 text file and return line-numbered content.',
++    description: '读取 UTF-8 文本文件并返回带行号的内容。',
+     parameters: {
+-      file_path: { type: 'string', required: true, description: 'Path to read, resolved by the filesystem backend.' },
+-      offset: { type: 'number', description: '1-based first line to return. Defaults to 1.' },
+-      limit: { type: 'number', description: `Maximum number of lines to return. Defaults to ${caps.limit}.` },
++      file_path: { type: 'string', required: true, description: '要读取的路径，由文件系统后端解析。' },
++      offset: { type: 'number', description: '要返回的起始行（从 1 开始）。默认为 1。' },
++      limit: { type: 'number', description: `最多返回的行数。默认值为 ${caps.limit}。` },
+     },
+     output: {
+       schema: {
+         type: 'object',
+         additionalProperties: false,
+         properties: {
+-          path: { type: 'string', required: true, description: 'Canonical absolute path in the filesystem execution world.' },
++          path: { type: 'string', required: true, description: '文件系统执行世界中的规范绝对路径。' },
+           offset: { type: 'integer', required: true },
+           lines: {
+             type: 'array',
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/sandbox.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/sandbox.ts
+index 2ceab12..622454b 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/sandbox.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/sandbox.ts
+@@ -66,7 +66,7 @@ export class FsSandboxController {
+   ): Promise<SandboxExecutionPolicy | undefined> {
+     // The schema omits both fields without a sandboxing filesystem; reject them before pairing checks.
+     if (this.escalationModes.length === 0 && (args.sandbox_permissions !== undefined || (args.justification ?? '').trim() !== '')) {
+-      throw new ToolArgsError(['sandbox_permissions and justification are not available in this composition (no sandboxing filesystem to escalate)'])
++      throw new ToolArgsError(['当前组合中不支持 sandbox_permissions 和 justification（没有可用于提权的沙箱文件系统）'])
+     }
+     const target = exec.host
+     const request: Parameters<SandboxPolicyService['resolve']>[0] = {}
+diff --git a/node_modules/@deepseek-ai/dsh-tool-fs/src/write.ts b/node_modules/@deepseek-ai/dsh-tool-fs/src/write.ts
+index b1fa2d5..138b1b0 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-fs/src/write.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-fs/src/write.ts
+@@ -24,7 +24,7 @@ import type { FsSandboxController } from './sandbox.ts'
+  * @returns the camelCased input; `content` passes through untouched.
+  */
+ export function parseWriteArgs(args: { file_path: string; content: string }): { filePath: string; content: string } {
+-  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path must be a non-empty string'])
++  if (args.file_path.trim().length === 0) throw new ToolArgsError(['file_path 必须是非空字符串'])
+   return { filePath: args.file_path, content: args.content }
+ }
+ 
+@@ -35,11 +35,11 @@ export function parseWriteArgs(args: { file_path: string; content: string }): {
+  * @returns the model-facing confirmation envelope (no file content is echoed back).
+  */
+ export function formatWriteOutput(displayPath: string, outcome: Pick<FsWriteOutcome, 'operation'>): string {
+-  const verb = outcome.operation === 'create' ? 'Created' : 'Updated'
++  const verb = outcome.operation === 'create' ? '已创建' : '已更新'
+   return `<path>${displayPath}</path>
+ <type>file</type>
+ <content>
+-${verb} file
++${verb}文件
+ </content>`
+ }
+ 
+@@ -67,17 +67,16 @@ export function applyWriteTool(ctx: Context, sandbox: FsSandboxController, withE
+     name: 'write',
+     guidance: {
+       order: 'TOOL_WRITE',
+-      text: `Read an existing file before overwriting it with write${withEdit ? ' and prefer edit for targeted changes' : ''}.`,
+-      retirement: 'The write tool is no longer available. Its guidance no longer applies.',
++      text: `使用 write 覆盖已有文件前，请先读取该文件${withEdit ? '；局部修改优先使用 edit' : ''}。`,
++      retirement: 'write 工具已不再可用，其指引不再适用。',
+     },
+-    description: 'Create or fully replace a UTF-8 text file.',
++    description: '创建或完全替换 UTF-8 文本文件。',
+     parameters: {
+       file_path: {
+         type: 'string', required: true,
+-        description: 'Path to write, resolved by the filesystem backend. '
+-          + 'Provide `file_path` before `content` in the arguments.',
++        description: '要写入的路径，由文件系统后端解析。请在参数中把 `file_path` 放在 `content` 之前。',
+       },
+-      content: { type: 'string', required: true, description: 'Full UTF-8 text content to write.' },
++      content: { type: 'string', required: true, description: '要写入的完整 UTF-8 文本内容。' },
+       ...sandbox.escalationModes.length > 0 ? ESCALATION_SCHEMA_FIELDS.operation : {},
+     },
+     output: {
+@@ -85,7 +84,7 @@ export function applyWriteTool(ctx: Context, sandbox: FsSandboxController, withE
+         type: 'object',
+         additionalProperties: false,
+         properties: {
+-          path: { type: 'string', required: true, description: 'Canonical absolute path in the filesystem execution world.' },
++          path: { type: 'string', required: true, description: '文件系统执行世界中的规范绝对路径。' },
+           operation: { type: 'string', required: true, enum: ['create', 'update'] },
+           before: {
+             required: true,

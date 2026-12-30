@@ -8,7 +8,7 @@
 - npm
 - macOS（Apple Silicon 或 Intel）、Windows x64 或 Linux x64
 
-当前基线固定使用 `@deepseek-ai/dsh@0.3.0-rc.5`。Windows 和 Linux 安装包通过 Electron 的 Node 模式运行 Harness，macOS 使用 Electron UtilityProcess；它们都不依赖开发命令所使用的独立 Node.js。
+当前基线固定使用 `@deepseek-ai/dsh@0.4.0-rc.1`。Windows 和 Linux 安装包通过 Electron 的 Node 模式运行 Harness，macOS 使用 Electron UtilityProcess；它们都不依赖开发命令所使用的独立 Node.js。
 
 ## 本地开发
 

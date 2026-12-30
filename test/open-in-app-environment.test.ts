@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { launchDetached } from '@deepseek-ai/dsh-native-command'
 import { scrubbedParentEnv } from '@deepseek-ai/dsh-subprocess'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { projectRoot } from './patch-path'
@@ -42,8 +43,8 @@ async function installedLauncher(artifact: 'bundle' | 'module'): Promise<Launche
   const end = source.indexOf('function resolveInternals(', start)
   expect(start).toBeGreaterThan(-1)
   expect(end).toBeGreaterThan(start)
-  return new Function('spawn', 'scrubbedParentEnv', `${source.slice(start, end)}\nreturn launchDetachedApp;`)(
-    spawn, scrubbedParentEnv
+  return new Function('spawn', 'scrubbedParentEnv', 'launchDetached', `${source.slice(start, end)}\nreturn launchDetachedApp;`)(
+    spawn, scrubbedParentEnv, launchDetached
   ) as Launcher
 }
 
@@ -65,6 +66,69 @@ function childAssertions(expected: Record<string, string | undefined>, selectors
   `
 }
 
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`
+}
+
+function powerShellQuote(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`
+}
+
+const probeEnvNames = [
+  'ELECTRON_RUN_AS_NODE',
+  'electron_run_as_node',
+  'Electron_Run_As_Node',
+  'OPEN_IN_TEST_SECRET',
+  'DSH_OPEN_IN_TEST_FACT',
+  'dsh_open_in_test_fact',
+  'HTTPS_PROXY',
+  'OPEN_IN_TEST_VALUE',
+  'OPEN_IN_ADAPTER_VALUE',
+  'PATH'
+] as const
+
+/** A standalone GUI-style adapter that reports only the test-controlled environment. */
+async function writeEnvProbe(exitCode = 0): Promise<{ command: string; args: string[] }> {
+  if (process.platform === 'win32') {
+    const probe = join(scratch, 'env-probe.ps1')
+    await writeFile(probe, `
+$names = @(${probeEnvNames.map(name => `'${name}'`).join(', ')})
+$lines = @()
+foreach ($name in $names) {
+  $value = [Environment]::GetEnvironmentVariable($name)
+  if ($null -ne $value) { $lines += "$name=$value" }
+}
+Set-Content -LiteralPath ${powerShellQuote(witness)} -Value $lines -Encoding UTF8
+exit ${String(exitCode)}
+`)
+    return {
+      command: 'powershell.exe',
+      args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', probe]
+    }
+  }
+  const probe = join(scratch, 'env-probe.sh')
+  await writeFile(probe, `#!/bin/sh
+env | grep -E '^(${probeEnvNames.join('|')})=' | LC_ALL=C sort > ${shellQuote(witness)}
+exit ${String(exitCode)}
+`)
+  await chmod(probe, 0o755)
+  return { command: probe, args: [] }
+}
+
+function readProbeEnv(text: string): Map<string, string> {
+  const entries = new Map<string, string>()
+  for (const rawLine of text.split(/\r?\n/u)) {
+    const line = rawLine.replace(/^\uFEFF/u, '')
+    const separator = line.indexOf('=')
+    if (separator > 0) entries.set(line.slice(0, separator), line.slice(separator + 1))
+  }
+  return entries
+}
+
+function expectScrubbedSelector(env: Map<string, string>): void {
+  expect([...env.keys()].filter(name => name.toUpperCase() === 'ELECTRON_RUN_AS_NODE')).toEqual([])
+}
+
 afterEach(async () => {
   vi.unstubAllEnvs()
   // Windows aliases share one process.env entry, while Vitest tracks each
@@ -75,6 +139,8 @@ afterEach(async () => {
   }
   await rm(witness, { force: true })
   await rm(join(scratch, 'entry.cjs'), { force: true })
+  await rm(join(scratch, 'env-probe.sh'), { force: true })
+  await rm(join(scratch, 'env-probe.ps1'), { force: true })
   await rm(join(scratch, 'package.json'))
   await rmdir(scratch)
 })
@@ -88,16 +154,17 @@ describe.each(['bundle', 'module'] as const)('installed Open In %s environment',
     vi.stubEnv('HTTPS_PROXY', 'http://proxy.example.test:8080')
     vi.stubEnv('OPEN_IN_TEST_VALUE', 'ordinary-value')
     const launch = await installedLauncher(artifact)
+    const probe = await writeEnvProbe()
 
-    await expect(launch(process.execPath, ['-e', childAssertions({
-      OPEN_IN_TEST_SECRET: undefined,
-      DSH_OPEN_IN_TEST_FACT: undefined,
-      dsh_open_in_test_fact: undefined,
-      HTTPS_PROXY: 'http://proxy.example.test:8080',
-      PATH: process.env.PATH,
-      OPEN_IN_TEST_VALUE: 'ordinary-value'
-    })], { watchMs: 10_000 })).resolves.toBeUndefined()
-    expect(await readFile(witness, 'utf8')).toBe('passed')
+    await expect(launch(probe.command, probe.args, { watchMs: 10_000 })).resolves.toBeUndefined()
+    const env = readProbeEnv(await readFile(witness, 'utf8'))
+    expectScrubbedSelector(env)
+    expect(env.get('OPEN_IN_TEST_SECRET')).toBeUndefined()
+    expect(env.get('DSH_OPEN_IN_TEST_FACT')).toBeUndefined()
+    expect(env.get('dsh_open_in_test_fact')).toBeUndefined()
+    expect(env.get('HTTPS_PROXY')).toBe('http://proxy.example.test:8080')
+    expect(env.get('PATH')).toBe(process.env.PATH)
+    expect(env.get('OPEN_IN_TEST_VALUE')).toBe('ordinary-value')
     expect(process.env[name]).toBe('1')
   })
 
@@ -119,7 +186,8 @@ describe.each(['bundle', 'module'] as const)('installed Open In %s environment',
 
   it('still reports early nonzero child exits as launch failures', async () => {
     const launch = await installedLauncher(artifact)
-    await expect(launch(process.execPath, ['-e', 'process.exit(7)'], { watchMs: 10_000 }))
+    const probe = await writeEnvProbe(7)
+    await expect(launch(probe.command, probe.args, { watchMs: 10_000 }))
       .rejects.toThrow('launcher exited with code 7')
   })
 
@@ -172,18 +240,25 @@ describe.each(['bundle', 'module'] as const)('installed Open In %s environment',
 
 it('launches through the installed host plugin route without leaking Node mode', async () => {
   inheritedSelector('ELECTRON_RUN_AS_NODE')
-  await writeFile(join(scratch, 'entry.cjs'), childAssertions({}))
+  const probe = await writeEnvProbe()
+  const launchDetachedApp = await installedLauncher('module')
   type Route = { path: string; handler(req: IncomingMessage, res: ServerResponse, peer: { principal: { kind: 'owner' } }): Promise<void> }
   const routes: Route[] = []
   const plugin = await import(pathToFileURL(join(packageRoot, 'lib/types/index.js')).href)
   const { internals } = await import(pathToFileURL(join(packageRoot, 'lib/types/internals.js')).href)
   const originalCatalog = internals.catalog
-  internals.catalog = { platform: 'linux', ssh: false, env: { DISPLAY: ':1' } }
+  internals.catalog = {
+    platform: 'linux',
+    ssh: false,
+    env: { DISPLAY: ':1' },
+    launch: (command: string, args: readonly string[], options: Parameters<Launcher>[2]) =>
+      launchDetachedApp(command, [...probe.args, ...args], options)
+  }
   plugin.apply({
     get: () => undefined,
     effect: (register: () => unknown) => register(),
     connection: { requestRejection: () => undefined },
-    subprocess: { resolveExecutable: async (name: string) => name === 'code' ? process.execPath : null },
+    subprocess: { resolveExecutable: async (name: string) => name === 'code' ? probe.command : null },
     webServer: { register: (route: Route) => { routes.push(route); return () => {} } }
   }, { probeTimeoutMs: 100, iconTimeoutMs: 100, launchWatchMs: 10_000 })
   const server = createServer((req, res) => {
@@ -204,7 +279,9 @@ it('launches through the installed host plugin route without leaking Node mode',
     })
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ ok: true })
-    expect(await readFile(witness, 'utf8')).toBe('passed')
+    const env = readProbeEnv(await readFile(witness, 'utf8'))
+    expectScrubbedSelector(env)
+    expect(env.get('PATH')).toBe(process.env.PATH)
   } finally {
     internals.catalog = originalCatalog
     await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))

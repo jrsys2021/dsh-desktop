@@ -1,0 +1,39 @@
+diff --git a/node_modules/@deepseek-ai/dsh-output-retention/lib/index.js b/node_modules/@deepseek-ai/dsh-output-retention/lib/index.js
+index ade5b45..12be76e 100644
+--- a/node_modules/@deepseek-ai/dsh-output-retention/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-output-retention/lib/index.js
+@@ -234,10 +234,11 @@ function concat(chunks) {
+ * @returns A neutral clause (no trailing space), or `''` when nothing was omitted.
+ */
+ function describeOmitted(omitted, unit) {
++	const label = unit === "items" ? "项" : unit === "bytes" ? "字节" : unit === "chars" ? "字符" : "行";
+ 	switch (omitted.kind) {
+ 		case "none": return "";
+-		case "exact": return `Omitted ${omitted.count} ${unit}.`;
+-		case "unknown": return `More ${unit} were omitted.`;
++		case "exact": return `已省略 ${omitted.count} ${label}。`;
++		case "unknown": return `还有更多${label}被省略。`;
+ 	}
+ }
+ /**
+diff --git a/node_modules/@deepseek-ai/dsh-output-retention/src/index.ts b/node_modules/@deepseek-ai/dsh-output-retention/src/index.ts
+index f2bd7da..6fbd214 100644
+--- a/node_modules/@deepseek-ai/dsh-output-retention/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-output-retention/src/index.ts
+@@ -379,13 +379,14 @@ function concat(chunks: readonly Uint8Array[]): Uint8Array {
+  * @returns A neutral clause (no trailing space), or `''` when nothing was omitted.
+  */
+ export function describeOmitted(omitted: Omitted, unit: RetentionNotice['unit']): string {
++  const label = unit === 'items' ? '项' : unit === 'bytes' ? '字节' : unit === 'chars' ? '字符' : '行'
+   switch (omitted.kind) {
+     case 'none':
+       return ''
+     case 'exact':
+-      return `Omitted ${omitted.count} ${unit}.`
++      return `已省略 ${omitted.count} ${label}。`
+     case 'unknown':
+-      return `More ${unit} were omitted.`
++      return `还有更多${label}被省略。`
+   }
+ }
+ 

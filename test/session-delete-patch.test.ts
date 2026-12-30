@@ -20,7 +20,13 @@ const patchedPackages = [
   {
     name: 'dsh-session-persistence-jsonl',
     file: 'lib/index.js',
-    markers: ['async delete(id, options)', 'this.tracker.claimWrite(id)', 'this.coldLogMemo.delete(id)']
+    markers: [
+      'async delete(id, options)',
+      'this.tracker.hasPending(id)',
+      'this.reserveDeletion(id, options)',
+      'await reservation.delete()',
+      'this.coldLogMemo.delete(header.id)'
+    ]
   },
   {
     name: 'dsh-workspace',

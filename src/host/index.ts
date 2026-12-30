@@ -210,6 +210,28 @@ export function formatFatalDiagnostic(error: unknown): string {
   return text.slice(0, MAX_FATAL_DIAGNOSTIC_CHARS - notice.length) + notice
 }
 
+/**
+ * Message the shell shows for a Host failure. The shell dialog keeps only the last lines of a message,
+ * and a startup report ends with the table of entries that wait for services, which would push the
+ * reason out of view. For a startup failure the message is the report's first line followed by each
+ * failed entry's own message without its stack, required entries last. The complete report stays in
+ * {@link formatFatalDiagnostic}.
+ */
+export function formatFatalMessage(error: unknown): string {
+  if (!(error instanceof Error)) return String(error)
+  if (!(error instanceof StartupError)) return error.message
+  const failed = error.entries.flatMap(entry => entry.outcome.kind === 'failed' ? [{ entry, reason: entry.outcome.error }] : [])
+  if (failed.length === 0) return error.message
+  const line = ({ entry, reason }: typeof failed[number]): string =>
+    `${entry.id}${entry.required ? ' (required)' : ''}: ${reason instanceof Error ? reason.message : String(reason)}`
+  const [summary] = error.message.split('\n', 1)
+  return [
+    summary,
+    ...failed.filter(({ entry }) => !entry.required).map(line),
+    ...failed.filter(({ entry }) => entry.required).map(line)
+  ].join('\n')
+}
+
 function isDirectRun(): boolean {
   const entry = process.argv[1]
   if (entry === undefined) return false
@@ -218,7 +240,7 @@ function isDirectRun(): boolean {
 
 if (isDirectRun()) {
   main().catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = formatFatalMessage(error)
     const diagnostic = formatFatalDiagnostic(error)
     sendIpc({ type: 'fatal', message, diagnostic })
     console.error(error)
