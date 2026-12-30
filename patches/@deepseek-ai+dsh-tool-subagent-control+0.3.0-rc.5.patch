@@ -1,0 +1,372 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-subagent-control/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-subagent-control/lib/index.js
+index 635af4b..8384fd9 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-subagent-control/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-subagent-control/lib/index.js
+@@ -31,7 +31,7 @@ function registerListAgents(ctx) {
+ 	const definition = defineTool({
+ 		name: "list_agents",
+ 		host: "independent",
+-		description: "List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself. Shared capacity reports running/limit; do not spawn more agents when capacity is limited. Rows carry names, descriptions, and status. A descendant's name is its path from the root, such as reviewer/checker. You can message any other agent in the subagent tree. running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure. corrupt, unsupported, or unavailable means this row's own descendants could not be read; the row itself is still a member you can message. While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. Use send_message to continue the conversation.",
++                description: "列出你的整个子智能体树：根智能体以及所有可到达的可持续子智能体后代，包括你自己。共享容量会报告 running/limit；容量受限时不要启动更多智能体。每行包含名称、描述和状态。后代的名称是它从根开始的路径，例如 reviewer/checker。你可以向子智能体树中的任何其他智能体发送消息。running 表示它正在工作；inactive 表示当前没有回合在执行，并不表示任务已完成、成功或失败。corrupt、unsupported 或 unavailable 表示无法读取该行自身的后代；该行本身仍然是可以发送消息的成员。当你保持活跃时，直接子智能体完成会通知你；无需反复检查其状态。使用 send_message 继续对话。",
+ 		parameters: {},
+ 		isConcurrencySafe: () => true,
+ 		output: {
+@@ -77,12 +77,12 @@ function registerListAgents(ctx) {
+ 			},
+ 			render: (_args, value) => [{
+ 				type: "text",
+-				text: [`Subagent capacity: running=${value.running}, limit=${value.limit}`, ...value.agents.map((entry) => `${entry.name} [${entry.status}]${entry.description === void 0 ? "" : ` — ${entry.description}`}`)].join("\n")
++                                text: [`Subagent capacity: running=${value.running}, limit=${value.limit}`, ...value.agents.map((entry) => `${entry.name} [${entry.status}]${entry.description === void 0 ? "" : ` — ${entry.description}`}`)].join("\n")
+ 			}]
+ 		},
+ 		async execute(_args, exec) {
+ 			const parent = exec.agent;
+-			if (!parent) throw new ToolContextUnavailableError("list_agents requires a calling agent (exec.agent was undefined)");
++                        if (!parent) throw new ToolContextUnavailableError("list_agents 需要调用方智能体（exec.agent 为 undefined）");
+ 			const root = ctx.subagents.rootOf(parent);
+ 			const entries = await ctx.subagents.listDescendants(root.id, exec.signal);
+ 			return {
+@@ -90,7 +90,7 @@ function registerListAgents(ctx) {
+ 				agents: [{
+ 					name: ROOT_AGENT_NAME,
+ 					status: statusOf(ctx.agents, root.id),
+-					description: "root agent"
++                                        description: "根智能体"
+ 				}, ...entries.map((entry) => project(ctx.agents, entry)).filter((entry) => entry !== void 0)]
+ 			};
+ 		}
+@@ -116,7 +116,7 @@ var AgentWaitError = class extends HarnessError {
+ */
+ function waitForInput(ctx, agent, timeoutMs, signal, lifetime, reported, rootCallId) {
+ 	lifetime.throwIfAborted();
+-	if (ctx.agents.get(agent.id) !== agent) throw new AgentWaitError("wait_agent requires the exact live calling agent", "WAIT_UNAVAILABLE");
++        if (ctx.agents.get(agent.id) !== agent) throw new AgentWaitError("wait_agent 需要确切存活的调用方智能体", "WAIT_UNAVAILABLE");
+ 	const previous = reported.get(agent);
+ 	const seen = previous?.rootCallId === rootCallId ? previous.ids : void 0;
+ 	return new Promise((resolve, reject) => {
+@@ -155,7 +155,7 @@ function waitForInput(ctx, agent, timeoutMs, signal, lifetime, reported, rootCal
+ 		});
+ 		const offDisposed = ctx.on("agent/disposed", ({ agent: disposed }) => {
+ 			if (disposed === agent) finish(() => {
+-				reject(new AgentWaitError("wait_agent ended because the calling agent was disposed", "WAIT_UNAVAILABLE"));
++                            reject(new AgentWaitError("wait_agent 已结束，因为调用方智能体已被释放", "WAIT_UNAVAILABLE"));
+ 			});
+ 		});
+ 		signal.addEventListener("abort", onAbort, { once: true });
+@@ -177,15 +177,15 @@ function registerWaitAgent(ctx) {
+ 	const lifetime = new AbortController();
+ 	const reported = /* @__PURE__ */ new WeakMap();
+ 	ctx.effect(() => () => {
+-		lifetime.abort(new AgentWaitError("wait_agent ended because its plugin was unloaded", "WAIT_UNAVAILABLE"));
++                lifetime.abort(new AgentWaitError("wait_agent 已结束，因为其插件已卸载", "WAIT_UNAVAILABLE"));
+ 	}, "subagent-control.waits()");
+ 	ctx.tools.register(defineTool({
+ 		name: "wait_agent",
+ 		host: "independent",
+-		description: "Wait for input at your next step, including agent messages, completion notifications, and user steering. Returns immediately if new input is pending. `timedOut: false` means new input is pending. Pending input is delivered to the model after code execution finishes.",
++                description: "等待下一步的输入，包括智能体消息、完成通知和用户引导。如果已有待处理的新输入，则立即返回。`timedOut: false` 表示有新输入待处理。待处理输入会在代码执行结束后送达模型。",
+ 		parameters: { timeout_ms: {
+ 			type: "integer",
+-			description: "Wait duration in milliseconds, from 10000 through 3600000. Defaults to 30000."
++                        description: "等待时长（毫秒），从 10000 到 3600000。默认为 30000。"
+ 		} },
+ 		output: {
+ 			schema: {
+@@ -203,8 +203,8 @@ function registerWaitAgent(ctx) {
+ 		},
+ 		async execute(args, exec) {
+ 			const timeoutMs = args.timeout_ms ?? 3e4;
+-			if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1e4 || timeoutMs > 36e5) throw new AgentWaitError("timeout_ms must be an integer from 10000 through 3600000", "WAIT_INVALID_TIMEOUT");
+-			if (exec.agent === void 0) throw new AgentWaitError("wait_agent requires a calling agent", "WAIT_UNAVAILABLE");
++                        if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1e4 || timeoutMs > 36e5) throw new AgentWaitError("timeout_ms 必须是从 10000 到 3600000 的整数", "WAIT_INVALID_TIMEOUT");
++                        if (exec.agent === void 0) throw new AgentWaitError("wait_agent 需要调用方智能体", "WAIT_UNAVAILABLE");
+ 			return await waitForInput(ctx, exec.agent, timeoutMs, exec.signal, lifetime.signal, reported, exec.rootCallId);
+ 		}
+ 	}));
+@@ -241,17 +241,17 @@ function apply(ctx, config = {}) {
+ 	const sendMessage = defineTool({
+ 		name: "send_message",
+ 		host: "independent",
+-		description: "Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. Returns delivery confirmation.",
++                description: "发送消息给一个智能体。正在工作的智能体会在其下一步收到它；空闲的智能体会用它开启新一轮。返回投递确认。",
+ 		parameters: {
+ 			agent: {
+ 				type: "string",
+ 				required: true,
+-				description: "The name of another agent in your subagent tree, as shown by list_agents."
++                                description: "你的子智能体树中另一个智能体的名称，如 list_agents 所示。"
+ 			},
+ 			message: {
+ 				type: "string",
+ 				required: true,
+-				description: "The message to deliver to the agent."
++                                description: "要投递给该智能体的消息。"
+ 			}
+ 		},
+ 		output: {
+@@ -265,12 +265,12 @@ function apply(ctx, config = {}) {
+ 			},
+ 			render: (args, _value) => [{
+ 				type: "text",
+-				text: `message delivered to agent ${args.agent}`
++                                text: `message delivered to agent ${args.agent}`
+ 			}]
+ 		},
+ 		async execute(args, exec) {
+ 			const sender = exec.agent;
+-			if (!sender) throw new ToolContextUnavailableError("send_message requires a calling agent (exec.agent was undefined)");
++                        if (!sender) throw new ToolContextUnavailableError("send_message 需要调用方智能体（exec.agent 为 undefined）");
+ 			const message = [{
+ 				type: "text",
+ 				text: args.message
+@@ -289,15 +289,15 @@ function apply(ctx, config = {}) {
+ 			if (agent === void 0) return "";
+ 			try {
+ 				const names = ctx.subagents.namesOf(agent);
+-				let identity = names.parent === void 0 ? `You are the root agent. Your name is ${JSON.stringify(names.self)}.` : `You are a subagent delegated by agent ${JSON.stringify(names.parent)}.\nYour name is ${JSON.stringify(names.self)}.\nThe root agent of your collaboration tree is ${JSON.stringify(ROOT_AGENT_NAME)}.`;
+-				const guidance = ["To message other agents, use send_message({ agent: \"<agent-name>\", message: \"...\" })."];
+-				if (names.parent !== void 0 && ctx.get("agentTeams")?.isEnabled(agent) !== true) guidance.push("When you finish, use send_message to send a self-contained result to the agent that delegated you. Message any agent as soon as a finding changes what it should do next; sending a message does not end your turn.");
+-				guidance.push("Use list_agents({}) to find your collaborator agents and their names.");
++                                let identity = names.parent === void 0 ? `你是根智能体。你的名称是 ${JSON.stringify(names.self)}。` : `你是由智能体 ${JSON.stringify(names.parent)} 委派的子智能体。\n你的名称是 ${JSON.stringify(names.self)}。\n你的协作树的根智能体是 ${JSON.stringify(ROOT_AGENT_NAME)}。`;
++                                const guidance = ["要给其他智能体发消息，请使用 send_message({ agent: \"<agent-name>\", message: \"...\" })。"];
++                                if (names.parent !== void 0 && ctx.get("agentTeams")?.isEnabled(agent) !== true) guidance.push("完成后，使用 send_message 向委派你的智能体发送一份自包含的结果。一旦发现会改变某智能体下一步工作的信息，请立即通知该智能体；发送消息不会结束你的回合。");
++                                guidance.push("使用 list_agents({}) 查找你的协作智能体及其名称。");
+ 				identity += "\n\n" + guidance.join("\n");
+ 				return identity;
+ 			} catch (error) {
+ 				if (!(typeof error === "object" && error !== null && "name" in error && error.name === "SubagentError" && "code" in error && error.code === "UNAUTHORIZED")) throw error;
+-				return `Your agent id is ${JSON.stringify(agent.id)}. Your subagent tree root is unavailable. Continue independent work; subagent discovery and messaging require an active root.`;
++                                return `你的智能体 id 是 ${JSON.stringify(agent.id)}。你的子智能体树根节点不可用。请继续独立工作；子智能体发现和消息发送需要活跃的根智能体。`;
+ 			}
+ 		}
+ 	});
+@@ -305,11 +305,11 @@ function apply(ctx, config = {}) {
+ 	ctx.tools.register(defineTool({
+ 		name: "interrupt_agent",
+ 		host: "independent",
+-		description: "Ask a subagent to stop its current work. This call returns without waiting for it to stop. You can continue a local subagent's conversation later with send_message. External executions stop permanently and cannot receive follow-ups. Subagents it started will keep running.",
++                description: "请求子智能体停止当前工作。此调用会立即返回，不会等待它停止。之后你可以用 send_message 继续本地子智能体的对话。外部执行会永久停止，且无法接收后续消息。它启动的子智能体将继续运行。",
+ 		parameters: { agent: {
+ 			type: "string",
+ 			required: true,
+-			description: "The name of an agent created under you: your direct child or a deeper descendant."
++                        description: "在你之下创建的智能体名称：你的直接子智能体或更深层的后代。"
+ 		} },
+ 		output: {
+ 			schema: {
+@@ -322,12 +322,12 @@ function apply(ctx, config = {}) {
+ 			},
+ 			render: (args, _value) => [{
+ 				type: "text",
+-				text: `interrupt requested for agent ${args.agent}`
++                                text: `interrupt requested for agent ${args.agent}`
+ 			}]
+ 		},
+ 		async execute(args, exec) {
+ 			const caller = exec.agent;
+-			if (!caller) throw new ToolContextUnavailableError("interrupt_agent requires a calling agent (exec.agent was undefined)");
++                        if (!caller) throw new ToolContextUnavailableError("interrupt_agent 需要调用方智能体（exec.agent 为 undefined）");
+ 			const targetId = await ctx.subagents.resolveName(caller, args.agent, exec.signal);
+ 			ctx.subagents.interrupt(targetId, {
+ 				kind: "ancestor",
+diff --git a/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/index.ts
+index 348076f..4cae67d 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/index.ts
+@@ -45,18 +45,18 @@ export function apply(ctx: Context, config: Config = {}): void {
+     name: 'send_message',
+     host: 'independent',
+     description:
+-      'Send a message to an agent. A working agent receives it at its next step; an idle agent starts a new turn with it. '
+-      + 'Returns delivery confirmation.',
++      '发送消息给一个智能体。正在工作的智能体会在其下一步收到它；空闲的智能体会用它开启新一轮。'
++      + '返回投递确认。',
+     parameters: {
+       agent: {
+         type: 'string',
+         required: true,
+-        description: 'The name of another agent in your subagent tree, as shown by list_agents.',
++        description: '你的子智能体树中另一个智能体的名称，如 list_agents 所示。',
+       },
+       message: {
+         type: 'string',
+         required: true,
+-        description: 'The message to deliver to the agent.',
++        description: '要投递给该智能体的消息。',
+       },
+     },
+     output: {
+@@ -75,7 +75,7 @@ export function apply(ctx: Context, config: Config = {}): void {
+     async execute(args, exec) {
+       const sender = exec.agent
+       if (!sender) {
+-        throw new ToolContextUnavailableError('send_message requires a calling agent (exec.agent was undefined)')
++        throw new ToolContextUnavailableError('send_message 需要调用方智能体（exec.agent 为 undefined）')
+       }
+       const message: ContentBlock[] = [{ type: 'text', text: args.message }]
+       const targetId = await ctx.subagents.resolveName(sender, args.agent, exec.signal)
+@@ -94,17 +94,17 @@ export function apply(ctx: Context, config: Config = {}): void {
+       try {
+         const names = ctx.subagents.namesOf(agent)
+         let identity = names.parent === undefined
+-          ? `You are the root agent. Your name is ${JSON.stringify(names.self)}.`
+-          : `You are a subagent delegated by agent ${JSON.stringify(names.parent)}.\n`
+-            + `Your name is ${JSON.stringify(names.self)}.\n`
+-            + `The root agent of your collaboration tree is ${JSON.stringify(ROOT_AGENT_NAME)}.`
+-        const guidance = ['To message other agents, use send_message({ agent: "<agent-name>", message: "..." }).']
++          ? `你是根智能体。你的名称是 ${JSON.stringify(names.self)}。`
++          : `你是由智能体 ${JSON.stringify(names.parent)} 委派的子智能体。\n`
++            + `你的名称是 ${JSON.stringify(names.self)}。\n`
++            + `你的协作树的根智能体是 ${JSON.stringify(ROOT_AGENT_NAME)}。`
++        const guidance = ['要给其他智能体发消息，请使用 send_message({ agent: "<agent-name>", message: "..." })。']
+         // Team mode coordinates results through shared tasks, so only plain delegation asks for a report.
+         if (names.parent !== undefined && ctx.get('agentTeams')?.isEnabled(agent) !== true) {
+-          guidance.push('When you finish, use send_message to send a self-contained result to the agent that delegated you. '
+-            + 'Message any agent as soon as a finding changes what it should do next; sending a message does not end your turn.')
++          guidance.push('完成后，使用 send_message 向委派你的智能体发送一份自包含的结果。'
++            + '一旦发现会改变某智能体下一步工作的信息，请立即通知该智能体；发送消息不会结束你的回合。')
+         }
+-        guidance.push('Use list_agents({}) to find your collaborator agents and their names.')
++        guidance.push('使用 list_agents({}) 查找你的协作智能体及其名称。')
+         identity += '\n\n' + guidance.join('\n')
+         return identity
+       } catch (error: unknown) {
+@@ -112,8 +112,8 @@ export function apply(ctx: Context, config: Config = {}): void {
+           && 'name' in error && error.name === 'SubagentError'
+           && 'code' in error && error.code === 'UNAUTHORIZED'
+         if (!rootUnavailable) throw error
+-        return `Your agent id is ${JSON.stringify(agent.id)}. Your subagent tree root is unavailable. `
+-          + 'Continue independent work; subagent discovery and messaging require an active root.'
++        return `你的智能体 id 是 ${JSON.stringify(agent.id)}。你的子智能体树根节点不可用。`
++          + '请继续独立工作；子智能体发现和消息发送需要活跃的根智能体。'
+       }
+     },
+   })
+@@ -122,14 +122,14 @@ export function apply(ctx: Context, config: Config = {}): void {
+     name: 'interrupt_agent',
+     host: 'independent',
+     description:
+-      'Ask a subagent to stop its current work. This call returns without waiting for it to stop. '
+-      + 'You can continue a local subagent\'s conversation later with send_message. '
+-      + 'External executions stop permanently and cannot receive follow-ups. Subagents it started will keep running.',
++      '请求子智能体停止当前工作。此调用会立即返回，不会等待它停止。'
++      + '之后你可以用 send_message 继续本地子智能体的对话。'
++      + '外部执行会永久停止，且无法接收后续消息。它启动的子智能体将继续运行。',
+     parameters: {
+       agent: {
+         type: 'string',
+         required: true,
+-        description: 'The name of an agent created under you: your direct child or a deeper descendant.',
++        description: '在你之下创建的智能体名称：你的直接子智能体或更深层的后代。',
+       },
+     },
+     output: {
+@@ -149,7 +149,7 @@ export function apply(ctx: Context, config: Config = {}): void {
+       const caller = exec.agent
+       if (!caller) {
+         // Ancestor authority requires an exact live calling agent.
+-        throw new ToolContextUnavailableError('interrupt_agent requires a calling agent (exec.agent was undefined)')
++        throw new ToolContextUnavailableError('interrupt_agent 需要调用方智能体（exec.agent 为 undefined）')
+       }
+       const targetId = await ctx.subagents.resolveName(caller, args.agent, exec.signal)
+       // The service authorizes the exact live caller against the target's
+diff --git a/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/list-agents.ts b/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/list-agents.ts
+index 32709b5..d2d24a2 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/list-agents.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/list-agents.ts
+@@ -46,15 +46,14 @@ export function registerListAgents(ctx: Context): ToolDefinition {
+     name: 'list_agents',
+     host: 'independent',
+     description:
+-      'List your entire subagent tree: the root agent and all reachable continuable descendants, including yourself. '
+-      + 'Shared capacity reports running/limit; do not spawn more agents when capacity is limited. '
+-      + 'Rows carry names, descriptions, and status. A descendant\'s name is its path from the root, such as reviewer/checker. '
+-      + 'You can message any other agent in the subagent tree. '
+-      + 'running means it is working; inactive means no turn is executing; it does not indicate task completion, success, or failure. '
+-      + 'corrupt, unsupported, or unavailable means this row\'s own descendants could not be read; the row itself is '
+-      + 'still a member you can message. '
+-      + 'While you remain active, you will be notified when a direct child finishes; there is no need to keep checking its status. '
+-      + 'Use send_message to continue the conversation.',
++      '列出你的整个子智能体树：根智能体以及所有可到达的可持续子智能体后代，包括你自己。'
++      + '共享容量会报告 running/limit；容量受限时不要启动更多智能体。'
++      + '每行包含名称、描述和状态。后代的名称是它从根开始的路径，例如 reviewer/checker。'
++      + '你可以向子智能体树中的任何其他智能体发送消息。'
++      + 'running 表示它正在工作；inactive 表示当前没有回合在执行，并不表示任务已完成、成功或失败。'
++      + 'corrupt、unsupported 或 unavailable 表示无法读取该行自身的后代；该行本身仍然是可以发送消息的成员。'
++      + '当你保持活跃时，直接子智能体完成会通知你；无需反复检查其状态。'
++      + '使用 send_message 继续对话。',
+     parameters: {},
+     // Catalog observations are read-only and release their Session handles.
+     isConcurrencySafe: () => true,
+@@ -92,14 +91,14 @@ export function registerListAgents(ctx: Context): ToolDefinition {
+       const parent = exec.agent
+       if (!parent) {
+         // Non-agent callers have no session whose children could be listed.
+-        throw new ToolContextUnavailableError('list_agents requires a calling agent (exec.agent was undefined)')
++        throw new ToolContextUnavailableError('list_agents 需要调用方智能体（exec.agent 为 undefined）')
+       }
+       const root = ctx.subagents.rootOf(parent)
+       const entries = await ctx.subagents.listDescendants(root.id, exec.signal)
+       return {
+         ...ctx.subagents.capacityOf(parent),
+         agents: [
+-          { name: ROOT_AGENT_NAME, status: statusOf(ctx.agents, root.id), description: 'root agent' },
++          { name: ROOT_AGENT_NAME, status: statusOf(ctx.agents, root.id), description: '根智能体' },
+           ...entries
+             .map(entry => project(ctx.agents, entry))
+             .filter(entry => entry !== undefined),
+diff --git a/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/wait-agent.ts b/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/wait-agent.ts
+index 77f5f0f..866ffff 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/wait-agent.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-subagent-control/src/wait-agent.ts
+@@ -34,7 +34,7 @@ function waitForInput(
+ ): Promise<{ timedOut: boolean }> {
+   lifetime.throwIfAborted()
+   if (ctx.agents.get(agent.id) !== agent) {
+-    throw new AgentWaitError('wait_agent requires the exact live calling agent', 'WAIT_UNAVAILABLE')
++    throw new AgentWaitError('wait_agent 需要确切存活的调用方智能体', 'WAIT_UNAVAILABLE')
+   }
+   const previous = reported.get(agent)
+   const seen = previous?.rootCallId === rootCallId ? previous.ids : undefined
+@@ -64,7 +64,7 @@ function waitForInput(
+     const offDisposed = ctx.on('agent/disposed', ({ agent: disposed }) => {
+       if (disposed === agent) {
+         finish(() => {
+-          reject(new AgentWaitError('wait_agent ended because the calling agent was disposed', 'WAIT_UNAVAILABLE'))
++          reject(new AgentWaitError('wait_agent 已结束，因为调用方智能体已被释放', 'WAIT_UNAVAILABLE'))
+         })
+       }
+     })
+@@ -85,16 +85,16 @@ export function registerWaitAgent(ctx: Context): void {
+   const lifetime = new AbortController()
+   const reported: ReportedInput = new WeakMap()
+   ctx.effect(() => () => {
+-    lifetime.abort(new AgentWaitError('wait_agent ended because its plugin was unloaded', 'WAIT_UNAVAILABLE'))
++    lifetime.abort(new AgentWaitError('wait_agent 已结束，因为其插件已卸载', 'WAIT_UNAVAILABLE'))
+   }, 'subagent-control.waits()')
+   ctx.tools.register(defineTool({
+     name: 'wait_agent',
+     host: 'independent',
+-    description: 'Wait for input at your next step, including agent messages, completion notifications, and user steering. Returns immediately if new input is pending. `timedOut: false` means new input is pending. Pending input is delivered to the model after code execution finishes.',
++    description: '等待下一步的输入，包括智能体消息、完成通知和用户引导。如果已有待处理的新输入，则立即返回。`timedOut: false` 表示有新输入待处理。待处理输入会在代码执行结束后送达模型。',
+     parameters: {
+       timeout_ms: {
+         type: 'integer',
+-        description: 'Wait duration in milliseconds, from 10000 through 3600000. Defaults to 30000.',
++        description: '等待时长（毫秒），从 10000 到 3600000。默认为 30000。',
+       },
+     },
+     output: {
+@@ -108,10 +108,10 @@ export function registerWaitAgent(ctx: Context): void {
+     async execute(args, exec) {
+       const timeoutMs = args.timeout_ms ?? 30_000
+       if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 10_000 || timeoutMs > 3_600_000) {
+-        throw new AgentWaitError('timeout_ms must be an integer from 10000 through 3600000', 'WAIT_INVALID_TIMEOUT')
++        throw new AgentWaitError('timeout_ms 必须是从 10000 到 3600000 的整数', 'WAIT_INVALID_TIMEOUT')
+       }
+       if (exec.agent === undefined) {
+-        throw new AgentWaitError('wait_agent requires a calling agent', 'WAIT_UNAVAILABLE')
++        throw new AgentWaitError('wait_agent 需要调用方智能体', 'WAIT_UNAVAILABLE')
+       }
+       return await waitForInput(ctx, exec.agent, timeoutMs, exec.signal, lifetime.signal, reported, exec.rootCallId)
+     },

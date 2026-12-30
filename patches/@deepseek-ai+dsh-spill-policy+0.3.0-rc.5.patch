@@ -1,0 +1,127 @@
+diff --git a/node_modules/@deepseek-ai/dsh-spill-policy/lib/index.js b/node_modules/@deepseek-ai/dsh-spill-policy/lib/index.js
+index b36dcfa..d841400 100644
+--- a/node_modules/@deepseek-ai/dsh-spill-policy/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-spill-policy/lib/index.js
+@@ -6,8 +6,8 @@ import { describeOmitted } from "@deepseek-ai/dsh-output-retention";
+ /** Browser-safe formatting and recognition of persisted spill-policy notices. */
+ const OPEN = "(";
+ const CLOSE = ")";
+-const LOCATION = " Full formatted result stored at: ";
+-const GUIDANCE_SEPARATOR = ". ";
++const LOCATION = " 完整格式化结果保存在：";
++const GUIDANCE_SEPARATOR = "；";
+ const EXACT_OMISSION = describeOmitted({
+ 	kind: "exact",
+ 	count: 0
+@@ -22,7 +22,7 @@ EXACT_OMISSION.slice(COUNT_OFFSET + 1);
+ * @returns the complete notice without a leading preview separator.
+ */
+ function formatSpillNotice(omitted, ref, images = 0) {
+-	const imageNotice = images > 0 ? ` Omitted ${images} images.` : "";
++	const imageNotice = images > 0 ? ` 另有 ${images} 张图片被省略。` : "";
+ 	return `${OPEN}${describeOmitted(omitted, "bytes")}${imageNotice}${LOCATION}${ref.locator}${GUIDANCE_SEPARATOR}${ref.retrievalHint}${CLOSE}`;
+ }
+ //#endregion
+diff --git a/node_modules/@deepseek-ai/dsh-spill-policy/lib/types/notice.js b/node_modules/@deepseek-ai/dsh-spill-policy/lib/types/notice.js
+index 4cef7ba..8f7eedd 100644
+--- a/node_modules/@deepseek-ai/dsh-spill-policy/lib/types/notice.js
++++ b/node_modules/@deepseek-ai/dsh-spill-policy/lib/types/notice.js
+@@ -2,8 +2,8 @@
+ import { describeOmitted } from '@deepseek-ai/dsh-output-retention';
+ const OPEN = '(';
+ const CLOSE = ')';
+-const LOCATION = ' Full formatted result stored at: ';
+-const GUIDANCE_SEPARATOR = '. ';
++const LOCATION = ' 完整格式化结果保存在：';
++const GUIDANCE_SEPARATOR = '；';
+ const SEPARATOR = '\n\n';
+ const EXACT_OMISSION = describeOmitted({ kind: 'exact', count: 0 }, 'bytes');
+ const COUNT_OFFSET = EXACT_OMISSION.indexOf('0');
+@@ -16,22 +16,32 @@ const COUNT_SUFFIX = EXACT_OMISSION.slice(COUNT_OFFSET + 1);
+  * @returns the complete notice without a leading preview separator.
+  */
+ export function formatSpillNotice(omitted, ref, images = 0) {
+-    const imageNotice = images > 0 ? ` Omitted ${images} images.` : '';
++    const imageNotice = images > 0 ? ` 另有 ${images} 张图片被省略。` : '';
+     return `${OPEN}${describeOmitted(omitted, 'bytes')}${imageNotice}${LOCATION}${ref.locator}${GUIDANCE_SEPARATOR}${ref.retrievalHint}${CLOSE}`;
+ }
+ function isOmission(text) {
+-    const imageNotice = / Omitted ([1-9][0-9]*) images\.$/.exec(text);
++    const imageNotice = / 另有 ([1-9][0-9]*) 张图片被省略。$/.exec(text);
+     if (imageNotice !== null) {
+         if (!Number.isSafeInteger(Number(imageNotice[1])))
+             return false;
+         text = text.slice(0, imageNotice.index);
+     }
++    const legacyImageNotice = / Omitted ([1-9][0-9]*) images\.$/.exec(text);
++    if (legacyImageNotice !== null) {
++        if (!Number.isSafeInteger(Number(legacyImageNotice[1])))
++            return false;
++        text = text.slice(0, legacyImageNotice.index);
++    }
+     if (text === describeOmitted({ kind: 'none' }, 'bytes')
+-        || text === describeOmitted({ kind: 'unknown' }, 'bytes'))
++        || text === describeOmitted({ kind: 'unknown' }, 'bytes')
++        || text === 'Omitted 0 bytes' || text === 'More bytes were omitted.')
+         return true;
+     const count = Number(text.slice(COUNT_OFFSET, text.length - COUNT_SUFFIX.length));
+-    return Number.isSafeInteger(count) && count >= 0
+-        && text === describeOmitted({ kind: 'exact', count }, 'bytes');
++    if (Number.isSafeInteger(count) && count >= 0
++        && text === describeOmitted({ kind: 'exact', count }, 'bytes'))
++        return true;
++    const legacy = /^Omitted (\d+) bytes\.$/.exec(text);
++    return legacy !== null && Number.isSafeInteger(Number(legacy[1]));
+ }
+ /**
+  * Recognize a final spill-policy notice in persisted text, including notice-only output.
+diff --git a/node_modules/@deepseek-ai/dsh-spill-policy/src/notice.ts b/node_modules/@deepseek-ai/dsh-spill-policy/src/notice.ts
+index 1664a44..78890ca 100644
+--- a/node_modules/@deepseek-ai/dsh-spill-policy/src/notice.ts
++++ b/node_modules/@deepseek-ai/dsh-spill-policy/src/notice.ts
+@@ -4,8 +4,8 @@ import type { SpillRef } from '@deepseek-ai/dsh-spill'
+ 
+ const OPEN = '('
+ const CLOSE = ')'
+-const LOCATION = ' Full formatted result stored at: '
+-const GUIDANCE_SEPARATOR = '. '
++const LOCATION = ' 完整格式化结果保存在：'
++const GUIDANCE_SEPARATOR = '；'
+ const SEPARATOR = '\n\n'
+ const EXACT_OMISSION = describeOmitted({ kind: 'exact', count: 0 }, 'bytes')
+ const COUNT_OFFSET = EXACT_OMISSION.indexOf('0')
+@@ -19,21 +19,29 @@ const COUNT_SUFFIX = EXACT_OMISSION.slice(COUNT_OFFSET + 1)
+  * @returns the complete notice without a leading preview separator.
+  */
+ export function formatSpillNotice(omitted: Omitted, ref: Pick<SpillRef, 'locator' | 'retrievalHint'>, images = 0): string {
+-  const imageNotice = images > 0 ? ` Omitted ${images} images.` : ''
++  const imageNotice = images > 0 ? ` 另有 ${images} 张图片被省略。` : ''
+   return `${OPEN}${describeOmitted(omitted, 'bytes')}${imageNotice}${LOCATION}${ref.locator}${GUIDANCE_SEPARATOR}${ref.retrievalHint}${CLOSE}`
+ }
+ 
+ function isOmission(text: string): boolean {
+-  const imageNotice = / Omitted ([1-9][0-9]*) images\.$/.exec(text)
++  const imageNotice = / 另有 ([1-9][0-9]*) 张图片被省略。$/.exec(text)
+   if (imageNotice !== null) {
+     if (!Number.isSafeInteger(Number(imageNotice[1]))) return false
+     text = text.slice(0, imageNotice.index)
+   }
++  const legacyImageNotice = / Omitted ([1-9][0-9]*) images\.$/.exec(text)
++  if (legacyImageNotice !== null) {
++    if (!Number.isSafeInteger(Number(legacyImageNotice[1]))) return false
++    text = text.slice(0, legacyImageNotice.index)
++  }
+   if (text === describeOmitted({ kind: 'none' }, 'bytes')
+-    || text === describeOmitted({ kind: 'unknown' }, 'bytes')) return true
++    || text === describeOmitted({ kind: 'unknown' }, 'bytes') || text === 'Omitted 0 bytes' || text === 'More bytes were omitted.') return true
+   const count = Number(text.slice(COUNT_OFFSET, text.length - COUNT_SUFFIX.length))
+-  return Number.isSafeInteger(count) && count >= 0
+-    && text === describeOmitted({ kind: 'exact', count }, 'bytes')
++  if (Number.isSafeInteger(count) && count >= 0
++    && text === describeOmitted({ kind: 'exact', count }, 'bytes')) return true
++  const legacy = /^Omitted (\d+) bytes\.$/.exec(text)
++  return legacy !== null && Number.isSafeInteger(Number(legacy[1]))
++
+ }
+ 
+ /**

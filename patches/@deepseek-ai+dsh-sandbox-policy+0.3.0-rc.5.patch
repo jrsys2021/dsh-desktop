@@ -1,0 +1,47 @@
+diff --git a/node_modules/@deepseek-ai/dsh-sandbox-policy/lib/index.js b/node_modules/@deepseek-ai/dsh-sandbox-policy/lib/index.js
+index 9896763..bd6388f 100644
+--- a/node_modules/@deepseek-ai/dsh-sandbox-policy/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-sandbox-policy/lib/index.js
+@@ -85,13 +85,13 @@ function resolveAdditionalWritableRoots(roots) {
+ /** Render the policy without claiming which capabilities are mounted. */
+ function renderPolicyContext(policy) {
+ 	switch (policy.mode) {
+-		case "read-only": return "Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.";
++		case "read-only": return "当前 DSH 文件策略：只读。任何由 DSH 文件沙箱强制执行且可用的操作，在现有模式下都不能修改文件。不要仅因该策略而拒绝必需的修改：正常尝试可用的工具，并遵循其返回的任何拒绝和升级指引。";
+ 		case "workspace-write": {
+ 			const additional = policy.additionalWritableRoots;
+-			const extra = additional === void 0 ? "" : ` Additional writable directories: ${JSON.stringify(additional)}. On Windows, these additional grants apply to file tools only, not sandboxed processes.`;
+-			return `Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: ${JSON.stringify(policy.workspaceRoot)}.${extra} Some platform temporary areas may also be writable.`;
++                    const extra = additional === void 0 ? "" : `额外可写目录：${JSON.stringify(additional)}。在 Windows 上，这些额外授权仅适用于文件工具，不适用于沙箱进程。`;
++			return `当前 DSH 文件策略：workspace-write。任何由 DSH 文件沙箱强制执行且可用的操作，都可以修改会话工作区下的文件：${JSON.stringify(policy.workspaceRoot)}。${extra}某些平台临时区域也可能可写。`;
+ 		}
+-		case "danger-full-access": return "Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations.";
++		case "danger-full-access": return "当前 DSH 文件策略：danger-full-access。DSH 文件沙箱不限制可用操作对文件的修改。";
+ 		/* v8 ignore next 4 -- SandboxMode is a typed same-process closed union; this branch is only the static exhaustiveness guard. */
+ 		default: {
+ 			const mode = policy.mode;
+diff --git a/node_modules/@deepseek-ai/dsh-sandbox-policy/src/index.ts b/node_modules/@deepseek-ai/dsh-sandbox-policy/src/index.ts
+index 4e5abcd..3b0a37b 100644
+--- a/node_modules/@deepseek-ai/dsh-sandbox-policy/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-sandbox-policy/src/index.ts
+@@ -63,16 +63,16 @@ function resolveAdditionalWritableRoots(roots: readonly string[] | undefined): r
+ function renderPolicyContext(policy: SandboxExecutionPolicy): string {
+   switch (policy.mode) {
+     case 'read-only':
+-      return 'Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.'
++      return '当前 DSH 文件策略：只读。任何由 DSH 文件沙箱强制执行且可用的操作，在现有模式下都不能修改文件。不要仅因该策略而拒绝必需的修改：正常尝试可用的工具，并遵循其返回的任何拒绝和升级指引。'
+     case 'workspace-write': {
+       const additional = policy.additionalWritableRoots
+       const extra = additional === undefined
+         ? ''
+-        : ` Additional writable directories: ${JSON.stringify(additional)}. On Windows, these additional grants apply to file tools only, not sandboxed processes.`
+-      return `Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: ${JSON.stringify(policy.workspaceRoot)}.${extra} Some platform temporary areas may also be writable.`
++        : `额外可写目录：${JSON.stringify(additional)}。在 Windows 上，这些额外授权仅适用于文件工具，不适用于沙箱进程。`
++      return `当前 DSH 文件策略：workspace-write。任何由 DSH 文件沙箱强制执行且可用的操作，都可以修改会话工作区下的文件：${JSON.stringify(policy.workspaceRoot)}。${extra}某些平台临时区域也可能可写。`
+     }
+     case 'danger-full-access':
+-      return 'Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations.'
++      return '当前 DSH 文件策略：danger-full-access。DSH 文件沙箱不限制可用操作对文件的修改。'
+     /* v8 ignore next 4 -- SandboxMode is a typed same-process closed union; this branch is only the static exhaustiveness guard. */
+     default: {
+       const mode: never = policy.mode

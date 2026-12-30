@@ -1,0 +1,402 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-schedule/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-schedule/lib/index.js
+index 396505a..6bacc24 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-schedule/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-schedule/lib/index.js
+@@ -374,13 +374,13 @@ const EDIT_OUTPUT_SCHEMA = { oneOf: [
+ 	CONFLICT_SCHEMA,
+ 	errorSchema(EDIT_ERRORS)
+ ] };
+-const MANAGEMENT_AUTHORIZATION = "Only create or modify scheduled tasks at the user's explicit request; prior explicit user authorization for the running scheduled task remains valid.";
+-const CREATE_DESCRIPTION = "Create a scheduled task. At each occurrence of rrule, prompt is delivered to the target session as a scheduled message from the user. The result includes the task id and the next occurrence as scheduledAt in UTC and scheduledAtLocal in the zone of rrule. After downtime, only the latest missed occurrence is delivered. Delivery can repeat after a crash.";
+-const LIST_DESCRIPTION = "List scheduled tasks, including tasks created from other sessions. Active tasks come first, ordered by scheduledAt.";
+-const VIEW_DESCRIPTION = "View one scheduled task by id.";
+-const EDIT_DESCRIPTION = "Update, pause, resume, or delete one scheduled task by id. Deleting does not retract queued messages.";
+-const TITLE_HELP = `Task name of at most ${MAX_TITLE_LENGTH} characters in the user's language: action plus object. Omit timing, status, ids, and bracketed suffixes.`;
+-const RRULE_HELP = "Supported RFC 5545 subset: one DTSTART line, a newline, and one RRULE line. DTSTART ends in Z for UTC or carries TZID with an IANA time zone; a fixed offset such as UTC+5 is Etc/GMT-5, with the sign reversed. DTSTART must name an existing local time. A TZID rule keeps local clock time across daylight-saving changes; generated nonexistent local times are skipped, and repeated ones occur once, at the earlier instant. DTSTART may be in the past; delivery starts with the first occurrence after creation. A one-time delivery is RRULE:FREQ=DAILY;COUNT=1. No SECONDLY; BYSECOND takes one value. COUNT is at most 1000; use UNTIL for longer rules. MINUTELY and HOURLY accept no BY parts, so select clock times with DAILY or WEEKLY plus BYHOUR and BYMINUTE. BYMONTHDAY and ordinal BYDAY require MONTHLY or YEARLY; BYYEARDAY and BYWEEKNO require YEARLY. Ordinal BYDAY cannot combine with BYWEEKNO. Each FREQ period allows at most 10080 candidates before BYSETPOS, which accepts at most 31 values. UNTIL is a UTC instant ending in Z. Example: \"DTSTART;TZID=Asia/Singapore:20260901T080000\\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1\"";
++const MANAGEMENT_AUTHORIZATION = "仅在用户明确要求时才创建或修改定时任务；此前针对正在运行的定时任务获得的明确用户授权仍然有效。";
++const CREATE_DESCRIPTION = "创建定时任务。每当 rrule 到达触发时间时，prompt 会作为来自用户的定时消息投递到目标会话。结果包含任务 id，以及下一次触发时间：UTC 格式的 scheduledAt 和 rrule 所在时区的 scheduledAtLocal。停机后只会投递最近一次错过的触发。崩溃后可能会重复投递。";
++const LIST_DESCRIPTION = "列出定时任务，包括从其他会话创建的任务。活动任务排在前面，按 scheduledAt 排序。";
++const VIEW_DESCRIPTION = "按 id 查看单个定时任务。";
++const EDIT_DESCRIPTION = "按 id 更新、暂停、恢复或删除单个定时任务。删除不会撤回已排队的消息。";
++const TITLE_HELP = `最多 ${MAX_TITLE_LENGTH} 个字符的任务名称，使用用户的语言：动作加对象。省略时间、状态、id 和方括号后缀。`;
++const RRULE_HELP = "支持的 RFC 5545 子集：一行 DTSTART、一个换行符和一行 RRULE。DTSTART 以 Z 结尾表示 UTC，或携带 TZID 与 IANA 时区；UTC+5 这类固定偏移写作 Etc/GMT-5，符号相反。DTSTART 必须指定一个存在的本地时间。带 TZID 的规则在夏令时变化期间保持本地时钟时间；生成的不存在本地时间会被跳过，重复的本地时间只在较早的时刻触发一次。DTSTART 可以在过去；投递从创建后的第一次触发开始。一次性投递使用 RRULE:FREQ=DAILY;COUNT=1。不支持 SECONDLY；BYSECOND 只接受一个值。COUNT 最大为 1000；更长的规则请使用 UNTIL。MINUTELY 和 HOURLY 不接受 BY 部分，因此请用 DAILY 或 WEEKLY 配合 BYHOUR 和 BYMINUTE 选择时钟时间。BYMONTHDAY 和序数 BYDAY 需要 MONTHLY 或 YEARLY；BYYEARDAY 和 BYWEEKNO 需要 YEARLY。序数 BYDAY 不能与 BYWEEKNO 组合。每个 FREQ 周期在 BYSETPOS 之前最多允许 10080 个候选项，BYSETPOS 最多接受 31 个值。UNTIL 是以 Z 结尾的 UTC 时刻。示例：\"DTSTART;TZID=Asia/Singapore:20260901T080000\\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1\"";
+ const TARGET_CHOICES = [
+ 	"this_session",
+ 	"new_once",
+@@ -393,7 +393,7 @@ const TARGET_CHOICES = [
+ * @returns The `target` parameter description.
+ */
+ function targetHelp(newSessionIntervalSeconds) {
+-	return `this_session delivers to this session; new_once delivers to the same new session every time, opened at the first delivery; new opens a different new session for every delivery${newSessionIntervalSeconds <= MIN_EVERY_INTERVAL_SECONDS ? "" : newSessionIntervalSeconds % 60 === 0 ? `, at most once every ${newSessionIntervalSeconds / 60} minutes` : `, at most once every ${newSessionIntervalSeconds} seconds`}. New sessions use this session's working directory and preset. With this_session or new_once, a delivery waits until the previous one finishes, and only the latest occurrence that passed meanwhile is delivered. Use this_session for reminders and for follow-ups to this conversation; use new_once or new for independent work, such as a recurring report, and whenever the user asks for a new conversation.`;
++        return `this_session 投递到当前会话；new_once 每次都投递到同一个新会话，该会话在首次投递时打开；new 每次投递都会打开一个不同的新会话${newSessionIntervalSeconds <= MIN_EVERY_INTERVAL_SECONDS ? "" : newSessionIntervalSeconds % 60 === 0 ? `，最多每 ${newSessionIntervalSeconds / 60} 分钟一次` : `，最多每 ${newSessionIntervalSeconds} 秒一次`}。新会话使用本会话的工作目录和预设。使用 this_session 或 new_once 时，一次投递会等待前一次投递结束，并且只投递期间最近一次触发。this_session 用于提醒和本对话的后续消息；new_once 或 new 用于独立工作，例如定期报告，以及用户要求新会话时。`;
+ }
+ /** Edit parameters that only an update accepts. */
+ const PATCH_FIELDS = [
+@@ -436,7 +436,7 @@ function present(title, kind, rawInput) {
+ function internalError() {
+ 	return {
+ 		code: "internal_error",
+-		message: "The schedule operation failed."
++		message: "定时任务操作失败。"
+ 	};
+ }
+ /**
+@@ -455,7 +455,7 @@ async function runForCaller(exec, codes, operation) {
+ 	if (agent === void 0) return internalError();
+ 	if (delegationDepthOf(agent) > 0) return {
+ 		code: "subagent_session",
+-		message: "A delegated subagent cannot use scheduled tasks."
++		message: "被委派的子智能体不能使用定时任务。"
+ 	};
+ 	try {
+ 		return await operation(agent);
+@@ -530,7 +530,7 @@ function registerScheduleTools(ctx) {
+ 			prompt: {
+ 				type: "string",
+ 				required: true,
+-				description: "Instruction delivered at each occurrence."
++				description: "每次触发时投递的指令。"
+ 			},
+ 			rrule: {
+ 				type: "string",
+@@ -559,7 +559,7 @@ function registerScheduleTools(ctx) {
+ 				target: targetFor(agent, args.target)
+ 			}, agent.session.id, exec.signal).then(modelTask));
+ 		},
+-		presentCall: (args) => present("Create scheduled task", "other", args.title)
++		presentCall: (args) => present("创建定时任务", "other", args.title)
+ 	}));
+ 	ctx.tools.register(defineTool({
+ 		name: "schedule_list",
+@@ -568,15 +568,15 @@ function registerScheduleTools(ctx) {
+ 		parameters: {
+ 			active: {
+ 				type: "boolean",
+-				description: "true for active tasks only; false for paused and ended tasks only; omitted for all tasks."
++				description: "true 仅返回活动任务；false 仅返回已暂停和已结束任务；省略则返回所有任务。"
+ 			},
+ 			limit: {
+ 				type: "integer",
+-				description: `Page size from 1 to ${MAX_LIST_LIMIT}; defaults to ${DEFAULT_LIST_LIMIT}.`
++                                description: `每页大小从 1 到 ${MAX_LIST_LIMIT}；默认为 ${DEFAULT_LIST_LIMIT}。`
+ 			},
+ 			offset: {
+ 				type: "integer",
+-				description: "Number of tasks to skip; defaults to 0."
++				description: "要跳过的任务数量；默认为 0。"
+ 			}
+ 		},
+ 		output: {
+@@ -594,7 +594,7 @@ function registerScheduleTools(ctx) {
+ 				items: page.items.map(modelTask)
+ 			})));
+ 		},
+-		presentCall: () => present("List scheduled tasks", "read")
++		presentCall: () => present("列出定时任务", "read")
+ 	}));
+ 	ctx.tools.register(defineTool({
+ 		name: "schedule_view",
+@@ -603,7 +603,7 @@ function registerScheduleTools(ctx) {
+ 		parameters: { id: {
+ 			type: "string",
+ 			required: true,
+-			description: "Task id."
++			description: "任务 id。"
+ 		} },
+ 		output: {
+ 			schema: VIEW_OUTPUT_SCHEMA,
+@@ -613,7 +613,7 @@ function registerScheduleTools(ctx) {
+ 		execute(args, exec) {
+ 			return runForCaller(exec, CALLER_ERRORS, () => ctx.schedule.view({ id: brandString(args.id) }).then((result) => "kind" in result ? modelTask(result) : result));
+ 		},
+-		presentCall: (args) => present("View scheduled task", "read", args.id)
++		presentCall: (args) => present("查看定时任务", "read", args.id)
+ 	}));
+ 	ctx.tools.register(defineTool({
+ 		name: "schedule_edit",
+@@ -624,13 +624,13 @@ function registerScheduleTools(ctx) {
+ 			id: {
+ 				type: "string",
+ 				required: true,
+-				description: "Task id."
++				description: "任务 id。"
+ 			},
+ 			action: {
+ 				type: "string",
+ 				required: true,
+ 				enum: ["update", "delete"],
+-				description: "update applies the provided fields, at least one; delete removes the task."
++				description: "update 应用提供的字段（至少一个）；delete 删除该任务。"
+ 			},
+ 			title: {
+ 				type: "string",
+@@ -638,24 +638,24 @@ function registerScheduleTools(ctx) {
+ 			},
+ 			prompt: {
+ 				type: "string",
+-				description: "New instruction delivered at each occurrence."
++				description: "每次触发时投递的新指令。"
+ 			},
+ 			rrule: {
+ 				type: "string",
+-				description: "New recurrence in the schedule_create rrule format."
++				description: "新的重复规则，使用 schedule_create 的 rrule 格式。"
+ 			},
+ 			target: {
+ 				type: "string",
+ 				enum: TARGET_CHOICES,
+-				description: "Omit to retain the destination and its creation settings. Providing target replaces them; new_once reserves a different Session. New targets capture this Session's working directory and preset. Choices are the same as schedule_create."
++				description: "省略则保留当前投递目标及其创建设置。提供 target 会替换这些设置；new_once 会预留一个不同的会话。新目标会捕获本会话的工作目录和预设。可选值与 schedule_create 相同。"
+ 			},
+ 			active: {
+ 				type: "boolean",
+-				description: "false pauses the task; true resumes only if its timing has a future occurrence. Otherwise provide a new rrule."
++				description: "false 暂停任务；true 仅在时间安排中还有未来触发时恢复。否则请提供新的 rrule。"
+ 			},
+ 			expectedUpdatedAt: {
+ 				type: "string",
+-				description: "updatedAt from the latest result that returned this task; if the task changed after that result, the result is schedule_conflict and nothing changes."
++				description: "上次返回该任务的结果中的 updatedAt；如果任务在该结果之后发生变化，则返回 schedule_conflict，且不做任何修改。"
+ 			}
+ 		},
+ 		output: {
+@@ -668,7 +668,7 @@ function registerScheduleTools(ctx) {
+ 				const expected = args.expectedUpdatedAt === void 0 ? {} : { expectedUpdatedAt: args.expectedUpdatedAt };
+ 				let request;
+ 				if (args.action === "delete") {
+-					if (PATCH_FIELDS.some((field) => args[field] !== void 0)) throw new ScheduleInputError("invalid_selector", "delete accepts only id, action, and expectedUpdatedAt.");
++					if (PATCH_FIELDS.some((field) => args[field] !== void 0)) throw new ScheduleInputError("invalid_selector", "delete 只接受 id、action 和 expectedUpdatedAt。");
+ 					request = {
+ 						id,
+ 						action: "delete",
+@@ -685,7 +685,7 @@ function registerScheduleTools(ctx) {
+ 						...args.target === void 0 ? {} : { target: targetFor(agent, args.target) },
+ 						...args.active === void 0 ? {} : { active: args.active }
+ 					};
+-					if (Object.keys(patch).length === 0) throw new ScheduleInputError("invalid_selector", "update requires at least one of title, prompt, rrule, target, or active.");
++					if (Object.keys(patch).length === 0) throw new ScheduleInputError("invalid_selector", "update 至少需要 title、prompt、rrule、target 或 active 中的一项。");
+ 					request = {
+ 						id,
+ 						action: "update",
+@@ -696,7 +696,7 @@ function registerScheduleTools(ctx) {
+ 				return ctx.schedule.edit(request, agent.session.id, exec.signal).then((result) => "kind" in result ? modelTask(result) : result);
+ 			});
+ 		},
+-		presentCall: (args) => present(args.action === "delete" ? "Delete scheduled task" : "Edit scheduled task", "other", args.id)
++		presentCall: (args) => present(args.action === "delete" ? "删除定时任务" : "编辑定时任务", "other", args.id)
+ 	}));
+ }
+ //#endregion
+diff --git a/node_modules/@deepseek-ai/dsh-tool-schedule/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-schedule/src/index.ts
+index 9110ae5..fe8a43f 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-schedule/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-schedule/src/index.ts
+@@ -196,40 +196,24 @@ const EDIT_OUTPUT_SCHEMA = {
+ } as const
+ 
+ const MANAGEMENT_AUTHORIZATION =
+-  'Only create or modify scheduled tasks at the user\'s explicit request; '
+-  + 'prior explicit user authorization for the running scheduled task remains valid.'
++  '仅在用户明确要求时才创建或修改定时任务；'
++  + '此前针对正在运行的定时任务获得的明确用户授权仍然有效。'
+ 
+ const CREATE_DESCRIPTION =
+-  'Create a scheduled task. At each occurrence of rrule, prompt is delivered to the target session '
+-  + 'as a scheduled message from the user. The result includes the task id and the next occurrence as scheduledAt in UTC '
+-  + 'and scheduledAtLocal in the zone of rrule. '
+-  + 'After downtime, only the latest missed occurrence is delivered. Delivery can repeat after a crash.'
++  '创建定时任务。每当 rrule 到达触发时间时，prompt 会作为来自用户的定时消息投递到目标会话。结果包含任务 id，以及下一次触发时间：UTC 格式的 scheduledAt 和 rrule 所在时区的 scheduledAtLocal。停机后只会投递最近一次错过的触发。崩溃后可能会重复投递。'
+ 
+ const LIST_DESCRIPTION =
+-  'List scheduled tasks, including tasks created from other sessions. Active tasks come first, ordered by scheduledAt.'
++  '列出定时任务，包括从其他会话创建的任务。活动任务排在前面，按 scheduledAt 排序。'
+ 
+-const VIEW_DESCRIPTION = 'View one scheduled task by id.'
++const VIEW_DESCRIPTION = '按 id 查看单个定时任务。'
+ 
+-const EDIT_DESCRIPTION = 'Update, pause, resume, or delete one scheduled task by id. Deleting does not retract queued messages.'
++const EDIT_DESCRIPTION = '按 id 更新、暂停、恢复或删除单个定时任务。删除不会撤回已排队的消息。'
+ 
+-const TITLE_HELP = `Task name of at most ${MAX_TITLE_LENGTH} characters in the user's language: action plus object. `
+-  + 'Omit timing, status, ids, and bracketed suffixes.'
++const TITLE_HELP = `最多 ${MAX_TITLE_LENGTH} 个字符的任务名称，使用用户的语言：动作加对象。`
++  + '省略时间、状态、id 和方括号后缀。'
+ 
+ const RRULE_HELP =
+-  'Supported RFC 5545 subset: one DTSTART line, a newline, and one RRULE line. '
+-  + 'DTSTART ends in Z for UTC or carries TZID with an IANA time zone; '
+-  + 'a fixed offset such as UTC+5 is Etc/GMT-5, with the sign reversed. '
+-  + 'DTSTART must name an existing local time. A TZID rule keeps local clock time across daylight-saving changes; '
+-  + 'generated nonexistent local times are skipped, and repeated ones occur once, at the earlier instant. '
+-  + 'DTSTART may be in the past; delivery starts with the first occurrence after creation. '
+-  + 'A one-time delivery is RRULE:FREQ=DAILY;COUNT=1. '
+-  + 'No SECONDLY; BYSECOND takes one value. COUNT is at most 1000; use UNTIL for longer rules. '
+-  + 'MINUTELY and HOURLY accept no BY parts, so select clock times with DAILY or WEEKLY plus BYHOUR and BYMINUTE. '
+-  + 'BYMONTHDAY and ordinal BYDAY require MONTHLY or YEARLY; BYYEARDAY and BYWEEKNO require YEARLY. '
+-  + 'Ordinal BYDAY cannot combine with BYWEEKNO. Each FREQ period allows at most 10080 candidates before BYSETPOS, '
+-  + 'which accepts at most 31 values. '
+-  + 'UNTIL is a UTC instant ending in Z. '
+-  + 'Example: "DTSTART;TZID=Asia/Singapore:20260901T080000\\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"'
++  '支持的 RFC 5545 子集：一行 DTSTART、一个换行符和一行 RRULE。DTSTART 以 Z 结尾表示 UTC，或携带 TZID 与 IANA 时区；UTC+5 这类固定偏移写作 Etc/GMT-5，符号相反。DTSTART 必须指定一个存在的本地时间。带 TZID 的规则在夏令时变化期间保持本地时钟时间；生成的不存在本地时间会被跳过，重复的本地时间只在较早的时刻触发一次。DTSTART 可以在过去；投递从创建后的第一次触发开始。一次性投递使用 RRULE:FREQ=DAILY;COUNT=1。不支持 SECONDLY；BYSECOND 只接受一个值。COUNT 最大为 1000；更长的规则请使用 UNTIL。MINUTELY 和 HOURLY 不接受 BY 部分，因此请用 DAILY 或 WEEKLY 配合 BYHOUR 和 BYMINUTE 选择时钟时间。BYMONTHDAY 和序数 BYDAY 需要 MONTHLY 或 YEARLY；BYYEARDAY 和 BYWEEKNO 需要 YEARLY。序数 BYDAY 不能与 BYWEEKNO 组合。每个 FREQ 周期在 BYSETPOS 之前最多允许 10080 个候选项，BYSETPOS 最多接受 31 个值。UNTIL 是以 Z 结尾的 UTC 时刻。示例："DTSTART;TZID=Asia/Singapore:20260901T080000\\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1"'
+ 
+ const TARGET_CHOICES = ['this_session', 'new_once', 'new'] as const
+ 
+@@ -243,15 +227,13 @@ function targetHelp(newSessionIntervalSeconds: number): string {
+   const spacing = newSessionIntervalSeconds <= MIN_EVERY_INTERVAL_SECONDS
+     ? ''
+     : newSessionIntervalSeconds % 60 === 0
+-      ? `, at most once every ${newSessionIntervalSeconds / 60} minutes`
+-      : `, at most once every ${newSessionIntervalSeconds} seconds`
+-  return 'this_session delivers to this session; '
+-    + 'new_once delivers to the same new session every time, opened at the first delivery; new opens a different '
+-    + `new session for every delivery${spacing}. New sessions use this session's working directory and preset. `
+-    + 'With this_session or new_once, a delivery waits until the previous one finishes, and only the latest occurrence '
+-    + 'that passed meanwhile is delivered. '
+-    + 'Use this_session for reminders and for follow-ups to this conversation; use new_once or new for independent work, '
+-    + 'such as a recurring report, and whenever the user asks for a new conversation.'
++      ? `，最多每 ${newSessionIntervalSeconds / 60} 分钟一次`
++      : `，最多每 ${newSessionIntervalSeconds} 秒一次`
++  return 'this_session 投递到当前会话；'
++    + 'new_once 每次都投递到同一个新会话，该会话在首次投递时打开；new 每次投递都会打开一个不同的新会话'
++    + `${spacing}。新会话使用本会话的工作目录和预设。`
++    + '使用 this_session 或 new_once 时，一次投递会等待前一次投递结束，并且只投递期间最近一次触发。'
++    + 'this_session 用于提醒和本对话的后续消息；new_once 或 new 用于独立工作，例如定期报告，以及用户要求新会话时。'
+ }
+ 
+ /** Edit parameters that only an update accepts. */
+@@ -289,7 +271,7 @@ function present(title: string, kind: 'read' | 'other', rawInput?: unknown): Gen
+ 
+ /** Stable error for failures not safe to expose. */
+ function internalError(): InternalScheduleError {
+-  return { code: 'internal_error', message: 'The schedule operation failed.' }
++  return { code: 'internal_error', message: '定时任务操作失败。' }
+ }
+ 
+ /**
+@@ -311,7 +293,7 @@ async function runForCaller<T, const C extends ScheduleToolError['code']>(
+   const agent = exec.agent
+   if (agent === undefined) return internalError()
+   if (delegationDepthOf(agent) > 0) {
+-    return { code: 'subagent_session', message: 'A delegated subagent cannot use scheduled tasks.' }
++    return { code: 'subagent_session', message: '被委派的子智能体不能使用定时任务。' }
+   }
+   try {
+     return await operation(agent)
+@@ -380,7 +362,7 @@ function registerScheduleTools(ctx: Context): void {
+         required: true,
+         description: TITLE_HELP,
+       },
+-      prompt: { type: 'string', required: true, description: 'Instruction delivered at each occurrence.' },
++      prompt: { type: 'string', required: true, description: '每次触发时投递的指令。' },
+       rrule: { type: 'string', required: true, description: RRULE_HELP },
+       target: { type: 'string', required: true, enum: TARGET_CHOICES, description: targetDescription },
+     },
+@@ -390,7 +372,7 @@ function registerScheduleTools(ctx: Context): void {
+         title: args.title, prompt: args.prompt, timing: { kind: 'rrule', rrule: args.rrule }, target: targetFor(agent, args.target),
+       }, agent.session.id, exec.signal).then(modelTask))
+     },
+-    presentCall: args => present('Create scheduled task', 'other', args.title),
++    presentCall: args => present('创建定时任务', 'other', args.title),
+   }))
+ 
+   ctx.tools.register(defineTool({
+@@ -400,10 +382,10 @@ function registerScheduleTools(ctx: Context): void {
+     parameters: {
+       active: {
+         type: 'boolean',
+-        description: 'true for active tasks only; false for paused and ended tasks only; omitted for all tasks.',
++        description: 'true 仅返回活动任务；false 仅返回已暂停和已结束任务；省略则返回所有任务。',
+       },
+-      limit: { type: 'integer', description: `Page size from 1 to ${MAX_LIST_LIMIT}; defaults to ${DEFAULT_LIST_LIMIT}.` },
+-      offset: { type: 'integer', description: 'Number of tasks to skip; defaults to 0.' },
++      limit: { type: 'integer', description: `每页大小从 1 到 ${MAX_LIST_LIMIT}；默认为 ${DEFAULT_LIST_LIMIT}。` },
++      offset: { type: 'integer', description: '要跳过的任务数量；默认为 0。' },
+     },
+     output: { schema: LIST_OUTPUT_SCHEMA, render: renderValue },
+     // Host task reads activate no target Session.
+@@ -416,7 +398,7 @@ function registerScheduleTools(ctx: Context): void {
+         ...(offset === undefined ? {} : { offset }),
+       }).then(page => ({ ...page, items: page.items.map(modelTask) })))
+     },
+-    presentCall: () => present('List scheduled tasks', 'read'),
++    presentCall: () => present('列出定时任务', 'read'),
+   }))
+ 
+   ctx.tools.register(defineTool({
+@@ -424,7 +406,7 @@ function registerScheduleTools(ctx: Context): void {
+     host: 'independent',
+     description: VIEW_DESCRIPTION,
+     parameters: {
+-      id: { type: 'string', required: true, description: 'Task id.' },
++      id: { type: 'string', required: true, description: '任务 id。' },
+     },
+     output: { schema: VIEW_OUTPUT_SCHEMA, render: renderValue },
+     // Host task reads activate no target Session.
+@@ -433,7 +415,7 @@ function registerScheduleTools(ctx: Context): void {
+       return runForCaller(exec, CALLER_ERRORS, () => ctx.schedule.view({ id: brandString<ScheduleId>(args.id) })
+         .then(result => 'kind' in result ? modelTask(result) : result))
+     },
+-    presentCall: args => present('View scheduled task', 'read', args.id),
++    presentCall: args => present('查看定时任务', 'read', args.id),
+   }))
+ 
+   ctx.tools.register(defineTool({
+@@ -442,25 +424,21 @@ function registerScheduleTools(ctx: Context): void {
+     guidance,
+     description: EDIT_DESCRIPTION,
+     parameters: {
+-      id: { type: 'string', required: true, description: 'Task id.' },
++      id: { type: 'string', required: true, description: '任务 id。' },
+       action: {
+         type: 'string',
+         required: true,
+         enum: ['update', 'delete'],
+-        description: 'update applies the provided fields, at least one; delete removes the task.',
++        description: 'update 应用提供的字段（至少一个）；delete 删除该任务。',
+       },
+       title: { type: 'string', description: TITLE_HELP },
+-      prompt: { type: 'string', description: 'New instruction delivered at each occurrence.' },
+-      rrule: { type: 'string', description: 'New recurrence in the schedule_create rrule format.' },
+-      target: { type: 'string', enum: TARGET_CHOICES, description: 'Omit to retain the destination and its creation settings. '
+-        + 'Providing target replaces them; new_once reserves a different Session. New targets capture this Session\'s '
+-        + 'working directory and preset. Choices are the same as schedule_create.' },
+-      active: { type: 'boolean', description: 'false pauses the task; true resumes only if its timing has a future occurrence. '
+-        + 'Otherwise provide a new rrule.' },
++      prompt: { type: 'string', description: '每次触发时投递的新指令。' },
++      rrule: { type: 'string', description: '新的重复规则，使用 schedule_create 的 rrule 格式。' },
++      target: { type: 'string', enum: TARGET_CHOICES, description: '省略则保留当前投递目标及其创建设置。提供 target 会替换这些设置；new_once 会预留一个不同的会话。新目标会捕获本会话的工作目录和预设。可选值与 schedule_create 相同。' },
++      active: { type: 'boolean', description: 'false 暂停任务；true 仅在时间安排中还有未来触发时恢复。否则请提供新的 rrule。' },
+       expectedUpdatedAt: {
+         type: 'string',
+-        description: 'updatedAt from the latest result that returned this task; '
+-          + 'if the task changed after that result, the result is schedule_conflict and nothing changes.',
++        description: '上次返回该任务的结果中的 updatedAt；如果任务在该结果之后发生变化，则返回 schedule_conflict，且不做任何修改。',
+       },
+     },
+     output: { schema: EDIT_OUTPUT_SCHEMA, render: renderValue },
+@@ -471,7 +449,7 @@ function registerScheduleTools(ctx: Context): void {
+         let request: ScheduleEditRequest
+         if (args.action === 'delete') {
+           if (PATCH_FIELDS.some(field => args[field] !== undefined)) {
+-            throw new ScheduleInputError('invalid_selector', 'delete accepts only id, action, and expectedUpdatedAt.')
++            throw new ScheduleInputError('invalid_selector', 'delete 只接受 id、action 和 expectedUpdatedAt。')
+           }
+           request = { id, action: 'delete', ...expected }
+         } else {
+@@ -483,7 +461,7 @@ function registerScheduleTools(ctx: Context): void {
+             ...(args.active === undefined ? {} : { active: args.active }),
+           }
+           if (Object.keys(patch).length === 0) {
+-            throw new ScheduleInputError('invalid_selector', 'update requires at least one of title, prompt, rrule, target, or active.')
++            throw new ScheduleInputError('invalid_selector', 'update 至少需要 title、prompt、rrule、target 或 active 中的一项。')
+           }
+           request = { id, action: 'update', patch, ...expected }
+         }
+@@ -491,6 +469,6 @@ function registerScheduleTools(ctx: Context): void {
+           .then(result => 'kind' in result ? modelTask(result) : result)
+       })
+     },
+-    presentCall: args => present(args.action === 'delete' ? 'Delete scheduled task' : 'Edit scheduled task', 'other', args.id),
++    presentCall: args => present(args.action === 'delete' ? '删除定时任务' : '编辑定时任务', 'other', args.id),
+   }))
+ }

@@ -1,0 +1,430 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-goal/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-goal/lib/index.js
+index b4e9dd8..c03d838 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-goal/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-goal/lib/index.js
+@@ -18,10 +18,10 @@ function reject(message, code = "GOAL_TOOL_AUTHORITY_REQUIRED") {
+ */
+ function goalToolExecution(ctx, exec, turnOf) {
+ 	const agent = exec.agent;
+-	if (agent === void 0) return reject("goal tools require a calling agent", "GOAL_TOOL_AGENT_REQUIRED");
+-	if (ctx.agents.get(agent.id) !== agent || agent.status !== "running" || ctx.agents.currentInitiator() !== agent) return reject("goal tools require the exact live calling agent inside its active driver", "GOAL_TOOL_DRIVER_REQUIRED");
++	if (agent === void 0) return reject("goal 工具需要调用方智能体", "GOAL_TOOL_AGENT_REQUIRED");
++	if (ctx.agents.get(agent.id) !== agent || agent.status !== "running" || ctx.agents.currentInitiator() !== agent) return reject("goal 工具需要其活动驱动器内确切的实时调用智能体", "GOAL_TOOL_DRIVER_REQUIRED");
+ 	const turn = turnOf(agent.session);
+-	if (turn === null) return reject("goal tools require an open model turn", "GOAL_TOOL_DRIVER_REQUIRED");
++	if (turn === null) return reject("goal 工具需要处于打开状态的模型回合", "GOAL_TOOL_DRIVER_REQUIRED");
+ 	return {
+ 		agent,
+ 		turn
+@@ -47,7 +47,7 @@ function isMatchingGoalRound(execution, goal) {
+ */
+ function requireDirectHuman(ctx, execution) {
+ 	if (hasDirectHumanInput(ctx, execution)) return;
+-	reject("this goal operation requires a direct human turn on a top-level agent");
++	reject("此目标操作需要来自顶层智能体的直接人类回合");
+ }
+ /**
+ * Resolve completion authority from either direct human input or the exact goal round.
+@@ -62,7 +62,7 @@ function completionAuthority(ctx, execution) {
+ 		kind: "goal-round",
+ 		goal
+ 	};
+-	return reject("complete and blocked require a direct human turn or the current goal round");
++	return reject("complete 和 blocked 需要直接人类回合或当前目标回合");
+ }
+ //#endregion
+ //#region lib/types/projection.js
+@@ -132,11 +132,10 @@ const goalToolTurnProjectionDefinition = {
+ * @returns a fresh one-block context for `ToolRunContext.deferContext()`.
+ */
+ function renderWrapupContext(objective, blockedReason) {
+-	const heading = `Objective: ${JSON.stringify(objective)}\n`;
++	const heading = `目标：${JSON.stringify(objective)}\n`;
+ 	return [{
+ 		type: "text",
+-		text: blockedReason === void 0 ? "<goal_complete>\n" + heading + "The goal is marked complete and this autonomous run is ending. Write the closing message to the user now: state the outcome, summarize what was done and how it was verified, and point to the concrete results (files, commits, or other artifacts). Report only what earlier rounds and tool results in this session actually establish; when a detail is not in the session, say so instead of inventing it. Note anything the user should review or do next. Address the user directly. Do not call any more tools in this run; further work waits for the user's next instruction.\n</goal_complete>" : "<goal_blocked>\n" + heading + `Blocked: ${JSON.stringify(blockedReason)}\nThe goal is marked blocked and this autonomous run is ending. Write the closing message to the user now: state what has been completed so far, describe the concrete blocking condition and what you tried, and say exactly what you need from the user to continue. Report only what earlier rounds and tool results in this session actually establish; when a detail is not in the session, say so instead of inventing it. Address the user directly. Do not call any more tools in this run; further work waits for the user's next instruction.
+-</goal_blocked>`
++		text: blockedReason === void 0 ? "<goal_complete>\n" + heading + "目标已标记为完成，本次自主运行即将结束。请现在向用户撰写收尾消息：说明结果，总结完成了哪些工作以及如何验证的，并指出具体产物（文件、提交或其他交付物）。只报告此前回合和本次会话中的工具结果真正证实的内容；如果某个细节不在会话中，请如实说明，不要编造。提示用户接下来需要审阅或执行的事项。直接面向用户。不要在本次运行中再调用任何工具；后续工作等待用户的下一步指示。\n</goal_complete>" : "<goal_blocked>\n" + heading + `已阻塞：${JSON.stringify(blockedReason)}\n目标已标记为阻塞，本次自主运行即将结束。请现在向用户撰写收尾消息：说明目前已完成的工作，描述具体的阻塞条件以及你尝试过的做法，并明确说明需要用户提供什么才能继续。只报告此前回合和本次会话中的工具结果真正证实的内容；如果某个细节不在会话中，请如实说明，不要编造。直接面向用户。不要在本次运行中再调用任何工具；后续工作等待用户的下一步指示。\n</goal_blocked>`
+ 	}];
+ }
+ //#endregion
+@@ -163,8 +162,8 @@ const UPDATE_ACTIONS = [
+ 	"complete",
+ 	"blocked"
+ ];
+-const CREATE_DESCRIPTION = "Create a persisted goal that keeps this session working across automatic continuation rounds. Use it when the direct human request is a long-running objective, even if the user did not say \"goal\"; not for single-turn work.";
+-const GET_DESCRIPTION = "Read the current session goal, including the id and revision that update_goal requires.";
++const CREATE_DESCRIPTION = "创建一个持久化目标，使本会话在自动续行回合中持续工作。当直接的人类请求是一个长期目标时使用它，即使用户没有说“目标”；不适用于单轮工作。";
++const GET_DESCRIPTION = "读取当前会话目标，包括 update_goal 所需的 id 和 revision。";
+ const GOAL_VALUE_SCHEMA = { oneOf: [{
+ 	type: "object",
+ 	additionalProperties: false,
+@@ -236,7 +235,7 @@ const GOAL_VALUE_SCHEMA = { oneOf: [{
+ }] };
+ /** Render policy guidance with its deployment-selected blocked threshold. */
+ function guidance(blockedAfter) {
+-	return `create_goal may infer goal intent from a direct human request in any language. After session resume or fork, an active goal is disarmed: when a human asks to continue or resume in any wording or language, use update_goal action resume to rearm it. Mark complete only when the objective is actually achieved. Mark blocked only after the same blocking condition persists for at least ${blockedAfter} consecutive goal rounds, and report that concrete condition in blocked_reason; difficulty, uncertainty, or useful remaining work is not blocked.`;
++	return `create_goal 可以从任何语言的直接人类请求中推断目标意图。会话恢复或分叉后，处于活动状态的目标会被解除武装：当人类以任何措辞或语言要求继续或恢复时，使用 update_goal 的 resume 动作重新激活它。只有目标真正达成时才将其标记为完成。只有当同一阻塞条件连续 ${blockedAfter} 个目标回合仍然存在时，才标记 blocked，并在 blocked_reason 中报告该具体条件；困难、不确定或尚有有用的剩余工作都不算 blocked。`;
+ }
+ /** Validate config even when apply is called directly outside Loader normalization. */
+ function resolveConfig(config) {
+@@ -254,7 +253,7 @@ function hasRoundCap(value) {
+ }
+ /** Build the exact compare-and-set ref from model arguments. */
+ function goalRef(goalId, revision) {
+-	if (goalId.length === 0 || goalId !== goalId.trim() || !Number.isSafeInteger(revision) || revision < 1) throw new HarnessError("goal_id must be non-empty and revision must be a positive safe integer", "GOAL_TOOL_INVALID_UPDATE");
++	if (goalId.length === 0 || goalId !== goalId.trim() || !Number.isSafeInteger(revision) || revision < 1) throw new HarnessError("goal_id 必须非空，revision 必须是正安全整数", "GOAL_TOOL_INVALID_UPDATE");
+ 	return {
+ 		id: brandString(goalId),
+ 		revision
+@@ -312,7 +311,7 @@ async function apply(ctx, config) {
+ 		name: "tool:goal",
+ 		order: ctx.systemPrompt.getSectionOrder("TOOL_GOAL"),
+ 		text: guidance(resolved.blockedAfterConsecutiveRounds),
+-		retirement: "The goal-management tools are no longer available. Their guidance no longer applies."
++		retirement: "目标管理工具已不再可用，其指引不再适用。"
+ 	});
+ 	ctx.tools.register(defineTool({
+ 		name: "get_goal",
+@@ -324,7 +323,7 @@ async function apply(ctx, config) {
+ 			const execution = goalToolExecution(ctx, exec, turnOf);
+ 			return Promise.resolve(goalValue(ctx.goals.get(execution.agent)));
+ 		},
+-		presentCall: () => present("Read current goal", "read")
++		presentCall: () => present("读取当前目标", "read")
+ 	}));
+ 	ctx.tools.register(defineTool({
+ 		name: "create_goal",
+@@ -334,11 +333,11 @@ async function apply(ctx, config) {
+ 			objective: {
+ 				type: "string",
+ 				required: true,
+-				description: "The concrete completion objective inferred from the direct human request."
++				description: "从直接人类请求中推断出的具体完成目标。"
+ 			},
+ 			max_goal_rounds: {
+ 				type: "number",
+-				description: "Optional positive safe-integer limit on automatic continuation rounds."
++				description: "可选的自动续行回合数上限，为正安全整数。"
+ 			}
+ 		},
+ 		output: GOAL_OUTPUT,
+@@ -351,40 +350,40 @@ async function apply(ctx, config) {
+ 			});
+ 			return Promise.resolve(goalValue(goal));
+ 		},
+-		presentCall: (args) => present("Create goal", "other", args.objective)
++		presentCall: (args) => present("创建目标", "other", args.objective)
+ 	}));
+ 	ctx.tools.register(defineTool({
+ 		name: "update_goal",
+ 		host: "independent",
+-		description: "Update the current goal.",
++		description: "更新当前目标。",
+ 		parameters: {
+ 			goal_id: {
+ 				type: "string",
+ 				required: true,
+-				description: "Exact id returned by get_goal."
++				description: "get_goal 返回的确切 id。"
+ 			},
+ 			revision: {
+ 				type: "number",
+ 				required: true,
+-				description: "Exact positive revision returned by get_goal."
++				description: "get_goal 返回的确切正 revision 值。"
+ 			},
+ 			action: {
+ 				type: "string",
+ 				required: true,
+ 				enum: UPDATE_ACTIONS,
+-				description: "edit, pause, and resume require a direct top-level human request. complete and blocked are also allowed during an automatic continuation of this goal; blocked is rejected before the configured minimum round count."
++				description: "edit、pause 和 resume 需要直接来自人类顶层的请求。complete 和 blocked 也可以在本目标的自动续行期间使用；在达到配置的最少回合数之前，blocked 会被拒绝。"
+ 			},
+ 			objective: {
+ 				type: "string",
+-				description: "Replacement objective; valid only with action edit."
++				description: "替换后的目标；仅在 action 为 edit 时有效。"
+ 			},
+ 			max_goal_rounds: {
+ 				type: "number",
+-				description: "Replacement cap; valid only with action edit."
++				description: "替换后的回合数上限；仅在 action 为 edit 时有效。"
+ 			},
+ 			blocked_reason: {
+ 				type: "string",
+-				description: "Required only with action blocked: the concrete condition that persisted across rounds and blocks progress."
++				description: "仅在 action 为 blocked 时必填：在多轮中持续存在并阻碍进展的具体条件。"
+ 			}
+ 		},
+ 		output: GOAL_OUTPUT,
+@@ -402,13 +401,13 @@ async function apply(ctx, config) {
+ 			if (args.action === "pause" || args.action === "resume") {
+ 				requireDirectHuman(ctx, execution);
+ 				const current = ctx.goals.get(execution.agent);
+-				if (args.action === "resume" && current?.id === ref.id && current.revision === ref.revision && current.phase === "paused") throw new HarnessError("the model cannot resume a paused goal; the user must resume it", "GOAL_TOOL_RESUME_PAUSED");
++				if (args.action === "resume" && current?.id === ref.id && current.revision === ref.revision && current.phase === "paused") throw new HarnessError("模型无法恢复已暂停的目标；必须由用户恢复", "GOAL_TOOL_RESUME_PAUSED");
+ 				const goal = args.action === "pause" ? ctx.goals.pause(execution.agent, ref) : ctx.goals.resume(execution.agent, ref);
+ 				return Promise.resolve(goalValue(goal));
+ 			}
+ 			const authority = completionAuthority(ctx, execution);
+-			if (args.action === "blocked" && (args.blocked_reason === void 0 || args.blocked_reason.trim().length === 0)) throw new HarnessError("blocked_reason is required with action blocked", "GOAL_TOOL_INVALID_UPDATE");
+-			if (args.action === "blocked" && authority.kind === "goal-round" && authority.goal.roundsStarted < resolved.blockedAfterConsecutiveRounds) throw new HarnessError(`blocked requires at least ${resolved.blockedAfterConsecutiveRounds} consecutive goal rounds; current round is ${authority.goal.roundsStarted}`, "GOAL_TOOL_BLOCK_THRESHOLD");
++			if (args.action === "blocked" && (args.blocked_reason === void 0 || args.blocked_reason.trim().length === 0)) throw new HarnessError("action 为 blocked 时必须提供 blocked_reason", "GOAL_TOOL_INVALID_UPDATE");
++			if (args.action === "blocked" && authority.kind === "goal-round" && authority.goal.roundsStarted < resolved.blockedAfterConsecutiveRounds) throw new HarnessError(`blocked 需要至少连续 ${resolved.blockedAfterConsecutiveRounds} 个目标回合；当前回合为 ${authority.goal.roundsStarted}`, "GOAL_TOOL_BLOCK_THRESHOLD");
+ 			const goal = args.action === "complete" ? ctx.goals.complete(execution.agent, ref) : ctx.goals.block(execution.agent, ref, {
+ 				code: "model-reported",
+ 				message: args.blocked_reason
+@@ -423,7 +422,7 @@ async function apply(ctx, config) {
+ 			}));
+ 			return Promise.resolve(goalValue(goal));
+ 		},
+-		presentCall: (args) => present(`${args.action === "blocked" ? "Mark" : args.action.charAt(0).toUpperCase() + args.action.slice(1)} goal`, "other", args.action === "blocked" && hasText(args.blocked_reason) ? args.blocked_reason : args.action === "edit" && hasText(args.objective) ? args.objective : args.action === "edit" && hasRoundCap(args.max_goal_rounds) ? args.max_goal_rounds : args.goal_id)
++		presentCall: (args) => present(`${{ edit: "编辑", pause: "暂停", resume: "恢复", complete: "完成", blocked: "标记阻塞" }[args.action]}目标`, "other", args.action === "blocked" && hasText(args.blocked_reason) ? args.blocked_reason : args.action === "edit" && hasText(args.objective) ? args.objective : args.action === "edit" && hasRoundCap(args.max_goal_rounds) ? args.max_goal_rounds : args.goal_id)
+ 	}));
+ }
+ //#endregion
+diff --git a/node_modules/@deepseek-ai/dsh-tool-goal/src/authority.ts b/node_modules/@deepseek-ai/dsh-tool-goal/src/authority.ts
+index 546e4e5..ea21ad2 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-goal/src/authority.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-goal/src/authority.ts
+@@ -41,18 +41,18 @@ export function goalToolExecution(
+ ): GoalToolExecution {
+   const agent = exec.agent
+   if (agent === undefined) {
+-    return reject('goal tools require a calling agent', 'GOAL_TOOL_AGENT_REQUIRED')
++    return reject('goal 工具需要调用方智能体', 'GOAL_TOOL_AGENT_REQUIRED')
+   }
+   if (ctx.agents.get(agent.id) !== agent || agent.status !== 'running'
+     || ctx.agents.currentInitiator() !== agent) {
+     return reject(
+-      'goal tools require the exact live calling agent inside its active driver',
++      'goal 工具需要其活动驱动器内确切的实时调用智能体',
+       'GOAL_TOOL_DRIVER_REQUIRED',
+     )
+   }
+   const turn = turnOf(agent.session)
+   if (turn === null) {
+-    return reject('goal tools require an open model turn', 'GOAL_TOOL_DRIVER_REQUIRED')
++    return reject('goal 工具需要处于打开状态的模型回合', 'GOAL_TOOL_DRIVER_REQUIRED')
+   }
+   return { agent, turn }
+ }
+@@ -81,7 +81,7 @@ function isMatchingGoalRound(execution: GoalToolExecution, goal: GoalView): bool
+  */
+ export function requireDirectHuman(ctx: Context, execution: GoalToolExecution): void {
+   if (hasDirectHumanInput(ctx, execution)) return
+-  reject('this goal operation requires a direct human turn on a top-level agent')
++  reject('此目标操作需要来自顶层智能体的直接人类回合')
+ }
+ 
+ /**
+@@ -96,5 +96,5 @@ export function completionAuthority(ctx: Context, execution: GoalToolExecution):
+   if (goal !== undefined && isMatchingGoalRound(execution, goal)) {
+     return { kind: 'goal-round', goal }
+   }
+-  return reject('complete and blocked require a direct human turn or the current goal round')
++  return reject('complete 和 blocked 需要直接人类回合或当前目标回合')
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-tool-goal/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-goal/src/index.ts
+index ae165bf..a659bb3 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-goal/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-goal/src/index.ts
+@@ -51,11 +51,9 @@ type UpdateAction = 'edit' | 'pause' | 'resume' | 'complete' | 'blocked'
+ const UPDATE_ACTIONS: UpdateAction[] = ['edit', 'pause', 'resume', 'complete', 'blocked']
+ 
+ const CREATE_DESCRIPTION =
+-  'Create a persisted goal that keeps this session working across automatic continuation rounds. '
+-  + 'Use it when the direct human request is a long-running objective, even if the user did not say "goal"; '
+-  + 'not for single-turn work.'
++  '创建一个持久化目标，使本会话在自动续行回合中持续工作。当直接的人类请求是一个长期目标时使用它，即使用户没有说“目标”；不适用于单轮工作。'
+ 
+-const GET_DESCRIPTION = 'Read the current session goal, including the id and revision that update_goal requires.'
++const GET_DESCRIPTION = '读取当前会话目标，包括 update_goal 所需的 id 和 revision。'
+ 
+ /** Canonical goal-tool output, matching the existing compact Native JSON. */
+ type GoalToolValue =
+@@ -115,13 +113,11 @@ const GOAL_VALUE_SCHEMA = {
+ 
+ /** Render policy guidance with its deployment-selected blocked threshold. */
+ function guidance(blockedAfter: number): string {
+-  return 'create_goal may infer goal intent from a direct human request in any language. '
+-    + 'After session resume or fork, an active goal is disarmed: when '
+-    + 'a human asks to continue or resume in any wording or language, use update_goal action '
+-    + 'resume to rearm it. Mark complete only when the objective is actually achieved. Mark '
+-    + `blocked only after the same blocking condition persists for at least ${blockedAfter} `
+-    + 'consecutive goal rounds, and report that concrete condition in blocked_reason; difficulty, uncertainty, '
+-    + 'or useful remaining work is not blocked.'
++  return 'create_goal 可以从任何语言的直接人类请求中推断目标意图。'
++    + '会话恢复或分叉后，处于活动状态的目标会被解除武装：当人类以任何措辞或语言要求继续或恢复时，'
++    + '使用 update_goal 的 resume 动作重新激活它。只有目标真正达成时才将其标记为完成。'
++    + `只有当同一阻塞条件连续 ${blockedAfter} 个目标回合仍然存在时，才标记 blocked，`
++    + '并在 blocked_reason 中报告该具体条件；困难、不确定或尚有有用的剩余工作都不算 blocked。'
+ }
+ 
+ /** Validate config even when apply is called directly outside Loader normalization. */
+@@ -148,7 +144,7 @@ function goalRef(goalId: string, revision: number): GoalRef {
+   if (goalId.length === 0 || goalId !== goalId.trim()
+     || !Number.isSafeInteger(revision) || revision < 1) {
+     throw new HarnessError(
+-      'goal_id must be non-empty and revision must be a positive safe integer',
++      'goal_id 必须非空，revision 必须是正安全整数',
+       'GOAL_TOOL_INVALID_UPDATE',
+     )
+   }
+@@ -201,7 +197,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+     name: 'tool:goal',
+     order: ctx.systemPrompt.getSectionOrder('TOOL_GOAL'),
+     text: guidance(resolved.blockedAfterConsecutiveRounds),
+-    retirement: 'The goal-management tools are no longer available. Their guidance no longer applies.',
++    retirement: '目标管理工具已不再可用，其指引不再适用。',
+   })
+ 
+   ctx.tools.register(defineTool({
+@@ -214,7 +210,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+       const execution = goalToolExecution(ctx, exec, turnOf)
+       return Promise.resolve(goalValue(ctx.goals.get(execution.agent)))
+     },
+-    presentCall: () => present('Read current goal', 'read'),
++    presentCall: () => present('读取当前目标', 'read'),
+   }))
+ 
+   ctx.tools.register(defineTool({
+@@ -225,11 +221,11 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+       objective: {
+         type: 'string',
+         required: true,
+-        description: 'The concrete completion objective inferred from the direct human request.',
++        description: '从直接人类请求中推断出的具体完成目标。',
+       },
+       max_goal_rounds: {
+         type: 'number',
+-        description: 'Optional positive safe-integer limit on automatic continuation rounds.',
++        description: '可选的自动续行回合数上限，为正安全整数。',
+       },
+     },
+     output: GOAL_OUTPUT,
+@@ -242,28 +238,27 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+       })
+       return Promise.resolve(goalValue(goal))
+     },
+-    presentCall: args => present('Create goal', 'other', args.objective),
++    presentCall: args => present('创建目标', 'other', args.objective),
+   }))
+ 
+   ctx.tools.register(defineTool({
+     name: 'update_goal',
+     host: 'independent',
+-    description: 'Update the current goal.',
++    description: '更新当前目标。',
+     parameters: {
+-      goal_id: { type: 'string', required: true, description: 'Exact id returned by get_goal.' },
+-      revision: { type: 'number', required: true, description: 'Exact positive revision returned by get_goal.' },
++      goal_id: { type: 'string', required: true, description: 'get_goal 返回的确切 id。' },
++      revision: { type: 'number', required: true, description: 'get_goal 返回的确切正 revision 值。' },
+       action: {
+         type: 'string',
+         required: true,
+         enum: UPDATE_ACTIONS,
+-        description: 'edit, pause, and resume require a direct top-level human request. complete and blocked are also allowed '
+-          + 'during an automatic continuation of this goal; blocked is rejected before the configured minimum round count.',
++        description: 'edit、pause 和 resume 需要直接来自人类顶层的请求。complete 和 blocked 也可以在本目标的自动续行期间使用；在达到配置的最少回合数之前，blocked 会被拒绝。',
+       },
+-      objective: { type: 'string', description: 'Replacement objective; valid only with action edit.' },
+-      max_goal_rounds: { type: 'number', description: 'Replacement cap; valid only with action edit.' },
++      objective: { type: 'string', description: '替换后的目标；仅在 action 为 edit 时有效。' },
++      max_goal_rounds: { type: 'number', description: '替换后的回合数上限；仅在 action 为 edit 时有效。' },
+       blocked_reason: {
+         type: 'string',
+-        description: 'Required only with action blocked: the concrete condition that persisted across rounds and blocks progress.',
++        description: '仅在 action 为 blocked 时必填：在多轮中持续存在并阻碍进展的具体条件。',
+       },
+     },
+     output: GOAL_OUTPUT,
+@@ -284,7 +279,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+         if (args.action === 'resume' && current?.id === ref.id && current.revision === ref.revision
+           && current.phase === 'paused') {
+           throw new HarnessError(
+-            'the model cannot resume a paused goal; the user must resume it',
++            '模型无法恢复已暂停的目标；必须由用户恢复',
+             'GOAL_TOOL_RESUME_PAUSED',
+           )
+         }
+@@ -296,13 +291,13 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+       const authority = completionAuthority(ctx, execution)
+       if (args.action === 'blocked'
+         && (args.blocked_reason === undefined || args.blocked_reason.trim().length === 0)) {
+-        throw new HarnessError('blocked_reason is required with action blocked', 'GOAL_TOOL_INVALID_UPDATE')
++        throw new HarnessError('action 为 blocked 时必须提供 blocked_reason', 'GOAL_TOOL_INVALID_UPDATE')
+       }
+       if (args.action === 'blocked' && authority.kind === 'goal-round'
+         && authority.goal.roundsStarted < resolved.blockedAfterConsecutiveRounds) {
+         throw new HarnessError(
+-          `blocked requires at least ${resolved.blockedAfterConsecutiveRounds} consecutive goal rounds; `
+-          + `current round is ${authority.goal.roundsStarted}`,
++          `blocked 需要至少连续 ${resolved.blockedAfterConsecutiveRounds} 个目标回合；`
++          + `当前回合为 ${authority.goal.roundsStarted}`,
+           'GOAL_TOOL_BLOCK_THRESHOLD',
+         )
+       }
+@@ -327,7 +322,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+       return Promise.resolve(goalValue(goal))
+     },
+     presentCall: args => present(
+-      `${args.action === 'blocked' ? 'Mark' : args.action.charAt(0).toUpperCase() + args.action.slice(1)} goal`,
++      `${{ edit: '编辑', pause: '暂停', resume: '恢复', complete: '完成', blocked: '标记阻塞' }[args.action]}目标`,
+       'other',
+       args.action === 'blocked' && hasText(args.blocked_reason)
+         ? args.blocked_reason
+diff --git a/node_modules/@deepseek-ai/dsh-tool-goal/src/wrapup.ts b/node_modules/@deepseek-ai/dsh-tool-goal/src/wrapup.ts
+index 158f17e..cc88f90 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-goal/src/wrapup.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-goal/src/wrapup.ts
+@@ -3,8 +3,8 @@
+ import type { ContentBlock } from '@deepseek-ai/dsh-llm'
+ 
+ const GROUNDING =
+-  'Report only what earlier rounds and tool results in this session actually establish; '
+-  + 'when a detail is not in the session, say so instead of inventing it. '
++  '只报告此前回合和本次会话中的工具结果真正证实的内容；'
++  + '如果某个细节不在会话中，请如实说明，不要编造。'
+ 
+ /**
+  * Render the closing-message instruction injected after an autonomous goal
+@@ -15,27 +15,23 @@ const GROUNDING =
+  * @returns a fresh one-block context for `ToolRunContext.deferContext()`.
+  */
+ export function renderWrapupContext(objective: string, blockedReason?: string): ContentBlock[] {
+-  const heading = `Objective: ${JSON.stringify(objective)}\n`
++  const heading = `目标：${JSON.stringify(objective)}\n`
+   const text = blockedReason === undefined
+     ? '<goal_complete>\n'
+       + heading
+-      + 'The goal is marked complete and this autonomous run is ending. Write the closing '
+-      + 'message to the user now: state the outcome, summarize what was done and how it was '
+-      + 'verified, and point to the concrete results (files, commits, or other artifacts). '
++      + '目标已标记为完成，本次自主运行即将结束。请现在向用户撰写收尾消息：'
++      + '说明结果，总结完成了哪些工作以及如何验证的，并指出具体产物（文件、提交或其他交付物）。'
+       + GROUNDING
+-      + 'Note anything the user should review or do next. Address the user directly. Do not '
+-      + "call any more tools in this run; further work waits for the user's next instruction.\n"
++      + '提示用户接下来需要审阅或执行的事项。直接面向用户。不要在本次运行中再调用任何工具；'
++      + '后续工作等待用户的下一步指示。\n'
+       + '</goal_complete>'
+     : '<goal_blocked>\n'
+       + heading
+-      + `Blocked: ${JSON.stringify(blockedReason)}\n`
+-      + 'The goal is marked blocked and this autonomous run is ending. Write the closing '
+-      + 'message to the user now: state what has been completed so far, describe the concrete '
+-      + 'blocking condition and what you tried, and say exactly what you need from the user to '
+-      + 'continue. '
++      + `已阻塞：${JSON.stringify(blockedReason)}\n`
++      + '目标已标记为阻塞，本次自主运行即将结束。请现在向用户撰写收尾消息：'
++      + '说明目前已完成的工作，描述具体的阻塞条件以及你尝试过的做法，并明确说明需要用户提供什么才能继续。'
+       + GROUNDING
+-      + 'Address the user directly. Do not call any more tools in this run; further work '
+-      + "waits for the user's next instruction.\n"
++      + '直接面向用户。不要在本次运行中再调用任何工具；后续工作等待用户的下一步指示。\n'
+       + '</goal_blocked>'
+   return [{ type: 'text', text }]
+ }

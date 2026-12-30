@@ -55,7 +55,7 @@ describe('model-driven local workbench install', () => {
   it('refuses before reading any archive when escalation is rejected', async () => {
     const approver = { request: vi.fn(async () => 'rejected') }
     const { tool, manager, exec } = fixture('applied', 'workspace-write', approver)
-    await expect(tool.execute({ path: '/missing.tgz' }, exec)).rejects.toThrow('rejected')
+    await expect(tool.execute({ path: '/missing.tgz' }, exec)).rejects.toThrow('用户拒绝')
     expect(manager.installBundle).not.toHaveBeenCalled()
     expect(approver.request).toHaveBeenCalledWith(expect.objectContaining({ toolName: 'install_local_workbench' }))
   })

@@ -1,0 +1,296 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-workspace-dependencies/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-workspace-dependencies/lib/index.js
+index c58b610..8335bf6 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-workspace-dependencies/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-workspace-dependencies/lib/index.js
+@@ -52,25 +52,25 @@ function isDistributionMap(value) {
+ *   formats, duplicate distribution names, or inconsistent legacy metadata.
+ */
+ function parsePrimaryRuntime(value) {
+-	if (!isRecord(value)) throw invalidPayload("primary runtime: invalid metadata");
++	if (!isRecord(value)) throw invalidPayload("主运行时：元数据无效");
+ 	const legacy = value.components !== void 0;
+ 	const versions = legacy ? value.components : value;
+ 	if (!isRecord(versions) || legacy && [
+ 		"python",
+ 		"node",
+ 		"pnpm"
+-	].some((key) => value[key] !== void 0)) throw invalidPayload("primary runtime: invalid metadata");
++	].some((key) => value[key] !== void 0)) throw invalidPayload("主运行时：元数据无效");
+ 	const { desktopVersion, platform, arch, payloadDigest } = value;
+ 	const { python, node, pnpm } = versions;
+ 	const pythonPackages = value.pythonPackages === void 0 && legacy ? {} : value.pythonPackages;
+-	if (typeof desktopVersion !== "string" || desktopVersion.length === 0 || typeof platform !== "string" || !PLATFORMS.includes(platform) || typeof arch !== "string" || !["x64", "arm64"].includes(arch) || !isVersion(python) || node !== void 0 && !isVersion(node) || pnpm !== void 0 && (!isVersion(pnpm) || node === void 0) || payloadDigest !== void 0 && (typeof payloadDigest !== "string" || !/^[a-f0-9]{64}$/u.test(payloadDigest)) || !isDistributionMap(pythonPackages)) throw invalidPayload("primary runtime: invalid metadata");
++	if (typeof desktopVersion !== "string" || desktopVersion.length === 0 || typeof platform !== "string" || !PLATFORMS.includes(platform) || typeof arch !== "string" || !["x64", "arm64"].includes(arch) || !isVersion(python) || node !== void 0 && !isVersion(node) || pnpm !== void 0 && (!isVersion(pnpm) || node === void 0) || payloadDigest !== void 0 && (typeof payloadDigest !== "string" || !/^[a-f0-9]{64}$/u.test(payloadDigest)) || !isDistributionMap(pythonPackages)) throw invalidPayload("主运行时：元数据无效");
+ 	const entries = Object.entries(pythonPackages);
+ 	const distributions = new Map(entries.map(([name, version]) => [name.toLowerCase().replace(/[-_.]+/gu, "-"), version]));
+-	if (distributions.size !== entries.length) throw invalidPayload("primary runtime: invalid metadata");
++	if (distributions.size !== entries.length) throw invalidPayload("主运行时：元数据无效");
+ 	if (legacy) for (const name of ["numpy", "pandas"]) {
+-		if (!isVersion(versions[name])) throw invalidPayload("primary runtime: invalid metadata");
++		if (!isVersion(versions[name])) throw invalidPayload("主运行时：元数据无效");
+ 		const version = distributions.get(name);
+-		if (version !== void 0 && version !== versions[name]) throw invalidPayload(`primary runtime: conflicting ${name} distribution version`);
++		if (version !== void 0 && version !== versions[name]) throw invalidPayload(`主运行时：${name} 分发版本冲突`);
+ 	}
+ 	return {
+ 		desktopVersion,
+@@ -96,13 +96,13 @@ async function readPrimaryRuntime(root) {
+ 		text = await readFile(join(root, "runtime.json"), "utf8");
+ 	} catch (error) {
+ 		if (error.code !== "ENOENT") throw error;
+-		throw invalidPayload("primary runtime: runtime.json is missing", error);
++		throw invalidPayload("主运行时：缺少 runtime.json", error);
+ 	}
+ 	let value;
+ 	try {
+ 		value = JSON.parse(text);
+ 	} catch (error) {
+-		throw invalidPayload(`primary runtime: runtime.json is not valid JSON: ${error.message}`, error);
++		throw invalidPayload(`主运行时：runtime.json 不是有效的 JSON：${error.message}`, error);
+ 	}
+ 	return parsePrimaryRuntime(value);
+ }
+@@ -128,7 +128,7 @@ async function primaryRuntimePythonAliases(root, manifest) {
+ 			throw error;
+ 		}
+ 		if (!entry.isSymbolicLink()) continue;
+-		if (await readlink(join(root, path)) !== interpreter || !(await lstat(join(root, "dependencies/python/bin", interpreter))).isFile()) throw invalidPayload(`primary runtime: invalid Python alias ${path}`);
++		if (await readlink(join(root, path)) !== interpreter || !(await lstat(join(root, "dependencies/python/bin", interpreter))).isFile()) throw invalidPayload(`主运行时：无效的 Python 别名 ${path}`);
+ 		aliases.set(path, interpreter);
+ 	}
+ 	return aliases;
+@@ -186,14 +186,14 @@ async function validatePayloadEntries(paths) {
+ 			entry = await stat(path);
+ 		} catch (error) {
+ 			if (error.code !== "ENOENT") throw error;
+-			throw invalidPayload(`primary runtime: expected ${kind} at ${path}`, error);
++			throw invalidPayload(`主运行时：在 ${path} 处应为 ${kind}`, error);
+ 		}
+-		if (!(kind === "file" ? entry.isFile() : entry.isDirectory())) throw invalidPayload(`primary runtime: expected ${kind} at ${path}`);
++		if (!(kind === "file" ? entry.isFile() : entry.isDirectory())) throw invalidPayload(`主运行时：在 ${path} 处应为 ${kind}`);
+ 	}
+ }
+ async function exists(path) {
+ 	try {
+-		if ((await lstat(path)).isSymbolicLink()) throw new Error(`primary runtime: installation path is a filesystem link: ${path}`);
++		if ((await lstat(path)).isSymbolicLink()) throw new Error(`主运行时：安装路径是文件系统链接：${path}`);
+ 		return true;
+ 	} catch (error) {
+ 		if (error.code === "ENOENT") return false;
+@@ -202,7 +202,7 @@ async function exists(path) {
+ }
+ async function compatibleManifest(source) {
+ 	const manifest = await readPrimaryRuntime(source);
+-	if (manifest.platform !== process.platform || manifest.arch !== process.arch) throw new WorkspaceDependencyError("primary runtime: incompatible platform or architecture", "WORKSPACE_DEPENDENCY_UNSUPPORTED_PLATFORM");
++	if (manifest.platform !== process.platform || manifest.arch !== process.arch) throw new WorkspaceDependencyError("主运行时：平台或架构不兼容", "WORKSPACE_DEPENDENCY_UNSUPPORTED_PLATFORM");
+ 	return manifest;
+ }
+ /**
+@@ -269,14 +269,14 @@ async function installPrimaryRuntime(source, root) {
+ * @param config - Payload location and optional installation directory.
+ */
+ function apply(ctx, config) {
+-	if (!isAbsolute(config.source) || config.root !== void 0 && !isAbsolute(config.root)) throw new Error("workspace dependencies: source and root must be absolute paths");
++	if (!isAbsolute(config.source) || config.root !== void 0 && !isAbsolute(config.root)) throw new Error("工作区依赖：source 与 root 必须为绝对路径");
+ 	let preparation;
+ 	ctx.effect(() => async () => {
+ 		await preparation?.catch(() => void 0);
+ 	});
+ 	ctx.tools.register(defineTool({
+ 		name: "load_workspace_dependencies",
+-		description: "Get absolute paths to bundled Python and library directories, plus bundled Python distribution versions. Node.js and pnpm paths are included when the payload provides them. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml, and XlsxWriter. Use these libraries for Office files unless the user or workspace instructions select another environment. When Node.js and pnpm paths are returned, run pnpm with that Node executable and pnpm script path. This does not change PATH or package-manager settings.",
++		description: "获取内置 Python 及库目录的绝对路径，以及内置 Python 分发包版本。当负载提供 Node.js 和 pnpm 时会包含它们的路径。Python 包含 numpy、pandas、python-docx、python-pptx、openpyxl、Pillow、lxml 和 XlsxWriter。处理 Office 文件时请使用这些库，除非用户或工作区说明指定了其他环境。当返回 Node.js 和 pnpm 路径时，使用该 Node 可执行文件和 pnpm 脚本路径运行 pnpm。这不会更改 PATH 或包管理器设置。",
+ 		parameters: {},
+ 		output: {
+ 			schema: {
+@@ -289,11 +289,11 @@ function apply(ctx, config) {
+ 					},
+ 					node: {
+ 						type: "string",
+-						description: "Absent when the payload ships no Node.js."
++						description: "当负载不包含 Node.js 时缺失。"
+ 					},
+ 					pnpm: {
+ 						type: "string",
+-						description: "Absent when the payload ships no pnpm."
++						description: "当负载不包含 pnpm 时缺失。"
+ 					},
+ 					pythonPackages: {
+ 						type: "string",
+@@ -301,13 +301,13 @@ function apply(ctx, config) {
+ 					},
+ 					nodePackages: {
+ 						type: "string",
+-						description: "Absent when the payload ships no Node.js."
++						description: "当负载不包含 Node.js 时缺失。"
+ 					},
+ 					pythonDistributions: {
+ 						type: "object",
+ 						additionalProperties: true,
+ 						required: true,
+-						description: "Bundled distribution names and versions recorded in runtime.json; excludes user-installed additions."
++						description: "runtime.json 中记录的内置分发包名称和版本；不包含用户额外安装的包。"
+ 					}
+ 				}
+ 			},
+@@ -320,13 +320,13 @@ function apply(ctx, config) {
+ 			preparation ??= (config.root === void 0 ? resolvePrimaryRuntime(config.source) : installPrimaryRuntime(config.source, config.root)).catch((error) => {
+ 				preparation = void 0;
+ 				if (error instanceof WorkspaceDependencyError) throw error;
+-				throw new WorkspaceDependencyError(`primary runtime: preparation failed: ${error.message}`, "WORKSPACE_DEPENDENCY_PREPARATION_FAILED", { cause: error });
++				throw new WorkspaceDependencyError(`主运行时：准备失败：${error.message}`, "WORKSPACE_DEPENDENCY_PREPARATION_FAILED", { cause: error });
+ 			});
+ 			return preparation;
+ 		},
+ 		presentCall: () => ({
+ 			card: "generic",
+-			title: "Load workspace dependencies",
++			title: "加载工作区依赖",
+ 			kind: "read"
+ 		})
+ 	}));
+diff --git a/node_modules/@deepseek-ai/dsh-tool-workspace-dependencies/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-workspace-dependencies/src/index.ts
+index d98393b..94dd95d 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-workspace-dependencies/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-workspace-dependencies/src/index.ts
+@@ -88,11 +88,11 @@ function isDistributionMap(value: unknown): value is Readonly<Record<string, str
+  *   formats, duplicate distribution names, or inconsistent legacy metadata.
+  */
+ export function parsePrimaryRuntime(value: unknown): PrimaryRuntimeManifest {
+-  if (!isRecord(value)) throw invalidPayload('primary runtime: invalid metadata')
++  if (!isRecord(value)) throw invalidPayload('主运行时：元数据无效')
+   const legacy = value.components !== undefined
+   const versions = legacy ? value.components : value
+   if (!isRecord(versions) || (legacy && ['python', 'node', 'pnpm'].some(key => value[key] !== undefined))) {
+-    throw invalidPayload('primary runtime: invalid metadata')
++    throw invalidPayload('主运行时：元数据无效')
+   }
+   const { desktopVersion, platform, arch, payloadDigest } = value
+   const { python, node, pnpm } = versions
+@@ -105,18 +105,18 @@ export function parsePrimaryRuntime(value: unknown): PrimaryRuntimeManifest {
+     || (pnpm !== undefined && (!isVersion(pnpm) || node === undefined))
+     || (payloadDigest !== undefined && (typeof payloadDigest !== 'string' || !/^[a-f0-9]{64}$/u.test(payloadDigest)))
+     || !isDistributionMap(pythonPackages)) {
+-    throw invalidPayload('primary runtime: invalid metadata')
++    throw invalidPayload('主运行时：元数据无效')
+   }
+   const entries = Object.entries(pythonPackages)
+   const distributions = new Map(entries.map(([name, version]) => [name.toLowerCase().replace(/[-_.]+/gu, '-'), version]))
+-  if (distributions.size !== entries.length) throw invalidPayload('primary runtime: invalid metadata')
++  if (distributions.size !== entries.length) throw invalidPayload('主运行时：元数据无效')
+   // Only the old on-disk format duplicates these versions. New manifests use the distribution map alone.
+   if (legacy) {
+     for (const name of ['numpy', 'pandas'] as const) {
+-      if (!isVersion(versions[name])) throw invalidPayload('primary runtime: invalid metadata')
++      if (!isVersion(versions[name])) throw invalidPayload('主运行时：元数据无效')
+       const version = distributions.get(name)
+       if (version !== undefined && version !== versions[name]) {
+-        throw invalidPayload(`primary runtime: conflicting ${name} distribution version`)
++        throw invalidPayload(`主运行时：${name} 分发版本冲突`)
+       }
+     }
+   }
+@@ -143,14 +143,14 @@ export async function readPrimaryRuntime(root: string): Promise<PrimaryRuntimeMa
+     text = await readFile(join(root, 'runtime.json'), 'utf8')
+   } catch (error) {
+     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+-    throw invalidPayload('primary runtime: runtime.json is missing', error)
++    throw invalidPayload('主运行时：缺少 runtime.json', error)
+   }
+   let value: unknown
+   try {
+     value = JSON.parse(text)
+   } catch (error) {
+     // JSON.parse rejects only with SyntaxError.
+-    throw invalidPayload(`primary runtime: runtime.json is not valid JSON: ${(error as SyntaxError).message}`, error)
++    throw invalidPayload(`主运行时：runtime.json 不是有效的 JSON：${(error as SyntaxError).message}`, error)
+   }
+   return parsePrimaryRuntime(value)
+ }
+@@ -177,7 +177,7 @@ export async function primaryRuntimePythonAliases(root: string, manifest: Primar
+     if (!entry.isSymbolicLink()) continue
+     if (await readlink(join(root, path)) !== interpreter
+       || !(await lstat(join(root, 'dependencies/python/bin', interpreter))).isFile()) {
+-      throw invalidPayload(`primary runtime: invalid Python alias ${path}`)
++      throw invalidPayload(`主运行时：无效的 Python 别名 ${path}`)
+     }
+     aliases.set(path, interpreter)
+   }
+@@ -230,17 +230,17 @@ async function validatePayloadEntries(paths: WorkspaceDependencies): Promise<voi
+     let entry
+     try { entry = await stat(path) } catch (error) {
+       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+-      throw invalidPayload(`primary runtime: expected ${kind} at ${path}`, error)
++      throw invalidPayload(`主运行时：在 ${path} 处应为 ${kind}`, error)
+     }
+     if (!(kind === 'file' ? entry.isFile() : entry.isDirectory())) {
+-      throw invalidPayload(`primary runtime: expected ${kind} at ${path}`)
++      throw invalidPayload(`主运行时：在 ${path} 处应为 ${kind}`)
+     }
+   }
+ }
+ 
+ async function exists(path: string): Promise<boolean> {
+   try {
+-    if ((await lstat(path)).isSymbolicLink()) throw new Error(`primary runtime: installation path is a filesystem link: ${path}`)
++    if ((await lstat(path)).isSymbolicLink()) throw new Error(`主运行时：安装路径是文件系统链接：${path}`)
+     return true
+   } catch (error) {
+     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+@@ -250,7 +250,7 @@ async function exists(path: string): Promise<boolean> {
+ 
+ async function compatibleManifest(source: string): Promise<PrimaryRuntimeManifest> {
+   const manifest = await readPrimaryRuntime(source)
+-  if (manifest.platform !== process.platform || manifest.arch !== process.arch) throw new WorkspaceDependencyError('primary runtime: incompatible platform or architecture', 'WORKSPACE_DEPENDENCY_UNSUPPORTED_PLATFORM')
++  if (manifest.platform !== process.platform || manifest.arch !== process.arch) throw new WorkspaceDependencyError('主运行时：平台或架构不兼容', 'WORKSPACE_DEPENDENCY_UNSUPPORTED_PLATFORM')
+   return manifest
+ }
+ 
+@@ -312,7 +312,7 @@ export async function installPrimaryRuntime(source: string, root: string): Promi
+  */
+ export function apply(ctx: Context, config: Config): void {
+   if (!isAbsolute(config.source) || (config.root !== undefined && !isAbsolute(config.root))) {
+-    throw new Error('workspace dependencies: source and root must be absolute paths')
++    throw new Error('工作区依赖：source 与 root 必须为绝对路径')
+   }
+   let preparation: Promise<WorkspaceDependencies> | undefined
+   ctx.effect(() => async () => {
+@@ -321,18 +321,18 @@ export function apply(ctx: Context, config: Config): void {
+   })
+   ctx.tools.register(defineTool({
+     name: 'load_workspace_dependencies',
+-    description: 'Get absolute paths to bundled Python and library directories, plus bundled Python distribution versions. Node.js and pnpm paths are included when the payload provides them. Python includes numpy, pandas, python-docx, python-pptx, openpyxl, Pillow, lxml, and XlsxWriter. Use these libraries for Office files unless the user or workspace instructions select another environment. When Node.js and pnpm paths are returned, run pnpm with that Node executable and pnpm script path. This does not change PATH or package-manager settings.',
++    description: '获取内置 Python 及库目录的绝对路径，以及内置 Python 分发包版本。当负载提供 Node.js 和 pnpm 时会包含它们的路径。Python 包含 numpy、pandas、python-docx、python-pptx、openpyxl、Pillow、lxml 和 XlsxWriter。处理 Office 文件时请使用这些库，除非用户或工作区说明指定了其他环境。当返回 Node.js 和 pnpm 路径时，使用该 Node 可执行文件和 pnpm 脚本路径运行 pnpm。这不会更改 PATH 或包管理器设置。',
+     parameters: {},
+     output: {
+       schema: {
+         type: 'object', additionalProperties: false,
+         properties: {
+           python: { type: 'string', required: true },
+-          node: { type: 'string', description: 'Absent when the payload ships no Node.js.' },
+-          pnpm: { type: 'string', description: 'Absent when the payload ships no pnpm.' },
++          node: { type: 'string', description: '当负载不包含 Node.js 时缺失。' },
++          pnpm: { type: 'string', description: '当负载不包含 pnpm 时缺失。' },
+           pythonPackages: { type: 'string', required: true },
+-          nodePackages: { type: 'string', description: 'Absent when the payload ships no Node.js.' },
+-          pythonDistributions: { type: 'object', additionalProperties: true, required: true, description: 'Bundled distribution names and versions recorded in runtime.json; excludes user-installed additions.' },
++          nodePackages: { type: 'string', description: '当负载不包含 Node.js 时缺失。' },
++          pythonDistributions: { type: 'object', additionalProperties: true, required: true, description: 'runtime.json 中记录的内置分发包名称和版本；不包含用户额外安装的包。' },
+         },
+       },
+       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, undefined, 2) }],
+@@ -344,12 +344,12 @@ export function apply(ctx: Context, config: Config): void {
+           if (error instanceof WorkspaceDependencyError) throw error
+           // Preparation runs only filesystem calls and local checks, which reject with Error instances.
+           throw new WorkspaceDependencyError(
+-            `primary runtime: preparation failed: ${(error as Error).message}`,
++            `主运行时：准备失败：${(error as Error).message}`,
+             'WORKSPACE_DEPENDENCY_PREPARATION_FAILED', { cause: error },
+           )
+         })
+       return preparation
+     },
+-    presentCall: () => ({ card: 'generic', title: 'Load workspace dependencies', kind: 'read' }),
++    presentCall: () => ({ card: 'generic', title: '加载工作区依赖', kind: 'read' }),
+   }))
+ }

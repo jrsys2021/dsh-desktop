@@ -1,7 +1,38 @@
 diff --git a/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js b/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js
-index f1428ce..e692307 100644
+index f1428ce..747b21c 100644
 --- a/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-system-prompt/lib/index.js
+@@ -38,9 +38,9 @@ function appendRetirement(target, section) {
+ 	});
+ }
+ function supersession(complete, hasInstructions) {
+-	if (!hasInstructions) return "From this point onward, none of the earlier system-prompt sections apply.";
+-	if (complete) return "From this point onward, the following complete system prompt replaces all earlier system-prompt sections.";
+-	return "From this point onward, the following system-prompt sections replace all earlier system-prompt sections.";
++        if (!hasInstructions) return "从现在起，之前的系统提示词段落均不再适用。";
++        if (complete) return "从现在起，以下完整系统提示词替换之前的所有系统提示词段落。";
++        return "从现在起，以下系统提示词段落替换之前的所有系统提示词段落。";
+ }
+ /**
+ * Reject contributions that cannot be attributed to one named source.
+@@ -105,7 +105,7 @@ function assembleSystemAdmission(state, sections) {
+ 			continue;
+ 		}
+ 		let notice = section.replacement;
+-		if (notice === void 0) notice = section.text.length === 0 ? `The earlier instructions from ${section.name} no longer apply.` : `The following replaces the earlier instructions from ${section.name}.`;
++                if (notice === void 0) notice = section.text.length === 0 ? `${section.name} 之前的指令不再适用。` : `以下内容替换 ${section.name} 之前的指令。`;
+ 		appendSection(result, section, notice);
+ 	}
+ 	return {
+@@ -355,7 +355,7 @@ function renderContextSnapshot(assembly) {
+ function joinContextSections(sections) {
+ 	const body = sections.map((section) => section.text).join("\n\n");
+ 	if (body.length === 0) return "";
+-	return `Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\n${body}`;
++        return `当前运行时上下文。此快照取代之前的运行时上下文快照。\n\n${body}`;
+ }
+ /**
+ * The same snapshot, kept as the named contributions it was assembled from.
 @@ -442,6 +442,7 @@ var SystemPrompt = class extends Service {
  		this.ctx.emit("system-prompt/change");
  	});
@@ -10,6 +41,15 @@ index f1428ce..e692307 100644
  	/** Orders disposals without retaining dead registrations in the shared registry. */
  	retirementOrder = { next: 0 };
  	/** Visible owners captured per Session, including disposed definitions awaiting admission. */
+@@ -454,7 +455,7 @@ var SystemPrompt = class extends Service {
+ 		if (config.includeHarnessIdentity ?? true) this.section({
+ 			name: "harness:identity",
+ 			order: this.getSectionOrder("HARNESS_IDENTITY"),
+-			text: "You are an AI agent powered by DeepSeek Harness."
++                        text: "你是由 DeepSeek Harness 驱动的 AI 智能体。"
+ 		});
+ 		this.section({
+ 			name: PERSONA_PREFIX_SECTION,
 @@ -584,6 +585,15 @@ var SystemPrompt = class extends Service {
  			contexts
  		};
@@ -43,6 +83,15 @@ index f1428ce..e692307 100644
  		const scope = context.scope;
  		const session = context.session;
  		const committed = session === void 0 ? void 0 : this.admission.stateOf(session);
+@@ -633,7 +649,7 @@ var SystemPrompt = class extends Service {
+ 			sectionByName.set(name, {
+ 				name,
+ 				order: retiredDefinition.order,
+-				text: retiredDefinition.retirement ?? `The earlier instructions from ${name} no longer apply.`,
++                                text: retiredDefinition.retirement ?? `${name} 之前的指令不再适用。`,
+ 				interpolate: false,
+ 				retire: true
+ 			});
 diff --git a/node_modules/@deepseek-ai/dsh-system-prompt/lib/types/index.d.ts b/node_modules/@deepseek-ai/dsh-system-prompt/lib/types/index.d.ts
 index 1f29366..36b49f7 100644
 --- a/node_modules/@deepseek-ai/dsh-system-prompt/lib/types/index.d.ts
@@ -95,3 +144,62 @@ index 1f29366..36b49f7 100644
      /** Writes that bring a Session's committed sections to one assembly's captured sections. */
      private systemUpdates;
  }
+diff --git a/node_modules/@deepseek-ai/dsh-system-prompt/src/admission.ts b/node_modules/@deepseek-ai/dsh-system-prompt/src/admission.ts
+index c20a7d0..8ada361 100644
+--- a/node_modules/@deepseek-ai/dsh-system-prompt/src/admission.ts
++++ b/node_modules/@deepseek-ai/dsh-system-prompt/src/admission.ts
+@@ -60,9 +60,9 @@ function appendRetirement(target: MessageParts, section: Extract<RenderedSection
+ }
+ 
+ function supersession(complete: boolean, hasInstructions: boolean): string {
+-  if (!hasInstructions) return 'From this point onward, none of the earlier system-prompt sections apply.'
+-  if (complete) return 'From this point onward, the following complete system prompt replaces all earlier system-prompt sections.'
+-  return 'From this point onward, the following system-prompt sections replace all earlier system-prompt sections.'
++  if (!hasInstructions) return '从现在起，之前的系统提示词段落均不再适用。'
++  if (complete) return '从现在起，以下完整系统提示词替换之前的所有系统提示词段落。'
++  return '从现在起，以下系统提示词段落替换之前的所有系统提示词段落。'
+ }
+ 
+ /**
+@@ -134,8 +134,8 @@ export function assembleSystemAdmission(
+     let notice = section.replacement
+     if (notice === undefined) {
+       notice = section.text.length === 0
+-        ? `The earlier instructions from ${section.name} no longer apply.`
+-        : `The following replaces the earlier instructions from ${section.name}.`
++        ? `${section.name} 之前的指令不再适用。`
++        : `以下内容替换 ${section.name} 之前的指令。`
+     }
+     appendSection(result, section, notice)
+   }
+diff --git a/node_modules/@deepseek-ai/dsh-system-prompt/src/index.ts b/node_modules/@deepseek-ai/dsh-system-prompt/src/index.ts
+index b8c6d40..4ad8add 100644
+--- a/node_modules/@deepseek-ai/dsh-system-prompt/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-system-prompt/src/index.ts
+@@ -379,7 +379,7 @@ export function renderContextSnapshot(assembly: PromptAssembly): string {
+ export function joinContextSections(sections: readonly ContextSnapshotSection[]): string {
+   const body = sections.map(section => section.text).join('\n\n')
+   if (body.length === 0) return ''
+-  return `Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\n${body}`
++  return `当前运行时上下文。此快照取代之前的运行时上下文快照。\n\n${body}`
+ }
+ 
+ /**
+@@ -520,7 +520,7 @@ export class SystemPrompt extends Service {
+       this.section({
+         name: 'harness:identity',
+         order: this.getSectionOrder('HARNESS_IDENTITY'),
+-        text: 'You are an AI agent powered by DeepSeek Harness.',
++        text: '你是由 DeepSeek Harness 驱动的 AI 智能体。',
+       })
+     }
+     this.section({
+@@ -744,7 +744,7 @@ export class SystemPrompt extends Service {
+       sectionByName.set(name, {
+         name,
+         order: retiredDefinition.order,
+-        text: retiredDefinition.retirement ?? `The earlier instructions from ${name} no longer apply.`,
++        text: retiredDefinition.retirement ?? `${name} 之前的指令不再适用。`,
+         interpolate: false,
+         retire: true,
+       })

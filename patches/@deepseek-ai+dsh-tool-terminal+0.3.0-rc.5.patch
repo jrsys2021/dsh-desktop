@@ -1,0 +1,422 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-terminal/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-terminal/lib/index.js
+index 4282e0a..5c76dbc 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-terminal/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-terminal/lib/index.js
+@@ -231,7 +231,7 @@ const BACKGROUND_JOB_OUTPUT_SCHEMA = {
+ 	}
+ };
+ function requireAgent(agent) {
+-	if (agent === void 0) throw new ToolContextUnavailableError("terminal tools require an initiating agent");
++	if (agent === void 0) throw new ToolContextUnavailableError("终端工具需要发起调用的 agent");
+ 	return agent;
+ }
+ /** The cancellation for a foreground send the caller cancelled; the tool registry records it as `ABORTED`. */
+@@ -239,7 +239,7 @@ function sendAborted() {
+ 	return new DOMException("terminal send aborted", "AbortError");
+ }
+ function sessionId(args) {
+-	if (args.sessionId.length === 0) throw new ToolArgsError(["sessionId must be a non-empty string"]);
++	if (args.sessionId.length === 0) throw new ToolArgsError(["sessionId 必须是非空字符串"]);
+ 	return brandString(args.sessionId);
+ }
+ function textResult(text, maxBytes) {
+@@ -268,25 +268,25 @@ function apply(ctx, config = {}) {
+ 	ctx.systemPrompt.section({
+ 		name: "tool:pty",
+ 		order: ctx.systemPrompt.getSectionOrder("TOOL_PTY"),
+-		text: "Use a terminal session only when work needs persistent terminal state or interactive stdin; prefer shell/read/write/edit for bounded one-shot operations. Track every terminal session id and close sessions that no longer matter. An inferred_idle or timeout result does not prove the foreground command exited.",
+-		retirement: "The pty tool is no longer available. Its guidance no longer applies."
++		text: "仅当工作需要持久终端状态或交互式 stdin 时，才使用终端会话；对于有界的一次性操作，优先使用 shell/read/write/edit。请跟踪每个终端会话 id，并关闭不再需要的会话。inferred_idle 或 timeout 结果并不证明前台命令已退出。",
++		retirement: "pty 工具已不可用，其使用说明不再适用。"
+ 	});
+ 	ctx.tools.register(defineTool({
+ 		name: "terminal_open",
+-		description: "Create a persistent, owner-isolated terminal session from a registered backend type. Use this for shell or REPL state that must survive across tool calls.",
++		description: "使用已注册的后端类型创建一个持久、按所有者隔离的终端会话。适用于需要跨工具调用保留的 shell 或 REPL 状态。",
+ 		parameters: {
+ 			type: {
+ 				type: "string",
+ 				required: true,
+-				description: "Registered terminal backend type, usually \"shell\"."
++				description: "已注册的终端后端类型，通常为 \"shell\"。"
+ 			},
+ 			name: {
+ 				type: "string",
+-				description: "Optional owner-local display name such as \"main\" or \"gdb\"."
++				description: "可选的、仅对所有者可见的显示名称，例如 \"main\" 或 \"gdb\"。"
+ 			},
+ 			cwd: {
+ 				type: "string",
+-				description: "Initial working directory, relative to the Session current directory when not absolute."
++				description: "初始工作目录；非绝对路径时相对于会话当前目录。"
+ 			}
+ 		},
+ 		finalizeContent,
+@@ -308,7 +308,7 @@ function apply(ctx, config = {}) {
+ 			}]
+ 		},
+ 		async execute(args, exec) {
+-			if (args.type.length === 0) throw new ToolArgsError(["type must be a non-empty string"]);
++			if (args.type.length === 0) throw new ToolArgsError(["type 必须是非空字符串"]);
+ 			const owner = requireAgent(exec.agent);
+ 			const cwd = await ctx.workingDirectory.ensure(owner, exec.signal);
+ 			return await ctx.terminals.spawn(owner, {
+@@ -321,32 +321,32 @@ function apply(ctx, config = {}) {
+ 			const parsed = args;
+ 			return {
+ 				card: "generic",
+-				title: `Open terminal ${parsed.name ?? parsed.type}`,
++				title: `打开终端 ${parsed.name ?? parsed.type}`,
+ 				kind: "execute"
+ 			};
+ 		}
+ 	}));
+ 	ctx.tools.register(defineTool({
+ 		name: "terminal_send",
+-		description: "Send text to a persistent terminal. By default Enter is submitted and the call waits for a prompt, stdin wait, output silence, timeout, or session exit." + (enableRunInBackground ? " Background mode returns a job id for job_output/job_kill." : ""),
++		description: "向持久终端发送文本。默认会按下 Enter 提交，并等待提示符、stdin 等待、输出静默、超时或会话退出。" + (enableRunInBackground ? "后台模式会返回 job id，可用 job_output/job_kill 处理。" : ""),
+ 		parameters: {
+ 			sessionId: {
+ 				type: "string",
+ 				required: true,
+-				description: "Terminal session id returned by terminal_open or terminal_list."
++				description: "terminal_open 或 terminal_list 返回的终端会话 id。"
+ 			},
+ 			text: {
+ 				type: "string",
+ 				required: true,
+-				description: "UTF-8 text to write to the terminal."
++				description: "要写入终端的 UTF-8 文本。"
+ 			},
+ 			submit: {
+ 				type: "boolean",
+-				description: "Submit Enter after text (default true). Set false for control characters or incomplete REPL input."
++				description: "是否在文本后提交 Enter（默认 true）。控制字符或不完整的 REPL 输入请设为 false。"
+ 			},
+ 			...enableRunInBackground ? { run_in_background: {
+ 				type: "boolean",
+-				description: "Return a job id immediately; collect with job_output or stop with job_kill."
++				description: "立即返回 job id；可使用 job_output 收集或使用 job_kill 停止。"
+ 			} } : {}
+ 		},
+ 		finalizeContent,
+@@ -403,9 +403,9 @@ function apply(ctx, config = {}) {
+ 				submit: args.submit ?? true
+ 			};
+ 			if (args.run_in_background === true) {
+-				if (!enableRunInBackground) throw new ToolArgsError(["run_in_background is disabled by tool-terminal configuration (enableRunInBackground: false)"]);
++				if (!enableRunInBackground) throw new ToolArgsError(["tool-terminal 配置已禁用 run_in_background（enableRunInBackground: false）"]);
+ 				const jobs = ctx.get("jobs");
+-				if (jobs === void 0) throw new ToolContextUnavailableError("background terminal sends require @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs");
++				if (jobs === void 0) throw new ToolContextUnavailableError("后台终端发送需要 @deepseek-ai/dsh-jobs 和 @deepseek-ai/dsh-tool-jobs");
+ 				let cancelRequested = false;
+ 				let operation;
+ 				return {
+@@ -454,14 +454,14 @@ function apply(ctx, config = {}) {
+ 			const parsed = args;
+ 			if (parsed.run_in_background === true) return {
+ 				card: "generic",
+-				title: `Send to terminal ${parsed.sessionId} in background`,
++				title: `后台发送到终端 ${parsed.sessionId}`,
+ 				kind: "execute",
+ 				rawInput: parsed.text
+ 			};
+ 			return {
+ 				card: "terminal",
+-				title: parsed.text || "(send input)",
+-				description: `Terminal ${parsed.sessionId}`
++				title: parsed.text || "(发送输入)",
++				description: `终端 ${parsed.sessionId}`
+ 			};
+ 		},
+ 		presentResult(args, result) {
+@@ -475,20 +475,20 @@ function apply(ctx, config = {}) {
+ 	}));
+ 	ctx.tools.register(defineTool({
+ 		name: "terminal_read",
+-		description: "Read a bounded page of retained output from a persistent terminal without sending input.",
++		description: "从持久终端读取一段有界的已保留输出，不发送任何输入。",
+ 		parameters: {
+ 			sessionId: {
+ 				type: "string",
+ 				required: true,
+-				description: "Terminal session id."
++				description: "终端会话 id。"
+ 			},
+ 			offset: {
+ 				type: "number",
+-				description: "Newest-relative line offset (default 0)."
++				description: "相对最新行的行偏移（默认 0）。"
+ 			},
+ 			count: {
+ 				type: "number",
+-				description: "Requested line count (default 500; backend caps apply)."
++				description: "请求的行数（默认 500；受后端上限限制）。"
+ 			}
+ 		},
+ 		finalizeContent,
+@@ -533,19 +533,19 @@ function apply(ctx, config = {}) {
+ 		},
+ 		presentCall: (args) => ({
+ 			card: "generic",
+-			title: `Read terminal ${args.sessionId}`,
++			title: `读取终端 ${args.sessionId}`,
+ 			kind: "read",
+ 			rawInput: args
+ 		})
+ 	}));
+ 	ctx.tools.register(defineTool({
+ 		name: "terminal_signal",
+-		description: "Send an allowed signal to the current foreground process group of a persistent terminal.",
++		description: "向持久终端的当前前台进程组发送允许的信号。",
+ 		parameters: {
+ 			sessionId: {
+ 				type: "string",
+ 				required: true,
+-				description: "Terminal session id."
++				description: "终端会话 id。"
+ 			},
+ 			signal: {
+ 				type: "string",
+@@ -557,7 +557,7 @@ function apply(ctx, config = {}) {
+ 					"SIGTSTP",
+ 					"SIGHUP"
+ 				],
+-				description: "Signal to deliver. Shell-targeted SIGKILL is rejected; use terminal_close."
++				description: "要发送的信号。拒绝向 shell 发送 SIGKILL；请使用 terminal_close。"
+ 			}
+ 		},
+ 		finalizeContent,
+@@ -587,18 +587,18 @@ function apply(ctx, config = {}) {
+ 		},
+ 		presentCall: (args) => ({
+ 			card: "generic",
+-			title: `Signal terminal ${args.sessionId}`,
++			title: `向终端 ${args.sessionId} 发送信号`,
+ 			kind: "execute",
+ 			rawInput: args
+ 		})
+ 	}));
+ 	ctx.tools.register(defineTool({
+ 		name: "terminal_close",
+-		description: "Close one persistent terminal and wait until its captured owned process tree is gone.",
++		description: "关闭一个持久终端，并等待其捕获的所属进程树结束。",
+ 		parameters: { sessionId: {
+ 			type: "string",
+ 			required: true,
+-			description: "Terminal session id."
++			description: "终端会话 id。"
+ 		} },
+ 		finalizeContent,
+ 		output: {
+@@ -631,13 +631,13 @@ function apply(ctx, config = {}) {
+ 		},
+ 		presentCall: (args) => ({
+ 			card: "generic",
+-			title: `Close terminal ${args.sessionId}`,
++			title: `关闭终端 ${args.sessionId}`,
+ 			kind: "delete"
+ 		})
+ 	}));
+ 	ctx.tools.register(defineTool({
+ 		name: "terminal_list",
+-		description: "List persistent terminal sessions owned by the current agent.",
++		description: "列出当前 agent 拥有的持久终端会话。",
+ 		parameters: {},
+ 		finalizeContent,
+ 		output: {
+@@ -655,7 +655,7 @@ function apply(ctx, config = {}) {
+ 		},
+ 		presentCall: () => ({
+ 			card: "generic",
+-			title: "List terminal sessions",
++			title: "列出终端会话",
+ 			kind: "read"
+ 		})
+ 	}));
+diff --git a/node_modules/@deepseek-ai/dsh-tool-terminal/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-terminal/src/index.ts
+index 85baae9..5179ce1 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-terminal/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-terminal/src/index.ts
+@@ -119,7 +119,7 @@ const BACKGROUND_JOB_OUTPUT_SCHEMA = {
+ } as const
+ 
+ function requireAgent(agent: Agent | undefined): Agent {
+-  if (agent === undefined) throw new ToolContextUnavailableError('terminal tools require an initiating agent')
++  if (agent === undefined) throw new ToolContextUnavailableError('终端工具需要发起调用的 agent')
+   return agent
+ }
+ 
+@@ -130,7 +130,7 @@ function sendAborted(): DOMException {
+ 
+ function sessionId(args: SessionArgs): TerminalSessionIdType {
+   if (args.sessionId.length === 0) {
+-    throw new ToolArgsError(['sessionId must be a non-empty string'])
++    throw new ToolArgsError(['sessionId 必须是非空字符串'])
+   }
+   return brandString<TerminalSessionIdType>(args.sessionId)
+ }
+@@ -165,17 +165,17 @@ export function apply(ctx: Context, config: Config = {}): void {
+   ctx.systemPrompt.section({
+     name: 'tool:pty',
+     order: ctx.systemPrompt.getSectionOrder('TOOL_PTY'),
+-    text: 'Use a terminal session only when work needs persistent terminal state or interactive stdin; prefer shell/read/write/edit for bounded one-shot operations. Track every terminal session id and close sessions that no longer matter. An inferred_idle or timeout result does not prove the foreground command exited.',
+-    retirement: 'The pty tool is no longer available. Its guidance no longer applies.',
++    text: '仅当工作需要持久终端状态或交互式 stdin 时，才使用终端会话；对于有界的一次性操作，优先使用 shell/read/write/edit。请跟踪每个终端会话 id，并关闭不再需要的会话。inferred_idle 或 timeout 结果并不证明前台命令已退出。',
++    retirement: 'pty 工具已不可用，其使用说明不再适用。',
+   })
+ 
+   ctx.tools.register(defineTool({
+     name: 'terminal_open',
+-    description: 'Create a persistent, owner-isolated terminal session from a registered backend type. Use this for shell or REPL state that must survive across tool calls.',
++    description: '使用已注册的后端类型创建一个持久、按所有者隔离的终端会话。适用于需要跨工具调用保留的 shell 或 REPL 状态。',
+     parameters: {
+-      type: { type: 'string', required: true, description: 'Registered terminal backend type, usually "shell".' },
+-      name: { type: 'string', description: 'Optional owner-local display name such as "main" or "gdb".' },
+-      cwd: { type: 'string', description: 'Initial working directory, relative to the Session current directory when not absolute.' },
++      type: { type: 'string', required: true, description: '已注册的终端后端类型，通常为 "shell"。' },
++      name: { type: 'string', description: '可选的、仅对所有者可见的显示名称，例如 "main" 或 "gdb"。' },
++      cwd: { type: 'string', description: '初始工作目录；非绝对路径时相对于会话当前目录。' },
+     },
+     finalizeContent,
+     output: {
+@@ -190,7 +190,7 @@ export function apply(ctx: Context, config: Config = {}): void {
+       render: (_args, value) => [{ type: 'text', text: renderSpawn(value, maxResultBytes) }],
+     },
+     async execute(args: SpawnArgs, exec) {
+-      if (args.type.length === 0) throw new ToolArgsError(['type must be a non-empty string'])
++      if (args.type.length === 0) throw new ToolArgsError(['type 必须是非空字符串'])
+       const owner = requireAgent(exec.agent)
+       const cwd = await ctx.workingDirectory.ensure(owner, exec.signal)
+       const result = await ctx.terminals.spawn(owner, {
+@@ -202,20 +202,20 @@ export function apply(ctx: Context, config: Config = {}): void {
+     },
+     presentCall: (args) => {
+       const parsed = args
+-      return { card: 'generic', title: `Open terminal ${parsed.name ?? parsed.type}`, kind: 'execute' }
++      return { card: 'generic', title: `打开终端 ${parsed.name ?? parsed.type}`, kind: 'execute' }
+     },
+   }))
+ 
+   ctx.tools.register(defineTool({
+     name: 'terminal_send',
+-    description: 'Send text to a persistent terminal. By default Enter is submitted and the call waits for a prompt, stdin wait, output silence, timeout, or session exit.'
+-      + (enableRunInBackground ? ' Background mode returns a job id for job_output/job_kill.' : ''),
++    description: '向持久终端发送文本。默认会按下 Enter 提交，并等待提示符、stdin 等待、输出静默、超时或会话退出。'
++      + (enableRunInBackground ? '后台模式会返回 job id，可用 job_output/job_kill 处理。' : ''),
+     parameters: {
+-      sessionId: { type: 'string', required: true, description: 'Terminal session id returned by terminal_open or terminal_list.' },
+-      text: { type: 'string', required: true, description: 'UTF-8 text to write to the terminal.' },
+-      submit: { type: 'boolean', description: 'Submit Enter after text (default true). Set false for control characters or incomplete REPL input.' },
++      sessionId: { type: 'string', required: true, description: 'terminal_open 或 terminal_list 返回的终端会话 id。' },
++      text: { type: 'string', required: true, description: '要写入终端的 UTF-8 文本。' },
++      submit: { type: 'boolean', description: '是否在文本后提交 Enter（默认 true）。控制字符或不完整的 REPL 输入请设为 false。' },
+       ...enableRunInBackground
+-        ? { run_in_background: { type: 'boolean' as const, description: 'Return a job id immediately; collect with job_output or stop with job_kill.' } }
++        ? { run_in_background: { type: 'boolean' as const, description: '立即返回 job id；可使用 job_output 收集或使用 job_kill 停止。' } }
+         : {},
+     },
+     finalizeContent,
+@@ -260,9 +260,9 @@ export function apply(ctx: Context, config: Config = {}): void {
+       const id = sessionId(args)
+       const request = { text: args.text, submit: args.submit ?? true }
+       if (args.run_in_background === true) {
+-        if (!enableRunInBackground) throw new ToolArgsError(['run_in_background is disabled by tool-terminal configuration (enableRunInBackground: false)'])
++        if (!enableRunInBackground) throw new ToolArgsError(['tool-terminal 配置已禁用 run_in_background（enableRunInBackground: false）'])
+         const jobs = ctx.get('jobs')
+-        if (jobs === undefined) throw new ToolContextUnavailableError('background terminal sends require @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs')
++        if (jobs === undefined) throw new ToolContextUnavailableError('后台终端发送需要 @deepseek-ai/dsh-jobs 和 @deepseek-ai/dsh-tool-jobs')
+         let cancelRequested = false
+         let operation: TerminalSendOperation | undefined
+         const jobId = jobs.start({
+@@ -297,11 +297,11 @@ export function apply(ctx: Context, config: Config = {}): void {
+     presentCall(args) {
+       const parsed = args as Partial<SendArgs>
+       if (parsed.run_in_background === true) {
+-        return { card: 'generic', title: `Send to terminal ${parsed.sessionId as string} in background`, kind: 'execute', rawInput: parsed.text }
++        return { card: 'generic', title: `后台发送到终端 ${parsed.sessionId as string}`, kind: 'execute', rawInput: parsed.text }
+       }
+       // Keep these Host-only fallbacks aligned with the conversation locale
+       // keys `terminal.sendInput` and `terminal.session` used by Web.
+-      return { card: 'terminal', title: parsed.text || '(send input)', description: `Terminal ${parsed.sessionId as string}` }
++      return { card: 'terminal', title: parsed.text || '(发送输入)', description: `终端 ${parsed.sessionId as string}` }
+     },
+     presentResult(args, result) {
+       if ((args as Partial<SendArgs>).run_in_background === true || result.isError) return undefined
+@@ -312,11 +312,11 @@ export function apply(ctx: Context, config: Config = {}): void {
+ 
+   ctx.tools.register(defineTool({
+     name: 'terminal_read',
+-    description: 'Read a bounded page of retained output from a persistent terminal without sending input.',
++    description: '从持久终端读取一段有界的已保留输出，不发送任何输入。',
+     parameters: {
+-      sessionId: { type: 'string', required: true, description: 'Terminal session id.' },
+-      offset: { type: 'number', description: 'Newest-relative line offset (default 0).' },
+-      count: { type: 'number', description: 'Requested line count (default 500; backend caps apply).' },
++      sessionId: { type: 'string', required: true, description: '终端会话 id。' },
++      offset: { type: 'number', description: '相对最新行的行偏移（默认 0）。' },
++      count: { type: 'number', description: '请求的行数（默认 500；受后端上限限制）。' },
+     },
+     finalizeContent,
+     output: {
+@@ -340,15 +340,15 @@ export function apply(ctx: Context, config: Config = {}): void {
+       })
+       return Promise.resolve(result)
+     },
+-    presentCall: args => ({ card: 'generic', title: `Read terminal ${(args).sessionId}`, kind: 'read', rawInput: args }),
++    presentCall: args => ({ card: 'generic', title: `读取终端 ${(args).sessionId}`, kind: 'read', rawInput: args }),
+   }))
+ 
+   ctx.tools.register(defineTool({
+     name: 'terminal_signal',
+-    description: 'Send an allowed signal to the current foreground process group of a persistent terminal.',
++    description: '向持久终端的当前前台进程组发送允许的信号。',
+     parameters: {
+-      sessionId: { type: 'string', required: true, description: 'Terminal session id.' },
+-      signal: { type: 'string', required: true, enum: ['SIGINT', 'SIGTERM', 'SIGKILL', 'SIGTSTP', 'SIGHUP'], description: 'Signal to deliver. Shell-targeted SIGKILL is rejected; use terminal_close.' },
++      sessionId: { type: 'string', required: true, description: '终端会话 id。' },
++      signal: { type: 'string', required: true, enum: ['SIGINT', 'SIGTERM', 'SIGKILL', 'SIGTSTP', 'SIGHUP'], description: '要发送的信号。拒绝向 shell 发送 SIGKILL；请使用 terminal_close。' },
+     },
+     finalizeContent,
+     output: {
+@@ -365,14 +365,14 @@ export function apply(ctx: Context, config: Config = {}): void {
+     async execute(args: SignalArgs, exec) {
+       return ctx.terminals.signal(requireAgent(exec.agent), sessionId(args), args.signal)
+     },
+-    presentCall: args => ({ card: 'generic', title: `Signal terminal ${args.sessionId}`, kind: 'execute', rawInput: args }),
++    presentCall: args => ({ card: 'generic', title: `向终端 ${args.sessionId} 发送信号`, kind: 'execute', rawInput: args }),
+   }))
+ 
+   ctx.tools.register(defineTool({
+     name: 'terminal_close',
+-    description: 'Close one persistent terminal and wait until its captured owned process tree is gone.',
++    description: '关闭一个持久终端，并等待其捕获的所属进程树结束。',
+     parameters: {
+-      sessionId: { type: 'string', required: true, description: 'Terminal session id.' },
++      sessionId: { type: 'string', required: true, description: '终端会话 id。' },
+     },
+     finalizeContent,
+     output: {
+@@ -396,12 +396,12 @@ export function apply(ctx: Context, config: Config = {}): void {
+       const closed = await ctx.terminals.kill(requireAgent(exec.agent), id)
+       return { sessionId: id, outcome: closed ? 'closed' as const : 'already-closing' as const }
+     },
+-    presentCall: args => ({ card: 'generic', title: `Close terminal ${(args).sessionId}`, kind: 'delete' }),
++    presentCall: args => ({ card: 'generic', title: `关闭终端 ${(args).sessionId}`, kind: 'delete' }),
+   }))
+ 
+   ctx.tools.register(defineTool({
+     name: 'terminal_list',
+-    description: 'List persistent terminal sessions owned by the current agent.',
++    description: '列出当前 agent 拥有的持久终端会话。',
+     parameters: {},
+     finalizeContent,
+     output: {
+@@ -411,6 +411,6 @@ export function apply(ctx: Context, config: Config = {}): void {
+     execute(_args: Record<string, never>, exec) {
+       return Promise.resolve(ctx.terminals.list(requireAgent(exec.agent)))
+     },
+-    presentCall: () => ({ card: 'generic', title: 'List terminal sessions', kind: 'read' }),
++    presentCall: () => ({ card: 'generic', title: '列出终端会话', kind: 'read' }),
+   }))
+ }

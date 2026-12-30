@@ -1,0 +1,109 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-bash-persistent/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-bash-persistent/lib/index.js
+index 9f896f4..6ccb30b 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-bash-persistent/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-bash-persistent/lib/index.js
+@@ -67,14 +67,14 @@ var __disposeResources = (function(SuppressedError) {
+ 	var e = new Error(message);
+ 	return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
+ });
+-const TRUNCATED_MESSAGE = "<response clipped><NOTE>To save on context only part of this file has been shown to you. You should retry this tool after you have searched inside the file with `grep -n` in order to find the line numbers of what you are looking for.</NOTE>";
+-const LOST_PREFIX_MESSAGE = "<response clipped><NOTE>The beginning of this command output was dropped by the terminal scrollback limit. The following text is the earliest retained output.</NOTE>\n";
+-const SHELL_RESET_MESSAGE = "The persistent bash shell was reset; the next bash call starts from the workspace with a fresh current directory and environment.";
++const TRUNCATED_MESSAGE = "<response clipped><NOTE>为节省上下文，此处只显示了此文件的一部分。请先用 `grep -n` 在文件中搜索，找到所需内容的行号后，再重试此工具。</NOTE>";
++const LOST_PREFIX_MESSAGE = "<response clipped><NOTE>由于终端回滚缓冲上限，此命令输出的开头部分已被丢弃。以下文本是最早保留的输出。</NOTE>\n";
++const SHELL_RESET_MESSAGE = "持久 bash shell 已重置；下一次 bash 调用将从工作区开始，使用新的当前目录和环境。";
+ const TIMEOUT_STATUS_MARKER = "[Command timed out or OOM]";
+ const TIMEOUT_CODE = "PERSISTENT_BASH_TIMEOUT";
+ const SCROLLBACK_PAGE_LINES = 1e3;
+ const POLL_INTERVAL_MS = 25;
+-const DEFAULT_DESCRIPTION = "Run commands in a persistent bash shell. State, including the current directory and exported environment variables, persists across calls for this agent.";
++const DEFAULT_DESCRIPTION = "在持久的 bash shell 中运行命令。状态（包括当前目录和已导出的环境变量）会在该智能体的多次调用之间保持。";
+ function maybeTruncate(content, maxOutputChars, incomplete = false) {
+ 	if (content.length <= maxOutputChars && !incomplete) return content;
+ 	return content.length <= maxOutputChars ? content + TRUNCATED_MESSAGE : truncateWithoutSplittingSurrogatePair(content, maxOutputChars) + TRUNCATED_MESSAGE;
+@@ -292,7 +292,7 @@ async function executeCommand(ctx, shells, owner, command, config, upstream) {
+ 				const partial = renderCaptured(partialOutput(retainedScrollback(ctx, owner, id, latest), marker, fallback, fallbackTruncated), config.maxOutputChars);
+ 				await shells.reset(owner, "persistent bash command timed out");
+ 				return [
+-					`Your command timed out after ${Math.round(timedOut.timeoutMs / 1e3)} seconds or experienced an OOM error. Below is partial output:`,
++					`命令在 ${Math.round(timedOut.timeoutMs / 1e3)} 秒后超时，或经历了 OOM 错误。以下是部分输出：`,
+ 					appendStatusMarker(partial, TIMEOUT_STATUS_MARKER),
+ 					SHELL_RESET_MESSAGE
+ 				].join("\n");
+@@ -340,7 +340,7 @@ function registerPersistentBash(ctx, config) {
+ 		parameters: { command: {
+ 			type: "string",
+ 			required: true,
+-			description: "The bash command to run. Relative path is preferred in the command."
++			description: "要运行的 bash 命令。命令中请优先使用相对路径。"
+ 		} },
+ 		output: {
+ 			schema: { type: "string" },
+@@ -350,9 +350,9 @@ function registerPersistentBash(ctx, config) {
+ 			}]
+ 		},
+ 		async execute(args, exec) {
+-			if (args.command.trim().length === 0) throw new ToolArgsError(["command must be a non-empty string"]);
++			if (args.command.trim().length === 0) throw new ToolArgsError(["command 必须是非空字符串"]);
+ 			const owner = exec.agent;
+-			if (owner === void 0) throw new ToolContextUnavailableError("bash requires an owning agent session");
++			if (owner === void 0) throw new ToolContextUnavailableError("bash 需要所属的智能体会话");
+ 			return serialized(owner, async () => {
+ 				if (exec.signal.aborted) return "";
+ 				return executeCommand(ctx, shells, owner, args.command, config, exec.signal);
+diff --git a/node_modules/@deepseek-ai/dsh-tool-bash-persistent/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-bash-persistent/src/index.ts
+index ac8d11e..11cf4fc 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-bash-persistent/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-bash-persistent/src/index.ts
+@@ -15,9 +15,9 @@ import { deadline, timeoutOf } from '@deepseek-ai/dsh-timeout'
+ import { defineTool, ToolArgsError, ToolContextUnavailableError } from '@deepseek-ai/dsh-tools'
+ 
+ // TODO: Replace the file-search advice; arbitrary command output need not come from a searchable file.
+-const TRUNCATED_MESSAGE = '<response clipped><NOTE>To save on context only part of this file has been shown to you. You should retry this tool after you have searched inside the file with `grep -n` in order to find the line numbers of what you are looking for.</NOTE>'
+-const LOST_PREFIX_MESSAGE = '<response clipped><NOTE>The beginning of this command output was dropped by the terminal scrollback limit. The following text is the earliest retained output.</NOTE>\n'
+-const SHELL_RESET_MESSAGE = 'The persistent bash shell was reset; the next bash call starts from the workspace with a fresh current directory and environment.'
++const TRUNCATED_MESSAGE = '<response clipped><NOTE>为节省上下文，此处只显示了此文件的一部分。请先用 `grep -n` 在文件中搜索，找到所需内容的行号后，再重试此工具。</NOTE>'
++const LOST_PREFIX_MESSAGE = '<response clipped><NOTE>由于终端回滚缓冲上限，此命令输出的开头部分已被丢弃。以下文本是最早保留的输出。</NOTE>\n'
++const SHELL_RESET_MESSAGE = '持久 bash shell 已重置；下一次 bash 调用将从工作区开始，使用新的当前目录和环境。'
+ // Status trailer for a command that never reported an exit code; settled
+ // commands append `[Command finished with exit code N]` instead (see renderCaptured).
+ const TIMEOUT_STATUS_MARKER = '[Command timed out or OOM]'
+@@ -27,7 +27,7 @@ const TIMEOUT_CODE = 'PERSISTENT_BASH_TIMEOUT'
+ const SCROLLBACK_PAGE_LINES = 1_000
+ const POLL_INTERVAL_MS = 25
+ 
+-const DEFAULT_DESCRIPTION = 'Run commands in a persistent bash shell. State, including the current directory and exported environment variables, persists across calls for this agent.'
++const DEFAULT_DESCRIPTION = '在持久的 bash shell 中运行命令。状态（包括当前目录和已导出的环境变量）会在该智能体的多次调用之间保持。'
+ 
+ interface ResolvedConfig {
+   backendType: string
+@@ -359,7 +359,7 @@ async function executeCommand(
+       await shells.reset(owner, 'persistent bash command timed out')
+       return [
+         // TODO: Report a timeout only; this signal does not establish an OOM.
+-        `Your command timed out after ${Math.round(timedOut.timeoutMs / 1000)} seconds or experienced an OOM error. Below is partial output:`,
++        `命令在 ${Math.round(timedOut.timeoutMs / 1000)} 秒后超时，或经历了 OOM 错误。以下是部分输出：`,
+         appendStatusMarker(partial, TIMEOUT_STATUS_MARKER),
+         SHELL_RESET_MESSAGE,
+       ].join('\n')
+@@ -421,7 +421,7 @@ function registerPersistentBash(ctx: Context, config: ResolvedConfig): void {
+       command: {
+         type: 'string',
+         required: true,
+-        description: 'The bash command to run. Relative path is preferred in the command.',
++        description: '要运行的 bash 命令。命令中请优先使用相对路径。',
+       },
+     },
+     output: {
+@@ -429,9 +429,9 @@ function registerPersistentBash(ctx: Context, config: ResolvedConfig): void {
+       render: (_args, value) => [{ type: 'text', text: value }],
+     },
+     async execute(args, exec) {
+-      if (args.command.trim().length === 0) throw new ToolArgsError(['command must be a non-empty string'])
++      if (args.command.trim().length === 0) throw new ToolArgsError(['command 必须是非空字符串'])
+       const owner = exec.agent
+-      if (owner === undefined) throw new ToolContextUnavailableError('bash requires an owning agent session')
++      if (owner === undefined) throw new ToolContextUnavailableError('bash 需要所属的智能体会话')
+       return serialized(owner, async () => {
+         if (exec.signal.aborted) return '' // ToolRuntime publishes ABORTED after settlement.
+         return executeCommand(ctx, shells, owner, args.command, config, exec.signal)

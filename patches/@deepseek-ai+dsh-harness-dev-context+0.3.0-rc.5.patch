@@ -1,0 +1,127 @@
+diff --git a/node_modules/@deepseek-ai/dsh-harness-dev-context/lib/index.js b/node_modules/@deepseek-ai/dsh-harness-dev-context/lib/index.js
+index db4b48e..42cd03f 100644
+--- a/node_modules/@deepseek-ai/dsh-harness-dev-context/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-harness-dev-context/lib/index.js
+@@ -25,8 +25,8 @@ const SOURCE_ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
+ const HARNESS_SOURCE = "harness:source";
+ /** Prompt-section and runtime-context name for the Web GUI orientation and its URL. */
+ const WEB_SURFACE = "app:web-surface";
+-const HARNESS_SOURCE_PROMPT = `The runtime context names the DeepSeek Harness implementation checkout. The checkout location and current working directory are separate values and may differ; never infer the working directory from the checkout path. Use pwd to determine the current working directory. Use this checkout only to inspect or extend DSH itself.`;
+-const WEB_SURFACE_PROMPT = `You are interacting with the user through the DeepSeek Harness Web GUI whose URL the runtime context names. When the user refers to "this page", "this GUI", or "this app" without naming another target, they mean this GUI. The browser provides no implicit DOM, route, or screenshot context. The client-plugin HMR receiver is active, but client-plugin changes reload without a refresh only while \`pnpm run dev:web\` is also running from this same checkout to rebuild their bundles; verify that watcher before promising automatic updates. Every other change — the apps/web shell and plain packages — requires rebuilding the affected Web artifacts and verifying this existing URL after a page refresh. Starting another server does not update this GUI. The apps/web Vite entry builds the shell but is not a standalone application because only dsh web injects window.__DSH_BOOT__. Do not start a replacement server unless the user asks; if one is needed, use a managed background job and verify its exact URL.`;
++const HARNESS_SOURCE_PROMPT = `运行时上下文会说明 DeepSeek Harness 实现检出位置。检出位置和当前工作目录是两个不同的值，可能并不相同；绝不要根据检出路径推断工作目录。使用 pwd 确定当前工作目录。此检出仅用于检查或扩展 DSH 本身。`;
++const WEB_SURFACE_PROMPT = `你正在通过 DeepSeek Harness Web GUI 与用户交互，其 URL 由运行时上下文说明。当用户提到“这个页面”“这个 GUI”或“这个应用”而没有指明其他目标时，他们指的就是这个 GUI。浏览器不会提供隐式的 DOM、路由或截图上下文。客户端插件的 HMR 接收器处于活动状态，但只有在同一检出中同时运行 \`pnpm run dev:web\` 以重新构建其 bundle 时，客户端插件的更改才会在不刷新页面的情况下重新加载；在承诺自动更新之前，请先验证该监视进程。其他所有更改——apps/web 外壳和普通包——都需要重新构建受影响的 Web 产物，并在页面刷新后验证这个现有 URL。启动另一个服务器不会更新这个 GUI。apps/web 的 Vite 入口会构建外壳，但它不是独立应用，因为只有 dsh web 会注入 window.__DSH_BOOT__。除非用户要求，否则不要启动替代服务器；如果确实需要，请使用受管理的后台作业，并验证其确切 URL。`;
+ /**
+ * Fixed text around the value in each paragraph that embedded it, frozen as
+ * those releases rendered it: never edit these together with the current
+@@ -122,7 +122,7 @@ async function apply(ctx) {
+ 		order: ctx.systemPrompt.getSectionOrder("HARNESS_SOURCE"),
+ 		interpolate: false,
+ 		text: (context) => admitted(context).source ?? HARNESS_SOURCE_PROMPT,
+-		retirement: "The harness-development instructions no longer apply."
++                retirement: "harness 开发指令不再适用。"
+ 	});
+ 	ctx.systemPrompt.context({
+ 		name: HARNESS_SOURCE,
+@@ -130,7 +130,7 @@ async function apply(ctx) {
+ 		interpolate: false,
+ 		text: (context) => {
+ 			if (!onThisMachine(context)) return "";
+-			return `Current DeepSeek Harness implementation checkout: ${JSON.stringify(SOURCE_ROOT)}.`;
++                        return `当前 DeepSeek Harness 实现检出位置：${JSON.stringify(SOURCE_ROOT)}。`;
+ 		}
+ 	});
+ 	ctx.systemPrompt.section({
+@@ -138,7 +138,7 @@ async function apply(ctx) {
+ 		order: ctx.systemPrompt.getSectionOrder("WEB_SURFACE"),
+ 		interpolate: false,
+ 		text: (context) => admitted(context).web ?? WEB_SURFACE_PROMPT,
+-		retirement: "The Web-client development instructions no longer apply."
++                retirement: "Web 客户端开发指令不再适用。"
+ 	});
+ 	ctx.systemPrompt.context({
+ 		name: WEB_SURFACE,
+@@ -146,7 +146,7 @@ async function apply(ctx) {
+ 		interpolate: false,
+ 		text: (context) => {
+ 			if (!onThisMachine(context)) return "";
+-			return `Current DeepSeek Harness Web GUI URL: ${JSON.stringify(ctx.webApp.getAdvertisedUrl())}.`;
++                        return `当前 DeepSeek Harness Web GUI URL：${JSON.stringify(ctx.webApp.getAdvertisedUrl())}。`;
+ 		}
+ 	});
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-harness-dev-context/src/index.ts b/node_modules/@deepseek-ai/dsh-harness-dev-context/src/index.ts
+index cc3ae50..bb58021 100644
+--- a/node_modules/@deepseek-ai/dsh-harness-dev-context/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-harness-dev-context/src/index.ts
+@@ -36,22 +36,22 @@ const HARNESS_SOURCE = 'harness:source'
+ /** Prompt-section and runtime-context name for the Web GUI orientation and its URL. */
+ const WEB_SURFACE = 'app:web-surface'
+ 
+-const HARNESS_SOURCE_GUIDANCE = 'The checkout location and current working directory are separate values and may differ; '
+-  + 'never infer the working directory from the checkout path. Use pwd to determine the current working directory. '
+-  + 'Use this checkout only to inspect or extend DSH itself.'
++const HARNESS_SOURCE_GUIDANCE = '检出位置和当前工作目录是两个不同的值，可能并不相同；'
++  + '绝不要根据检出路径推断工作目录。使用 pwd 确定当前工作目录。'
++  + '此检出仅用于检查或扩展 DSH 本身。'
+ 
+-const HARNESS_SOURCE_PROMPT = `The runtime context names the DeepSeek Harness implementation checkout. ${HARNESS_SOURCE_GUIDANCE}`
++const HARNESS_SOURCE_PROMPT = `运行时上下文会说明 DeepSeek Harness 实现检出位置。${HARNESS_SOURCE_GUIDANCE}`
+ 
+-const WEB_SURFACE_GUIDANCE = 'When the user refers to "this page", "this GUI", or "this app" without naming another target, they mean this GUI. '
+-  + 'The browser provides no implicit DOM, route, or screenshot context. '
+-  + 'The client-plugin HMR receiver is active, but client-plugin changes reload without a refresh only while '
+-  + '`pnpm run dev:web` is also running from this same checkout to rebuild their bundles; verify that watcher before promising automatic updates. '
+-  + 'Every other change — the apps/web shell and plain packages — requires rebuilding the affected Web artifacts and verifying this existing URL after a page refresh. '
+-  + 'Starting another server does not update this GUI. '
+-  + 'The apps/web Vite entry builds the shell but is not a standalone application because only dsh web injects window.__DSH_BOOT__. '
+-  + 'Do not start a replacement server unless the user asks; if one is needed, use a managed background job and verify its exact URL.'
++const WEB_SURFACE_GUIDANCE = '当用户提到“这个页面”“这个 GUI”或“这个应用”而没有指明其他目标时，他们指的就是这个 GUI。'
++  + '浏览器不会提供隐式的 DOM、路由或截图上下文。'
++  + '客户端插件的 HMR 接收器处于活动状态，但只有在同一检出中同时运行 '
++  + '`pnpm run dev:web` 以重新构建其 bundle 时，客户端插件的更改才会在不刷新页面的情况下重新加载；在承诺自动更新之前，请先验证该监视进程。'
++  + '其他所有更改——apps/web 外壳和普通包——都需要重新构建受影响的 Web 产物，并在页面刷新后验证这个现有 URL。'
++  + '启动另一个服务器不会更新这个 GUI。'
++  + 'apps/web 的 Vite 入口会构建外壳，但它不是独立应用，因为只有 dsh web 会注入 window.__DSH_BOOT__。'
++  + '除非用户要求，否则不要启动替代服务器；如果确实需要，请使用受管理的后台作业，并验证其确切 URL。'
+ 
+-const WEB_SURFACE_PROMPT = `You are interacting with the user through the DeepSeek Harness Web GUI whose URL the runtime context names. ${WEB_SURFACE_GUIDANCE}`
++const WEB_SURFACE_PROMPT = `你正在通过 DeepSeek Harness Web GUI 与用户交互，其 URL 由运行时上下文说明。${WEB_SURFACE_GUIDANCE}`
+ 
+ /**
+  * Fixed text around the value in each paragraph that embedded it, frozen as
+@@ -160,7 +160,7 @@ export async function apply(ctx: Context): Promise<void> {
+     order: ctx.systemPrompt.getSectionOrder('HARNESS_SOURCE'),
+     interpolate: false,
+     text: context => admitted(context).source ?? HARNESS_SOURCE_PROMPT,
+-    retirement: 'The harness-development instructions no longer apply.',
++    retirement: 'harness 开发指令不再适用。',
+   })
+   ctx.systemPrompt.context({
+     name: HARNESS_SOURCE,
+@@ -168,7 +168,7 @@ export async function apply(ctx: Context): Promise<void> {
+     interpolate: false,
+     text: (context) => {
+       if (!onThisMachine(context)) return ''
+-      return `Current DeepSeek Harness implementation checkout: ${JSON.stringify(SOURCE_ROOT)}.`
++      return `当前 DeepSeek Harness 实现检出位置：${JSON.stringify(SOURCE_ROOT)}。`
+     },
+   })
+   ctx.systemPrompt.section({
+@@ -176,7 +176,7 @@ export async function apply(ctx: Context): Promise<void> {
+     order: ctx.systemPrompt.getSectionOrder('WEB_SURFACE'),
+     interpolate: false,
+     text: context => admitted(context).web ?? WEB_SURFACE_PROMPT,
+-    retirement: 'The Web-client development instructions no longer apply.',
++    retirement: 'Web 客户端开发指令不再适用。',
+   })
+   ctx.systemPrompt.context({
+     name: WEB_SURFACE,
+@@ -184,7 +184,7 @@ export async function apply(ctx: Context): Promise<void> {
+     interpolate: false,
+     text: (context) => {
+       if (!onThisMachine(context)) return ''
+-      return `Current DeepSeek Harness Web GUI URL: ${JSON.stringify(ctx.webApp.getAdvertisedUrl())}.`
++      return `当前 DeepSeek Harness Web GUI URL：${JSON.stringify(ctx.webApp.getAdvertisedUrl())}。`
+     },
+   })
+ }

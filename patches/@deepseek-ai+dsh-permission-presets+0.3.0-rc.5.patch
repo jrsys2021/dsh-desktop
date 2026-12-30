@@ -1,0 +1,115 @@
+diff --git a/node_modules/@deepseek-ai/dsh-permission-presets/lib/index.js b/node_modules/@deepseek-ai/dsh-permission-presets/lib/index.js
+index 932bb95..3723098 100644
+--- a/node_modules/@deepseek-ai/dsh-permission-presets/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-permission-presets/lib/index.js
+@@ -174,13 +174,13 @@ let PermissionPresetService = (() => {
+ 					sandbox: "workspace-write",
+ 					approval: "ask",
+ 					name: "workspace-write",
+-					description: "Write inside the workspace and permitted temporary directories; wider retries require approval."
++					description: "可在工作区和允许的临时目录内写入；更宽范围的写入重试需要审批。"
+ 				},
+ 				"danger-full-access": {
+ 					sandbox: "danger-full-access",
+ 					approval: "never",
+ 					name: "danger-full-access",
+-					description: "Full file access without approval prompts."
++					description: "完全文件访问，无需审批提示。"
+ 				}
+ 			}),
+ 			defaultPreset: z.string().volatile()
+@@ -240,17 +240,17 @@ let PermissionPresetService = (() => {
+ 				commandCtx.commands.register({
+ 					definitionId: brandString("@deepseek-ai/dsh-permission-presets"),
+ 					name: "permission",
+-					description: "Switch the permission preset (sandbox mode + approval policy)",
++					description: "切换权限预设（沙箱模式 + 审批策略）",
+ 					input: { hint: "<preset>" },
+ 					handler: ({ agent, rawInput }) => {
+ 						const name = rawInput.trim();
+ 						if (name === "") return {
+ 							kind: "success",
+-							text: `current preset ${this.current(agent.session)} (available: ${this.names.join(", ")})`
++							text: `当前预设 ${this.current(agent.session)}（可用：${this.names.join(", ")}）`
+ 						};
+ 						if (!this.names.includes(name)) return {
+ 							kind: "error",
+-							text: `unknown preset "${name}" (available: ${this.names.join(", ")})`
++							text: `未知预设 "${name}"（可用：${this.names.join(", ")}）`
+ 						};
+ 						try {
+ 							this.apply(agent.session, name, (policy) => {
+@@ -258,7 +258,7 @@ let PermissionPresetService = (() => {
+ 							});
+ 							return {
+ 								kind: "success",
+-								text: `preset ${name}`
++								text: `预设 ${name}`
+ 							};
+ 						} catch (error) {
+ 							return {
+@@ -421,8 +421,8 @@ let PermissionPresetService = (() => {
+ 		optionOf(name) {
+ 			if (name === "custom") return {
+ 				value: CUSTOM_PRESET,
+-				name: "Custom",
+-				description: "Current sandbox and approval settings do not match a preset."
++				name: "自定义",
++				description: "当前沙箱与审批设置不匹配任何预设。"
+ 			};
+ 			const spec = this.resolve(name);
+ 			return {
+diff --git a/node_modules/@deepseek-ai/dsh-permission-presets/src/index.ts b/node_modules/@deepseek-ai/dsh-permission-presets/src/index.ts
+index 510a384..6e11c9a 100644
+--- a/node_modules/@deepseek-ai/dsh-permission-presets/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-permission-presets/src/index.ts
+@@ -206,11 +206,11 @@ export class PermissionPresetService extends TypertRemoteService {
+     })).default({
+       'workspace-write': {
+         sandbox: 'workspace-write', approval: 'ask',
+-        name: 'workspace-write', description: 'Write inside the workspace and permitted temporary directories; wider retries require approval.',
++        name: 'workspace-write', description: '可在工作区和允许的临时目录内写入；更宽范围的写入重试需要审批。',
+       },
+       'danger-full-access': {
+         sandbox: 'danger-full-access', approval: 'never',
+-        name: 'danger-full-access', description: 'Full file access without approval prompts.',
++        name: 'danger-full-access', description: '完全文件访问，无需审批提示。',
+       },
+     }),
+     defaultPreset: z.string().volatile(),
+@@ -279,7 +279,7 @@ export class PermissionPresetService extends TypertRemoteService {
+       commandCtx.commands.register({
+         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+         name: 'permission',
+-        description: 'Switch the permission preset (sandbox mode + approval policy)',
++        description: '切换权限预设（沙箱模式 + 审批策略）',
+         input: { hint: '<preset>' },
+         // No settlement text labels its value with this command's own name: a
+         // surface that renders `name · text` (the web command row) would
+@@ -287,14 +287,14 @@ export class PermissionPresetService extends TypertRemoteService {
+         handler: ({ agent, rawInput }) => {
+           const name = rawInput.trim()
+           if (name === '') {
+-            return { kind: 'success', text: `current preset ${this.current(agent.session)} (available: ${this.names.join(', ')})` }
++            return { kind: 'success', text: `当前预设 ${this.current(agent.session)}（可用：${this.names.join(', ')}）` }
+           }
+           if (!this.names.includes(name)) {
+-            return { kind: 'error', text: `unknown preset "${name}" (available: ${this.names.join(', ')})` }
++            return { kind: 'error', text: `未知预设 "${name}"（可用：${this.names.join(', ')}）` }
+           }
+           try {
+             this.apply(agent.session, name, (policy) => { this.ctx.approval.setPolicy(agent, policy) })
+-            return { kind: 'success', text: `preset ${name}` }
++            return { kind: 'success', text: `预设 ${name}` }
+           } catch (error: unknown) {
+             // The write path is a dispatch (`sandbox/mode`, `approval/policy`),
+             // so a listener veto arrives as an AggregateError; surface the
+@@ -476,7 +476,7 @@ export class PermissionPresetService extends TypertRemoteService {
+    */
+   optionOf(name: string): PresetOption {
+     if (name === CUSTOM_PRESET) {
+-      return { value: CUSTOM_PRESET, name: 'Custom', description: 'Current sandbox and approval settings do not match a preset.' }
++      return { value: CUSTOM_PRESET, name: '自定义', description: '当前沙箱与审批设置不匹配任何预设。' }
+     }
+     const spec = this.resolve(name)
+     return { value: name, name: spec.name ?? name, ...spec.description !== undefined ? { description: spec.description } : {} }

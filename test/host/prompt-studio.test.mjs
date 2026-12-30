@@ -239,7 +239,7 @@ describe('prompt studio host', () => {
     expect(listed.preview.system).toBe('identity for deepseek')
     expect(listed.preview.tools).toEqual([{ name: 'bash', description: 'Run a command', parameters: { type: 'object' } }])
     expect(listed.preview.context).toBe(
-      'Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\nC:\\work\n\n2026-12-25'
+      '当前运行时上下文。此快照取代之前的运行时上下文快照。\n\nC:\\work\n\n2026-12-25'
     )
     expect(listed.preview.messages.map((message) => message.name)).toEqual(['skill-catalog', 'goal'])
 
@@ -253,7 +253,7 @@ describe('prompt studio host', () => {
     const overridden = await (await inventory.fetch()).json()
     expect(overridden.preview.system).toBe('edited deepseek')
     expect(overridden.preview.context).toBe(
-      'Current runtime context. This snapshot supersedes earlier runtime-context snapshots.\n\n2026-12-25'
+      '当前运行时上下文。此快照取代之前的运行时上下文快照。\n\n2026-12-25'
     )
     // Disabling a tool description falls back to the preset text; the tool itself stays in the request.
     expect(overridden.preview.tools[0].description).toBe('Run a command')

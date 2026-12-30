@@ -1,0 +1,166 @@
+diff --git a/node_modules/@deepseek-ai/dsh-command-compact/README.zh.md b/node_modules/@deepseek-ai/dsh-command-compact/README.zh.md
+index 1746805..791ed9d 100644
+--- a/node_modules/@deepseek-ai/dsh-command-compact/README.zh.md
++++ b/node_modules/@deepseek-ai/dsh-command-compact/README.zh.md
+@@ -109,7 +109,7 @@ kind: "package-reference"
+ - [压缩基础后端](../compaction-basic/README.zh.md)——自动与按需压缩的随附后端。
+ - [命令包](../../interaction/commands/README.zh.md)——聊天命令背后的注册表与分发约定。
+ - [压缩子系统参考](../../../docs/subsystems/compaction.zh.md)——压缩词汇、结果与服务行为。
+-- [排队手动压缩 参考](../compaction/README.zh.md)——按需压缩如何与运行中的轮次串行化。
++- [排队手动压缩参考](../compaction/README.zh.md)——按需压缩如何与运行中的轮次串行化。
+ 
+ -----
+ 
+diff --git a/node_modules/@deepseek-ai/dsh-command-compact/lib/index.js b/node_modules/@deepseek-ai/dsh-command-compact/lib/index.js
+index 70c15cd..873f030 100644
+--- a/node_modules/@deepseek-ai/dsh-command-compact/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-command-compact/lib/index.js
+@@ -7,7 +7,7 @@ import { ManualCompactionError } from "@deepseek-ai/dsh-compaction";
+ */
+ const name = "command-compact";
+ const inject = ["commands", "compaction"];
+-const USAGE = "Usage: /compact (no arguments)";
++const USAGE = "用法：/compact（无参数）";
+ /** Fail loudly if a locally closed union gains an unhandled member. */
+ /* v8 ignore start -- closed-union backstop is unreachable without violating the TypeScript contract */
+ function assertNever(value) {
+@@ -19,27 +19,27 @@ function expectedFailure(error) {
+ 	switch (error.code) {
+ 		case "busy": return {
+ 			kind: "error",
+-			text: "Compaction is unavailable because this process has an active compaction, or the agent is not idle."
++			text: "无法压缩：此进程已有正在进行的压缩，或智能体不处于空闲状态。"
+ 		};
+ 		case "cancelled": return {
+ 			kind: "error",
+-			text: "Compaction cancelled."
++			text: "压缩已取消。"
+ 		};
+ 		case "changed": return {
+ 			kind: "error",
+-			text: "The history selected for compaction changed before it could be replaced. The attempt is recorded in the session log."
++			text: "被选中用于压缩的历史在替换前发生了变化。此次尝试已记录到会话日志。"
+ 		};
+ 		case "summary": return {
+ 			kind: "error",
+-			text: "Compaction could not produce a useful summary. The attempt is recorded in the session log."
++			text: "压缩无法生成有用的摘要。此次尝试已记录到会话日志。"
+ 		};
+ 		case "commit": return {
+ 			kind: "error",
+-			text: "Compaction did not finish cleanly; some session history may have changed. Inspect the current session state before retrying."
++			text: "压缩未顺利完成；部分会话历史可能已变化。重试前请检查当前会话状态。"
+ 		};
+ 		case "persistence": return {
+ 			kind: "error",
+-			text: "Compaction finished, but the session could not be saved."
++			text: "压缩已完成，但无法保存会话。"
+ 		};
+ 		/* v8 ignore next 2 -- ManualCompactionErrorCode is closed and every member is handled above */
+ 		default: return assertNever(error.code);
+@@ -55,17 +55,17 @@ async function executeCompact(ctx, invocation) {
+ 		const result = await ctx.compaction.compactNow(invocation.agent, invocation.signal, invocation.commandId);
+ 		if (result === null) return {
+ 			kind: "success",
+-			text: "No compactable history yet."
++			text: "尚无可以压缩的历史。"
+ 		};
+ 		return {
+ 			kind: "success",
+-			text: `Compacted ${result.shadowedSeqs.length} history items (~${result.shadowedTokenCount} tokens).`,
++			text: `已压缩 ${result.shadowedSeqs.length} 条历史记录（约 ${result.shadowedTokenCount} 个 token）。`,
+ 			sourceEventSeq: result.summarySeq
+ 		};
+ 	} catch (error) {
+ 		if (invocation.signal.aborted) return {
+ 			kind: "error",
+-			text: "Compaction cancelled."
++			text: "压缩已取消。"
+ 		};
+ 		if (error instanceof ManualCompactionError) return expectedFailure(error);
+ 		throw error;
+@@ -93,7 +93,7 @@ function apply(ctx) {
+ 		yield ctx.commands.register({
+ 			definitionId: brandString("@deepseek-ai/dsh-command-compact"),
+ 			name: "compact",
+-			description: "Compact older conversation history",
++			description: "压缩较早的会话历史",
+ 			handler
+ 		});
+ 	}, "command-compact lifecycle");
+diff --git a/node_modules/@deepseek-ai/dsh-command-compact/src/index.ts b/node_modules/@deepseek-ai/dsh-command-compact/src/index.ts
+index 1b3aa10..dabdc1d 100644
+--- a/node_modules/@deepseek-ai/dsh-command-compact/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-command-compact/src/index.ts
+@@ -12,7 +12,7 @@ import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands
+ export const name = 'command-compact'
+ export const inject = ['commands', 'compaction']
+ 
+-const USAGE = 'Usage: /compact (no arguments)'
++const USAGE = '用法：/compact（无参数）'
+ 
+ /** Fail loudly if a locally closed union gains an unhandled member. */
+ /* v8 ignore start -- closed-union backstop is unreachable without violating the TypeScript contract */
+@@ -27,29 +27,29 @@ function expectedFailure(error: ManualCompactionError): CommandResult {
+     case 'busy':
+       return {
+         kind: 'error',
+-        text: 'Compaction is unavailable because this process has an active compaction, or the agent is not idle.',
++        text: '无法压缩：此进程已有正在进行的压缩，或智能体不处于空闲状态。',
+       }
+     case 'cancelled':
+-      return { kind: 'error', text: 'Compaction cancelled.' }
++      return { kind: 'error', text: '压缩已取消。' }
+     case 'changed':
+       return {
+         kind: 'error',
+-        text: 'The history selected for compaction changed before it could be replaced. The attempt is recorded in the session log.',
++        text: '被选中用于压缩的历史在替换前发生了变化。此次尝试已记录到会话日志。',
+       }
+     case 'summary':
+       return {
+         kind: 'error',
+-        text: 'Compaction could not produce a useful summary. The attempt is recorded in the session log.',
++        text: '压缩无法生成有用的摘要。此次尝试已记录到会话日志。',
+       }
+     case 'commit':
+       return {
+         kind: 'error',
+-        text: 'Compaction did not finish cleanly; some session history may have changed. Inspect the current session state before retrying.',
++        text: '压缩未顺利完成；部分会话历史可能已变化。重试前请检查当前会话状态。',
+       }
+     case 'persistence':
+       return {
+         kind: 'error',
+-        text: 'Compaction finished, but the session could not be saved.',
++        text: '压缩已完成，但无法保存会话。',
+       }
+     /* v8 ignore next 2 -- ManualCompactionErrorCode is closed and every member is handled above */
+     default: return assertNever(error.code)
+@@ -66,14 +66,14 @@ async function executeCompact(
+   }
+   try {
+     const result = await ctx.compaction.compactNow(invocation.agent, invocation.signal, invocation.commandId)
+-    if (result === null) return { kind: 'success', text: 'No compactable history yet.' }
++    if (result === null) return { kind: 'success', text: '尚无可以压缩的历史。' }
+     return {
+       kind: 'success',
+-      text: `Compacted ${result.shadowedSeqs.length} history items (~${result.shadowedTokenCount} tokens).`,
++      text: `已压缩 ${result.shadowedSeqs.length} 条历史记录（约 ${result.shadowedTokenCount} 个 token）。`,
+       sourceEventSeq: result.summarySeq,
+     }
+   } catch (error: unknown) {
+-    if (invocation.signal.aborted) return { kind: 'error', text: 'Compaction cancelled.' }
++    if (invocation.signal.aborted) return { kind: 'error', text: '压缩已取消。' }
+     if (error instanceof ManualCompactionError) return expectedFailure(error)
+     throw error
+   }
+@@ -102,7 +102,7 @@ export function apply(ctx: Context): void {
+     yield ctx.commands.register({
+       definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-compact'),
+       name: 'compact',
+-      description: 'Compact older conversation history',
++      description: '压缩较早的会话历史',
+       handler,
+     })
+   }, 'command-compact lifecycle')

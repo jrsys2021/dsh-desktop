@@ -1,0 +1,333 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-todo/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-todo/lib/index.js
+index 1aec2af..5b8c101 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-todo/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-todo/lib/index.js
+@@ -14,12 +14,12 @@ const DEFAULT_MAX_REMINDER_CHARS = 16 * 1024;
+ const REMINDER_SOURCE_NAME = "todo-reminder";
+ const REMINDER_PREFIX = [
+ 	"<system-reminder>",
+-	"An open task list has remained unchanged while the work continued. Reconcile it with actual progress before proceeding when the list is still useful. Invoke `todo_write` with `todos` set to the entire replacement array: move finished work to `completed` as soon as it finishes, mark work currently underway `in_progress`, and leave later work `pending`. Rebuild the array when its items no longer match the task. If tracking adds no value, clear the recorded list with `todos: []`. Keep this maintenance note out of the response to the user.",
++	"工作继续推进时，未完成的任务列表一直未更新。如果该列表仍然有用，请在继续前将其与实际进度核对一致。调用 `todo_write`，将 `todos` 设为完整的替换数组：工作完成后立即移到 `completed`，把正在进行的工作标记为 `in_progress`，后续工作保持 `pending`。当列表项与任务不再匹配时重建数组。如果跟踪已无价值，请用 `todos: []` 清除已记录的列表。不要在给用户的回复中提及这条维护提示。",
+ 	"",
+-	"Current todo list:"
++	"当前待办列表:"
+ ].join("\n");
+ const REMINDER_SUFFIX = "</system-reminder>";
+-const TRUNCATION_NOTICE = "[todo items outside this excerpt omitted; rebuild or clear the list instead of guessing their contents]";
++const TRUNCATION_NOTICE = "[此摘录之外的待办项已省略；请重建或清空列表，不要猜测其内容]";
+ /** Minimum character cap required to retain fixed guidance and truncation marker. */
+ const MIN_REMINDER_CHARS = [
+ 	REMINDER_PREFIX,
+@@ -163,10 +163,10 @@ const Config = z.object({
+ 		maxReminderChars: z.number().step(1).min(MIN_REMINDER_CHARS).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_REMINDER_CHARS)
+ 	}).default({})
+ });
+-const DESCRIPTION_HEAD = "Record and update a task list to plan multi-step work and show progress; skip it for trivial single-step tasks. Add one todo per concrete step before you start. ";
+-const DESCRIPTION_PARALLEL = "While work remains, keep the todos being worked on `in_progress`, several only when work runs in parallel. ";
+-const DESCRIPTION_SINGLE = "While work remains, keep exactly one todo `in_progress`. ";
+-const DESCRIPTION_TAIL = "Mark each todo `completed` as soon as it is done.";
++const DESCRIPTION_HEAD = "记录并更新任务列表，用于规划多步骤工作并展示进度；简单的一步任务可跳过。在开始前为每个具体步骤添加一项待办。";
++const DESCRIPTION_PARALLEL = "只要还有未完成的工作，就把正在进行的待办保持为 `in_progress`，仅在多项工作并行推进时可同时标记多个。 ";
++const DESCRIPTION_SINGLE = "只要还有未完成的工作，就保持恰好一项待办为 `in_progress`。 ";
++const DESCRIPTION_TAIL = "每项待办完成后立即标记为 `completed`。";
+ /**
+ * The model-facing description for one activation. The active-status clause is the only part that
+ * varies, because it is the only instruction the parallel policy changes.
+@@ -193,8 +193,8 @@ function toTodoList(raw, allowParallel) {
+ 	let active = 0;
+ 	for (const [index, item] of raw.entries()) {
+ 		const content = item.content.trim();
+-		if (content.length === 0) throw new ToolArgsError([`todos[${index}].content must be a non-empty string`]);
+-		if (seen.has(content)) throw new ToolArgsError([`todos[${index}].content duplicates ${JSON.stringify(content)}`]);
++		if (content.length === 0) throw new ToolArgsError([`todos[${index}].content 必须为非空字符串`]);
++		if (seen.has(content)) throw new ToolArgsError([`todos[${index}].content 与 ${JSON.stringify(content)} 重复`]);
+ 		seen.add(content);
+ 		if (item.status === "in_progress") active++;
+ 		todos.push({
+@@ -202,7 +202,7 @@ function toTodoList(raw, allowParallel) {
+ 			status: item.status
+ 		});
+ 	}
+-	if (!allowParallel && active > 1) throw new ToolArgsError([`at most one task may be in_progress (got ${active})`]);
++	if (!allowParallel && active > 1) throw new ToolArgsError([`最多只能有一个任务处于 in_progress 状态（当前为 ${active}）`]);
+ 	return todos;
+ }
+ /** Wire payload schema of the `todos` projection (whole list or pre-first-write null). */
+@@ -239,7 +239,7 @@ async function apply(ctx, config) {
+ 		parameters: { todos: {
+ 			type: "array",
+ 			required: true,
+-			description: "The COMPLETE task list, replacing any previous list.",
++			description: "完整的任务列表，会替换之前的任何列表。",
+ 			items: {
+ 				type: "object",
+ 				additionalProperties: false,
+@@ -247,13 +247,13 @@ async function apply(ctx, config) {
+ 					content: {
+ 						type: "string",
+ 						required: true,
+-						description: "What the task is — a short imperative line."
++						description: "任务内容——一句简短的祈使句。"
+ 					},
+ 					status: {
+ 						type: "string",
+ 						required: true,
+ 						enum: [...STATUSES],
+-						description: "pending (not started) | in_progress (now) | completed (done)."
++						description: "pending（未开始）| in_progress（进行中）| completed（已完成）。"
+ 					}
+ 				}
+ 			}
+@@ -305,12 +305,12 @@ async function apply(ctx, config) {
+ 			},
+ 			render: (_args, value) => [{
+ 				type: "text",
+-				text: `Updated todo list: ${value.counts.pending} pending, ${value.counts.inProgress} in progress, ${value.counts.completed} completed.`
++				text: `已更新待办列表：${value.counts.pending} 项待处理，${value.counts.inProgress} 项进行中，${value.counts.completed} 项已完成。`
+ 			}]
+ 		},
+ 		execute(args, exec) {
+ 			const todos = toTodoList(args.todos, allowParallel);
+-			if (!exec.agent) throw new ToolContextUnavailableError("todo_write requires an owning agent session");
++			if (!exec.agent) throw new ToolContextUnavailableError("todo_write 需要归属的 agent 会话");
+ 			exec.agent.session.append("todo/write", { todos });
+ 			const count = (status) => todos.filter((t) => t.status === status).length;
+ 			return Promise.resolve({
+@@ -327,7 +327,7 @@ async function apply(ctx, config) {
+ 		},
+ 		presentCall: (args) => ({
+ 			card: "generic",
+-			title: "Update todo list",
++			title: "更新待办列表",
+ 			kind: "other",
+ 			rawInput: args.todos
+ 		})
+diff --git a/node_modules/@deepseek-ai/dsh-tool-todo/lib/types/index.js b/node_modules/@deepseek-ai/dsh-tool-todo/lib/types/index.js
+index 09995b3..796472f 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-todo/lib/types/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-todo/lib/types/index.js
+@@ -29,11 +29,11 @@ export const Config = z.object({
+             .default(DEFAULT_MAX_REMINDER_CHARS),
+     }).default({}),
+ });
+-const DESCRIPTION_HEAD = 'Record and update a task list to plan multi-step work and show progress; skip it for trivial '
+-    + 'single-step tasks. Add one todo per concrete step before you start. ';
+-const DESCRIPTION_PARALLEL = 'While work remains, keep the todos being worked on `in_progress`, several only when work runs in parallel. ';
+-const DESCRIPTION_SINGLE = 'While work remains, keep exactly one todo `in_progress`. ';
+-const DESCRIPTION_TAIL = 'Mark each todo `completed` as soon as it is done.';
++const DESCRIPTION_HEAD = '记录并更新任务列表，用于规划多步骤工作并展示进度；'
++    + '简单的一步任务可跳过。在开始前为每个具体步骤添加一项待办。';
++const DESCRIPTION_PARALLEL = '只要还有未完成的工作，就把正在进行的待办保持为 `in_progress`，仅在多项工作并行推进时可同时标记多个。 ';
++const DESCRIPTION_SINGLE = '只要还有未完成的工作，就保持恰好一项待办为 `in_progress`。 ';
++const DESCRIPTION_TAIL = '每项待办完成后立即标记为 `completed`。';
+ /**
+  * The model-facing description for one activation. The active-status clause is the only part that
+  * varies, because it is the only instruction the parallel policy changes.
+@@ -118,17 +118,17 @@ export async function apply(ctx, config) {
+             todos: {
+                 type: 'array',
+                 required: true,
+-                description: 'The COMPLETE task list, replacing any previous list.',
++                description: '完整的任务列表，会替换之前的任何列表。',
+                 items: {
+                     type: 'object',
+                     additionalProperties: false,
+                     properties: {
+-                        content: { type: 'string', required: true, description: 'What the task is — a short imperative line.' },
++                        content: { type: 'string', required: true, description: '任务内容——一句简短的祈使句。' },
+                         status: {
+                             type: 'string',
+                             required: true,
+                             enum: [...STATUSES],
+-                            description: 'pending (not started) | in_progress (now) | completed (done).',
++                            description: 'pending（未开始）| in_progress（进行中）| completed（已完成）。',
+                         },
+                     },
+                 },
+@@ -165,7 +165,7 @@ export async function apply(ctx, config) {
+             },
+             render: (_args, value) => [{
+                     type: 'text',
+-                    text: `Updated todo list: ${value.counts.pending} pending, ${value.counts.inProgress} in progress, ${value.counts.completed} completed.`,
++                    text: `已更新待办列表：${value.counts.pending} 项待处理，${value.counts.inProgress} 项进行中，${value.counts.completed} 项已完成。`,
+                 }],
+         },
+         execute(args, exec) {
+@@ -186,7 +186,7 @@ export async function apply(ctx, config) {
+                 },
+             });
+         },
+-        presentCall: args => ({ card: 'generic', title: 'Update todo list', kind: 'other', rawInput: args.todos }),
++        presentCall: args => ({ card: 'generic', title: '更新待办列表', kind: 'other', rawInput: args.todos }),
+     }));
+     const reminder = config.reminder;
+     if (reminder.enabled) {
+diff --git a/node_modules/@deepseek-ai/dsh-tool-todo/lib/types/reminder.js b/node_modules/@deepseek-ai/dsh-tool-todo/lib/types/reminder.js
+index a4da422..fea89da 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-todo/lib/types/reminder.js
++++ b/node_modules/@deepseek-ai/dsh-tool-todo/lib/types/reminder.js
+@@ -11,22 +11,22 @@ export const DEFAULT_REMINDER_INTERVAL_STEPS = 64;
+ /** Default maximum character length for one complete model-visible reminder. */
+ export const DEFAULT_MAX_REMINDER_CHARS = 16 * 1024;
+ const REMINDER_SOURCE_NAME = 'todo-reminder';
+-const REMINDER_GUIDANCE = 'An open task list has remained unchanged while the work continued. Reconcile it with actual '
+-    + 'progress before proceeding when the list is still useful. Invoke `'
++const REMINDER_GUIDANCE = '工作继续推进时，未完成的任务列表一直未更新。如果该列表仍然有用，请在继续前将其与实际 '
++    + '进度核对一致。调用 `'
+     + TODO_WRITE_TOOL_NAME
+-    + '` with `todos` set '
+-    + 'to the entire replacement array: move finished work to `completed` as soon as it finishes, '
+-    + 'mark work currently underway `in_progress`, and leave later work `pending`. Rebuild the array '
+-    + 'when its items no longer match the task. If tracking adds no value, clear the recorded list '
+-    + 'with `todos: []`. Keep this maintenance note out of the response to the user.';
++    + '`，将 `todos` 设为 '
++    + '完整的替换数组：工作完成后立即移到 `completed`，'
++    + '把正在进行的工作标记为 `in_progress`，后续工作保持 `pending`。当列表项与任务不再匹配时重建数组。'
++    + '如果跟踪已无价值，请用 `todos: []` 清除已记录的列表。'
++    + '不要在给用户的回复中提及这条维护提示。';
+ const REMINDER_PREFIX = [
+     '<system-reminder>',
+     REMINDER_GUIDANCE,
+     '',
+-    'Current todo list:',
++    '当前待办列表:',
+ ].join('\n');
+ const REMINDER_SUFFIX = '</system-reminder>';
+-const TRUNCATION_NOTICE = '[todo items outside this excerpt omitted; rebuild or clear the list instead of guessing their contents]';
++const TRUNCATION_NOTICE = '[此摘录之外的待办项已省略；请重建或清空列表，不要猜测其内容]';
+ /** Minimum character cap required to retain fixed guidance and truncation marker. */
+ export const MIN_REMINDER_CHARS = [
+     REMINDER_PREFIX,
+diff --git a/node_modules/@deepseek-ai/dsh-tool-todo/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-todo/src/index.ts
+index c7fc6ad..336c18d 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-todo/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-todo/src/index.ts
+@@ -83,16 +83,16 @@ export const Config: z<Config> = z.object({
+ })
+ 
+ const DESCRIPTION_HEAD =
+-  'Record and update a task list to plan multi-step work and show progress; skip it for trivial '
+-  + 'single-step tasks. Add one todo per concrete step before you start. '
++  '记录并更新任务列表，用于规划多步骤工作并展示进度；'
++  + '简单的一步任务可跳过。在开始前为每个具体步骤添加一项待办。'
+ 
+ const DESCRIPTION_PARALLEL =
+-  'While work remains, keep the todos being worked on `in_progress`, several only when work runs in parallel. '
++  '只要还有未完成的工作，就把正在进行的待办保持为 `in_progress`，仅在多项工作并行推进时可同时标记多个。'
+ 
+ const DESCRIPTION_SINGLE =
+-  'While work remains, keep exactly one todo `in_progress`. '
++  '只要还有未完成的工作，就保持恰好一项待办为 `in_progress`。'
+ 
+-const DESCRIPTION_TAIL = 'Mark each todo `completed` as soon as it is done.'
++const DESCRIPTION_TAIL = '每项待办完成后立即标记为 `completed`。'
+ 
+ /**
+  * The model-facing description for one activation. The active-status clause is the only part that
+@@ -124,17 +124,17 @@ function toTodoList(raw: { content: string; status: string }[], allowParallel: b
+   for (const [index, item] of raw.entries()) {
+     const content = item.content.trim()
+     if (content.length === 0) {
+-      throw new ToolArgsError([`todos[${index}].content must be a non-empty string`])
++      throw new ToolArgsError([`todos[${index}].content 必须为非空字符串`])
+     }
+     if (seen.has(content)) {
+-      throw new ToolArgsError([`todos[${index}].content duplicates ${JSON.stringify(content)}`])
++      throw new ToolArgsError([`todos[${index}].content 与 ${JSON.stringify(content)} 重复`])
+     }
+     seen.add(content)
+     if (item.status === 'in_progress') active++
+     todos.push({ content, status: item.status as TodoItem['status'] })
+   }
+   if (!allowParallel && active > 1) {
+-    throw new ToolArgsError([`at most one task may be in_progress (got ${active})`])
++    throw new ToolArgsError([`最多只能有一个任务处于 in_progress 状态（当前为 ${active}）`])
+   }
+   return todos
+ }
+@@ -178,17 +178,17 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+       todos: {
+         type: 'array',
+         required: true,
+-        description: 'The COMPLETE task list, replacing any previous list.',
++        description: '完整的任务列表，会替换之前的任何列表。',
+         items: {
+           type: 'object',
+           additionalProperties: false,
+           properties: {
+-            content: { type: 'string', required: true, description: 'What the task is — a short imperative line.' },
++            content: { type: 'string', required: true, description: '任务内容——一句简短的祈使句。' },
+             status: {
+               type: 'string',
+               required: true,
+               enum: [...STATUSES],
+-              description: 'pending (not started) | in_progress (now) | completed (done).',
++              description: 'pending（未开始）| in_progress（进行中）| completed（已完成）。',
+             },
+           },
+         },
+@@ -225,7 +225,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+       },
+       render: (_args, value) => [{
+         type: 'text',
+-        text: `Updated todo list: ${value.counts.pending} pending, ${value.counts.inProgress} in progress, ${value.counts.completed} completed.`,
++        text: `已更新待办列表：${value.counts.pending} 项待处理，${value.counts.inProgress} 项进行中，${value.counts.completed} 项已完成。`,
+       }],
+     },
+     execute(args, exec) {
+@@ -233,7 +233,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+       if (!exec.agent) {
+         // The list is per-agent-session state; a non-agent caller (no owning
+         // session) has nowhere to write it. Reject rather than silently no-op.
+-        throw new ToolContextUnavailableError('todo_write requires an owning agent session')
++        throw new ToolContextUnavailableError('todo_write 需要归属的 agent 会话')
+       }
+       exec.agent.session.append('todo/write', { todos })
+       const count = (status: TodoItem['status']): number => todos.filter(t => t.status === status).length
+@@ -246,7 +246,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+         },
+       })
+     },
+-    presentCall: args => ({ card: 'generic', title: 'Update todo list', kind: 'other', rawInput: args.todos }),
++    presentCall: args => ({ card: 'generic', title: '更新待办列表', kind: 'other', rawInput: args.todos }),
+   }))
+ 
+   const reminder = config.reminder as Required<ReminderConfig>
+diff --git a/node_modules/@deepseek-ai/dsh-tool-todo/src/reminder.ts b/node_modules/@deepseek-ai/dsh-tool-todo/src/reminder.ts
+index 2624440..0592699 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-todo/src/reminder.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-todo/src/reminder.ts
+@@ -20,24 +20,24 @@ export const DEFAULT_MAX_REMINDER_CHARS = 16 * 1024
+ const REMINDER_SOURCE_NAME = 'todo-reminder'
+ 
+ const REMINDER_GUIDANCE =
+-  'An open task list has remained unchanged while the work continued. Reconcile it with actual '
+-  + 'progress before proceeding when the list is still useful. Invoke `'
++  '工作继续推进时，未完成的任务列表一直未更新。如果该列表仍然有用，请在继续前将其与实际 '
++  + '进度核对一致。调用 `'
+   + TODO_WRITE_TOOL_NAME
+-  + '` with `todos` set '
+-  + 'to the entire replacement array: move finished work to `completed` as soon as it finishes, '
+-  + 'mark work currently underway `in_progress`, and leave later work `pending`. Rebuild the array '
+-  + 'when its items no longer match the task. If tracking adds no value, clear the recorded list '
+-  + 'with `todos: []`. Keep this maintenance note out of the response to the user.'
++  + '`，将 `todos` 设为 '
++  + '完整的替换数组：工作完成后立即移到 `completed`，'
++  + '把正在进行的工作标记为 `in_progress`，后续工作保持 `pending`。当列表项与任务不再匹配时重建数组。'
++  + '如果跟踪已无价值，请用 `todos: []` 清除已记录的列表。'
++  + '不要在给用户的回复中提及这条维护提示。'
+ 
+ const REMINDER_PREFIX = [
+   '<system-reminder>',
+   REMINDER_GUIDANCE,
+   '',
+-  'Current todo list:',
++  '当前待办列表:',
+ ].join('\n')
+ const REMINDER_SUFFIX = '</system-reminder>'
+ const TRUNCATION_NOTICE =
+-  '[todo items outside this excerpt omitted; rebuild or clear the list instead of guessing their contents]'
++  '[此摘录之外的待办项已省略；请重建或清空列表，不要猜测其内容]'
+ 
+ /** Minimum character cap required to retain fixed guidance and truncation marker. */
+ export const MIN_REMINDER_CHARS = [

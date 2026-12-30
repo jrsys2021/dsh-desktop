@@ -1,0 +1,308 @@
+diff --git a/node_modules/@deepseek-ai/dsh-command-goal/lib/index.js b/node_modules/@deepseek-ai/dsh-command-goal/lib/index.js
+index ea920f1..8a213cb 100644
+--- a/node_modules/@deepseek-ai/dsh-command-goal/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-command-goal/lib/index.js
+@@ -8,7 +8,7 @@ import { createUserMessage } from "@deepseek-ai/dsh-llm";
+ */
+ const name = "command-goal";
+ const inject = ["commands", "goals"];
+-const USAGE = "Usage: /goal [<objective>|clear|edit <objective>|pause|resume]";
++const USAGE = "用法：/goal [<目标>|clear|edit <目标>|pause|resume]";
+ /** Fail loudly if a locally closed union gains an unhandled member. */
+ /* v8 ignore start -- closed-union backstop is unreachable without violating the TypeScript contract */
+ function assertNever(value, label) {
+@@ -36,10 +36,10 @@ function parseGoalCommand(rawInput) {
+ /** Human label for one durable goal phase. */
+ function phaseLabel(phase) {
+ 	switch (phase) {
+-		case "active": return "active";
+-		case "paused": return "paused";
+-		case "blocked": return "blocked";
+-		case "complete": return "complete";
++		case "active": return "进行中";
++		case "paused": return "已暂停";
++		case "blocked": return "已阻塞";
++		case "complete": return "已完成";
+ 		/* v8 ignore next 2 -- GoalPhase is closed and every member is handled above */
+ 		default: return assertNever(phase, "goal phase");
+ 	}
+@@ -60,18 +60,18 @@ function renderGoal(title, goal) {
+ 	const reason = goal.phase === "blocked" ? goal.blockedReason : void 0;
+ 	/* v8 ignore next -- durable replay guarantees every blocked goal carries its validated reason */
+ 	if (goal.phase === "blocked" && reason === void 0) throw new TypeError("blocked goal is missing its reason");
+-	const blocker = reason === void 0 ? [] : [`Blocker: ${reason.code}: ${reason.message}`];
++	const blocker = reason === void 0 ? [] : [`阻碍：${reason.code}：${reason.message}`];
+ 	return {
+ 		kind: "success",
+ 		text: [
+ 			title,
+-			`Status: ${phaseLabel(goal.phase)}`,
++			`状态：${phaseLabel(goal.phase)}`,
+ 			...blocker,
+-			`Objective: ${goal.objective}`,
+-			`Rounds: ${goal.roundsStarted}/${goal.maxGoalRounds}`,
+-			`Activation: ${goal.activation}`,
++			`目标：${goal.objective}`,
++			`轮次：${goal.roundsStarted}/${goal.maxGoalRounds}`,
++			`激活状态：${goal.activation}`,
+ 			"",
+-			`Commands: ${commandHint(goal)}`
++			`可用命令：${commandHint(goal)}`
+ 		].join("\n")
+ 	};
+ }
+@@ -86,7 +86,7 @@ function goalRef(goal) {
+ function missingGoal(action) {
+ 	return {
+ 		kind: "error",
+-		text: `No goal is currently set; /goal ${action} requires one. ${USAGE}`
++		text: `当前未设置目标；/goal ${action} 需要先设置目标。${USAGE}`
+ 	};
+ }
+ /**
+@@ -100,7 +100,7 @@ function submitObjectiveAttachments(invocation) {
+ 	invocation.agent.followup(createUserMessage({
+ 		content: [...invocation.attachments, {
+ 			type: "text",
+-			text: "Reference attachments for the goal objective."
++			text: "目标的参考附件。"
+ 		}],
+ 		source: { kind: "user" }
+ 	}));
+@@ -110,54 +110,54 @@ function executeGoalCommand(ctx, invocation) {
+ 	const command = parseGoalCommand(invocation.rawInput);
+ 	if (invocation.attachments.length > 0 && command.kind !== "create" && command.kind !== "edit") return {
+ 		kind: "error",
+-		text: "Attachments only accompany a goal objective: /goal <objective> or /goal edit <objective>."
++		text: "附件只能随目标一起提交：/goal <目标> 或 /goal edit <目标>。"
+ 	};
+ 	try {
+ 		const current = ctx.goals.get(invocation.agent);
+ 		switch (command.kind) {
+ 			case "show": return current === void 0 ? {
+ 				kind: "success",
+-				text: `No goal is currently set.\n${USAGE}`
+-			} : renderGoal("Goal", current);
++				text: `当前未设置目标。\n${USAGE}`
++			} : renderGoal("目标", current);
+ 			case "invalid-edit": return {
+ 				kind: "error",
+-				text: `Goal editing requires a replacement objective.\n${USAGE}`
++				text: `编辑目标需要提供替换目标。\n${USAGE}`
+ 			};
+ 			case "create": {
+ 				if (current !== void 0 && current.phase !== "complete") return {
+ 					kind: "error",
+-					text: `A goal is already ${phaseLabel(current.phase)}. Use /goal edit <objective> to change it or /goal clear before replacing it.`
++					text: `目标已处于${phaseLabel(current.phase)}状态。请使用 /goal edit <目标> 修改它，或先 /goal clear 再替换。`
+ 				};
+ 				const created = ctx.goals.create(invocation.agent, { objective: command.objective });
+ 				submitObjectiveAttachments(invocation);
+-				return renderGoal("Goal created", created);
++				return renderGoal("目标已创建", created);
+ 			}
+ 			case "edit": {
+ 				if (current === void 0) return missingGoal("edit");
+ 				if (current.phase === "complete") {
+ 					const replaced = ctx.goals.create(invocation.agent, { objective: command.objective });
+ 					submitObjectiveAttachments(invocation);
+-					return renderGoal("Goal created", replaced);
++					return renderGoal("目标已创建", replaced);
+ 				}
+ 				const edited = ctx.goals.edit(invocation.agent, goalRef(current), { objective: command.objective });
+ 				submitObjectiveAttachments(invocation);
+-				return renderGoal("Goal updated", edited);
++				return renderGoal("目标已更新", edited);
+ 			}
+ 			case "pause":
+ 				if (current === void 0) return missingGoal("pause");
+-				return renderGoal("Goal paused", ctx.goals.pause(invocation.agent, goalRef(current)));
++				return renderGoal("目标已暂停", ctx.goals.pause(invocation.agent, goalRef(current)));
+ 			case "resume":
+ 				if (current === void 0) return missingGoal("resume");
+-				return renderGoal("Goal resumed", ctx.goals.resume(invocation.agent, goalRef(current)));
++				return renderGoal("目标已恢复", ctx.goals.resume(invocation.agent, goalRef(current)));
+ 			case "clear":
+ 				if (current === void 0) return {
+ 					kind: "success",
+-					text: "No goal to clear."
++					text: "没有可清除的目标。"
+ 				};
+ 				ctx.goals.clear(invocation.agent, goalRef(current));
+ 				return {
+ 					kind: "success",
+-					text: "Goal cleared."
++					text: "目标已清除。"
+ 				};
+ 			/* v8 ignore next 2 -- GoalCommand is closed and every member is handled above */
+ 			default: return assertNever(command, "goal command");
+@@ -165,7 +165,7 @@ function executeGoalCommand(ctx, invocation) {
+ 	} catch (error) {
+ 		if (error instanceof GoalError && error.code !== "GOAL_STATE_CORRUPT") return {
+ 			kind: "error",
+-			text: "The goal command is not valid for the current state. Run /goal to view available commands."
++			text: "当前状态下无法执行该目标命令。运行 /goal 查看可用命令。"
+ 		};
+ 		throw error;
+ 	}
+@@ -175,7 +175,7 @@ function apply(ctx) {
+ 	ctx.commands.register({
+ 		definitionId: brandString("@deepseek-ai/dsh-command-goal"),
+ 		name: "goal",
+-		description: "Set or view the goal for a long-running task",
++		description: "为长时任务设置或查看目标",
+ 		input: {
+ 			hint: "[<objective>|clear|edit <objective>|pause|resume]",
+ 			attachments: true
+diff --git a/node_modules/@deepseek-ai/dsh-command-goal/src/index.ts b/node_modules/@deepseek-ai/dsh-command-goal/src/index.ts
+index e4b332c..becb8bb 100644
+--- a/node_modules/@deepseek-ai/dsh-command-goal/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-command-goal/src/index.ts
+@@ -14,7 +14,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
+ export const name = 'command-goal'
+ export const inject = ['commands', 'goals']
+ 
+-const USAGE = 'Usage: /goal [<objective>|clear|edit <objective>|pause|resume]'
++const USAGE = '用法：/goal [<目标>|clear|edit <目标>|pause|resume]'
+ 
+ type GoalCommand =
+   | { readonly kind: 'show' }
+@@ -48,10 +48,10 @@ function parseGoalCommand(rawInput: string): GoalCommand {
+ /** Human label for one durable goal phase. */
+ function phaseLabel(phase: GoalPhase): string {
+   switch (phase) {
+-    case 'active': return 'active'
+-    case 'paused': return 'paused'
+-    case 'blocked': return 'blocked'
+-    case 'complete': return 'complete'
++    case 'active': return '进行中'
++    case 'paused': return '已暂停'
++    case 'blocked': return '已阻塞'
++    case 'complete': return '已完成'
+     /* v8 ignore next 2 -- GoalPhase is closed and every member is handled above */
+     default: return assertNever(phase, 'goal phase')
+   }
+@@ -80,18 +80,18 @@ function renderGoal(title: string, goal: GoalView): CommandResult {
+   const reason = goal.phase === 'blocked' ? goal.blockedReason : undefined
+   /* v8 ignore next -- durable replay guarantees every blocked goal carries its validated reason */
+   if (goal.phase === 'blocked' && reason === undefined) throw new TypeError('blocked goal is missing its reason')
+-  const blocker = reason === undefined ? [] : [`Blocker: ${reason.code}: ${reason.message}`]
++  const blocker = reason === undefined ? [] : [`阻碍：${reason.code}：${reason.message}`]
+   return {
+     kind: 'success',
+     text: [
+       title,
+-      `Status: ${phaseLabel(goal.phase)}`,
++      `状态：${phaseLabel(goal.phase)}`,
+       ...blocker,
+-      `Objective: ${goal.objective}`,
+-      `Rounds: ${goal.roundsStarted}/${goal.maxGoalRounds}`,
+-      `Activation: ${goal.activation}`,
++      `目标：${goal.objective}`,
++      `轮次：${goal.roundsStarted}/${goal.maxGoalRounds}`,
++      `激活状态：${goal.activation}`,
+       '',
+-      `Commands: ${commandHint(goal)}`,
++      `可用命令：${commandHint(goal)}`,
+     ].join('\n'),
+   }
+ }
+@@ -105,7 +105,7 @@ function goalRef(goal: GoalView): GoalRef {
+ function missingGoal(action: string): CommandResult {
+   return {
+     kind: 'error',
+-    text: `No goal is currently set; /goal ${action} requires one. ${USAGE}`,
++    text: `当前未设置目标；/goal ${action} 需要先设置目标。${USAGE}`,
+   }
+ }
+ 
+@@ -118,7 +118,7 @@ function missingGoal(action: string): CommandResult {
+ function submitObjectiveAttachments(invocation: CommandInvocation): void {
+   if (invocation.attachments.length === 0) return
+   invocation.agent.followup(createUserMessage({
+-    content: [...invocation.attachments, { type: 'text', text: 'Reference attachments for the goal objective.' }],
++    content: [...invocation.attachments, { type: 'text', text: '目标的参考附件。' }],
+     source: { kind: 'user' },
+   }))
+ }
+@@ -129,7 +129,7 @@ function executeGoalCommand(ctx: Context, invocation: CommandInvocation): Comman
+   if (invocation.attachments.length > 0 && command.kind !== 'create' && command.kind !== 'edit') {
+     return {
+       kind: 'error',
+-      text: 'Attachments only accompany a goal objective: /goal <objective> or /goal edit <objective>.',
++      text: '附件只能随目标一起提交：/goal <目标> 或 /goal edit <目标>。',
+     }
+   }
+   try {
+@@ -137,42 +137,42 @@ function executeGoalCommand(ctx: Context, invocation: CommandInvocation): Comman
+     switch (command.kind) {
+       case 'show':
+         return current === undefined
+-          ? { kind: 'success', text: `No goal is currently set.\n${USAGE}` }
+-          : renderGoal('Goal', current)
++          ? { kind: 'success', text: `当前未设置目标。\n${USAGE}` }
++          : renderGoal('目标', current)
+       case 'invalid-edit':
+-        return { kind: 'error', text: `Goal editing requires a replacement objective.\n${USAGE}` }
++        return { kind: 'error', text: `编辑目标需要提供替换目标。\n${USAGE}` }
+       case 'create': {
+         if (current !== undefined && current.phase !== 'complete') {
+           return {
+             kind: 'error',
+-            text: `A goal is already ${phaseLabel(current.phase)}. Use /goal edit <objective> to change it or /goal clear before replacing it.`,
++            text: `目标已处于${phaseLabel(current.phase)}状态。请使用 /goal edit <目标> 修改它，或先 /goal clear 再替换。`,
+           }
+         }
+         const created = ctx.goals.create(invocation.agent, { objective: command.objective })
+         submitObjectiveAttachments(invocation)
+-        return renderGoal('Goal created', created)
++        return renderGoal('目标已创建', created)
+       }
+       case 'edit': {
+         if (current === undefined) return missingGoal('edit')
+         if (current.phase === 'complete') {
+           const replaced = ctx.goals.create(invocation.agent, { objective: command.objective })
+           submitObjectiveAttachments(invocation)
+-          return renderGoal('Goal created', replaced)
++          return renderGoal('目标已创建', replaced)
+         }
+         const edited = ctx.goals.edit(invocation.agent, goalRef(current), { objective: command.objective })
+         submitObjectiveAttachments(invocation)
+-        return renderGoal('Goal updated', edited)
++        return renderGoal('目标已更新', edited)
+       }
+       case 'pause':
+         if (current === undefined) return missingGoal('pause')
+-        return renderGoal('Goal paused', ctx.goals.pause(invocation.agent, goalRef(current)))
++        return renderGoal('目标已暂停', ctx.goals.pause(invocation.agent, goalRef(current)))
+       case 'resume':
+         if (current === undefined) return missingGoal('resume')
+-        return renderGoal('Goal resumed', ctx.goals.resume(invocation.agent, goalRef(current)))
++        return renderGoal('目标已恢复', ctx.goals.resume(invocation.agent, goalRef(current)))
+       case 'clear':
+-        if (current === undefined) return { kind: 'success', text: 'No goal to clear.' }
++        if (current === undefined) return { kind: 'success', text: '没有可清除的目标。' }
+         ctx.goals.clear(invocation.agent, goalRef(current))
+-        return { kind: 'success', text: 'Goal cleared.' }
++        return { kind: 'success', text: '目标已清除。' }
+       /* v8 ignore next 2 -- GoalCommand is closed and every member is handled above */
+       default: return assertNever(command, 'goal command')
+     }
+@@ -181,7 +181,7 @@ function executeGoalCommand(ctx: Context, invocation: CommandInvocation): Comman
+     if (error instanceof GoalError && error.code !== 'GOAL_STATE_CORRUPT') {
+       return {
+         kind: 'error',
+-        text: 'The goal command is not valid for the current state. Run /goal to view available commands.',
++        text: '当前状态下无法执行该目标命令。运行 /goal 查看可用命令。',
+       }
+     }
+     throw error
+@@ -193,7 +193,7 @@ export function apply(ctx: Context): void {
+   ctx.commands.register({
+     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal'),
+     name: 'goal',
+-    description: 'Set or view the goal for a long-running task',
++    description: '为长时任务设置或查看目标',
+     input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
+     handler: invocation => executeGoalCommand(ctx, invocation),
+   })

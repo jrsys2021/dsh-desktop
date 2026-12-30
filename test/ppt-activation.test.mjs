@@ -164,7 +164,7 @@ describe('PPT instructions follow the session composer button', () => {
     expect(isModelInvocable(loaded)).toBe(false)
     expect(isUserInvocable(loaded)).toBe(true)
     const call = agent => skillTool.execute({ name: 'office-pptx' }, { agent, signal: new AbortController().signal })
-    await expect(call(template)).rejects.toThrow('not available for model invocation')
+    await expect(call(template)).rejects.toThrow('不可供模型调用')
     await expect(call(ordinary)).resolves.toMatchObject({ name: 'office-pptx' })
     expect(isModelInvocable(await f.ctx.skills.get('office-pptx', { scope: ordinary }))).toBe(true)
     expect(isModelInvocable(await f.ctx.skills.get('office-pptx'))).toBe(true)

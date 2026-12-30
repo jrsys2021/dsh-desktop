@@ -158,7 +158,7 @@ describe('MCP entry startup deadline through the real Profile loader', () => {
     const result = await runProfile({ mode: 'notify-error', strict: true, startupTimeoutMs: 4000 })
     expect(result.status, result.stderr).toBe(1)
     expect(result.stdout).not.toContain('PROFILE_READY:')
-    expect(result.stderr).toContain('more than once')
+    expect(result.stderr).toContain('多次列出工具')
   }, 15_000)
 
   it('preserves strict startup registration failure from a queued notification', async () => {

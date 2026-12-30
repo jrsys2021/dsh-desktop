@@ -1,0 +1,361 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-agent-team/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-agent-team/lib/index.js
+index 554b842..42f4de6 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-agent-team/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-agent-team/lib/index.js
+@@ -24,13 +24,13 @@ const REMOVED_CONFIG_KEYS = [
+ 	"forkProvider"
+ ];
+ /** Model-facing collaboration guidance shared by Lead and teammates. */
+-const TEAM_POLICY = `Agent Teams is available in this session.
++const TEAM_POLICY = `此会话可使用 Agent Teams。
+ 
+-The Team Lead and all teammates share the same working directory and filesystem. Edits are immediately visible to every member. Split write work into disjoint scopes, record expected write scopes on shared tasks, and use task dependencies when work must be ordered. Write-scope overlap is advisory, not a lock.
++Team Lead 和所有队友共享相同的工作目录和文件系统。编辑会立即对所有成员可见。请将写入工作拆分为互不重叠的范围，在共享任务上记录预期写入范围，并在必须按顺序执行时使用任务依赖。写入范围重叠只是提示，不是锁。
+ 
+-Use the names returned by subagent, subagent_fork, or list_agents as owner when assigning or filtering shared tasks. The root can reassign tasks to itself or any continuable descendant; other agents claim ready tasks themselves. Shared-task workflow is list, get, claim with the current revision, perform the work, then complete. Task readiness never starts an owner. The root agent must wait for required teammates before giving the final answer.
++分配或筛选共享任务时，请使用 subagent、subagent_fork 或 list_agents 返回的名称作为 owner。根智能体可以将任务重新分配给自己或任何可继续的后代；其他智能体自行认领已就绪的任务。共享任务流程为：list、get、使用当前 revision 执行 claim、完成工作，然后 complete。任务就绪状态绝不会启动所有者。根智能体在给出最终答复前必须等待所需队友。
+ 
+-Task changes do not end wait_agent calls, add inbox messages, or start idle agents. Use send_message when another agent needs to act on a task.`;
++任务变更不会结束 wait_agent 调用、添加收件箱消息或启动空闲智能体。当其他智能体需要根据任务采取行动时，请使用 send_message。`;
+ /** One shared task, matching the public `TeamTaskView`. */
+ const TASK_VIEW_SCHEMA = {
+ 	type: "object",
+@@ -121,7 +121,7 @@ const TEAM_TOOL_NAMES = [
+ ];
+ /** Recover the caller of a Team tool; only an Agent-less direct batch lacks one. */
+ function callingAgent(agent, toolName) {
+-	if (agent === void 0) throw new ToolContextUnavailableError(`${toolName} requires a calling Agent`);
++	if (agent === void 0) throw new ToolContextUnavailableError(`${toolName} 需要调用方 Agent`);
+ 	return agent;
+ }
+ /**
+@@ -134,7 +134,7 @@ function callingAgent(agent, toolName) {
+ * @param config - the empty plugin configuration; removed keys fail at load.
+ */
+ function apply(ctx, config = {}) {
+-	for (const key of REMOVED_CONFIG_KEYS) if (Object.hasOwn(config, key)) throw new Error(`tool-agent-team: ${key} is no longer supported; create teammates with a subagent tool`);
++	for (const key of REMOVED_CONFIG_KEYS) if (Object.hasOwn(config, key)) throw new Error(`tool-agent-team: ${key}；请使用 subagent 工具创建队友`);
+ 	const withOwnerName = ({ ownerId, ownerName, ...task }) => ownerId === void 0 ? task : {
+ 		...task,
+ 		owner: ownerName ?? ownerId
+@@ -168,34 +168,34 @@ function apply(ctx, config = {}) {
+ 	ctx.on("agent/disposed", syncAll);
+ 	ctx.systemPrompt.section({
+ 		name: "team:policy",
+-		retirement: "The shared task board is no longer available. Its instructions no longer apply.",
++		retirement: "共享任务板已不可用，其说明不再适用。",
+ 		order: ctx.systemPrompt.getSectionOrder("TEAM_POLICY"),
+ 		text: ({ agent }) => enabled(agent) ? TEAM_POLICY : ""
+ 	});
+ 	ctx.effect(() => tools.register(defineTool({
+ 		name: "team_task_create",
+ 		host: "independent",
+-		description: "Create one unowned pending task on the shared Team task board.",
++		description: "在共享 Team 任务板上创建一个无所有者的待处理任务。",
+ 		parameters: {
+ 			subject: {
+ 				type: "string",
+ 				required: true,
+-				description: "Concise task title."
++				description: "简洁的任务标题。"
+ 			},
+ 			description: {
+ 				type: "string",
+ 				required: true,
+-				description: "Complete task details and acceptance criteria."
++				description: "完整的任务详情与验收标准。"
+ 			},
+ 			blocked_by: {
+ 				type: "array",
+ 				items: { type: "string" },
+-				description: "Task ids that must complete first."
++				description: "必须先完成的任务 id。"
+ 			},
+ 			write_scopes: {
+ 				type: "array",
+ 				items: { type: "string" },
+-				description: "Advisory file or directory prefixes relative to the workspace root; no absolute paths or \"..\" segments. Omit or pass [] if no workspace files will be modified."
++				description: "相对于工作区根目录的建议性文件或目录前缀；不能使用绝对路径或 \"..\" 段。如果不修改任何工作区文件，请省略或传入 []。"
+ 			}
+ 		},
+ 		output: jsonOutput(TASK_VIEW_SCHEMA),
+@@ -212,7 +212,7 @@ function apply(ctx, config = {}) {
+ 	ctx.effect(() => tools.register(defineTool({
+ 		name: "team_task_list",
+ 		host: "independent",
+-		description: "List shared tasks, including readiness, owner, revision, blockers, and write-scope warnings.",
++		description: "列出共享任务，包括就绪状态、所有者、revision、阻塞项和写入范围警告。",
+ 		parameters: {
+ 			status: {
+ 				type: "string",
+@@ -221,27 +221,27 @@ function apply(ctx, config = {}) {
+ 					"in_progress",
+ 					"completed"
+ 				],
+-				description: "Optional exact status filter."
++				description: "可选：精确状态筛选。"
+ 			},
+ 			owner: {
+ 				type: "string",
+-				description: "Optional owner agent name filter; cannot be combined with unowned."
++				description: "可选：所有者 agent 名称筛选；不能与 unowned 同时使用。"
+ 			},
+ 			unowned: {
+ 				type: "boolean",
+-				description: "Filter tasks by whether they have no owner; cannot be combined with owner."
++				description: "按任务是否无所有者进行筛选；不能与 owner 同时使用。"
+ 			},
+ 			ready: {
+ 				type: "boolean",
+-				description: "Optional readiness filter."
++				description: "可选：就绪状态筛选。"
+ 			},
+ 			cursor: {
+ 				type: "integer",
+-				description: "Zero-based result offset. Defaults to 0."
++				description: "从 0 开始的结果偏移量。默认 0。"
+ 			},
+ 			limit: {
+ 				type: "integer",
+-				description: "Number of rows, 1 through 100. Defaults to 50."
++				description: "返回行数，1 到 100。默认 50。"
+ 			}
+ 		},
+ 		output: jsonOutput(TASK_LIST_VALUE_SCHEMA),
+@@ -249,10 +249,10 @@ function apply(ctx, config = {}) {
+ 		async execute(args, exec) {
+ 			const cursor = args.cursor ?? 0;
+ 			const limit = args.limit ?? 50;
+-			if (!Number.isSafeInteger(cursor) || cursor < 0) throw new ToolArgsError(["cursor must be a non-negative safe integer"]);
+-			if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new ToolArgsError(["limit must be an integer from 1 through 100"]);
++			if (!Number.isSafeInteger(cursor) || cursor < 0) throw new ToolArgsError(["cursor 必须是非负安全整数"]);
++			if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new ToolArgsError(["limit 必须是 1 到 100 的整数"]);
+ 			const caller = callingAgent(exec.agent, "team_task_list");
+-			if (args.owner !== void 0 && args.unowned !== void 0) throw new ToolArgsError(["owner and unowned filters cannot be combined"]);
++			if (args.owner !== void 0 && args.unowned !== void 0) throw new ToolArgsError(["owner 和 unowned 筛选不能同时使用"]);
+ 			const owner = args.owner === void 0 ? void 0 : await ctx.subagents.resolveName(caller, args.owner, exec.signal);
+ 			const filtered = ctx.agentTeams.listTasks(caller).filter((task) => (args.status === void 0 || task.status === args.status) && (owner === void 0 || task.ownerId === owner) && (args.unowned === void 0 || task.ownerId === void 0 === args.unowned) && (args.ready === void 0 || task.ready === args.ready));
+ 			return {
+@@ -264,11 +264,11 @@ function apply(ctx, config = {}) {
+ 	ctx.effect(() => tools.register(defineTool({
+ 		name: "team_task_get",
+ 		host: "independent",
+-		description: "Read the complete latest value of one shared task before changing or executing it.",
++		description: "在更改或执行共享任务前，读取该任务完整的最新值。",
+ 		parameters: { task_id: {
+ 			type: "string",
+ 			required: true,
+-			description: "Shared task id."
++			description: "共享任务 id。"
+ 		} },
+ 		output: jsonOutput(TASK_VIEW_SCHEMA),
+ 		isConcurrencySafe: () => true,
+@@ -281,17 +281,17 @@ function apply(ctx, config = {}) {
+ 	ctx.effect(() => tools.register(defineTool({
+ 		name: "team_task_update",
+ 		host: "independent",
+-		description: "Compare-and-set a shared task action using the latest revision from team_task_get or team_task_list.",
++		description: "使用 team_task_get 或 team_task_list 的最新 revision，对共享任务操作执行比较并设置。",
+ 		parameters: {
+ 			task_id: {
+ 				type: "string",
+ 				required: true,
+-				description: "Shared task id."
++				description: "共享任务 id。"
+ 			},
+ 			expected_revision: {
+ 				type: "integer",
+ 				required: true,
+-				description: "Current task revision used as the CAS precondition."
++				description: "用作 CAS 前置条件的当前任务 revision。"
+ 			},
+ 			action: {
+ 				type: "string",
+@@ -306,29 +306,29 @@ function apply(ctx, config = {}) {
+ 					"reassign",
+ 					"delete"
+ 				],
+-				description: "Task transition to apply."
++				description: "要应用的任务状态转换。"
+ 			},
+ 			subject: {
+ 				type: "string",
+-				description: "Replacement title for edit."
++				description: "edit 操作的替换标题。"
+ 			},
+ 			description: {
+ 				type: "string",
+-				description: "Replacement details for edit."
++				description: "edit 操作的替换详情。"
+ 			},
+ 			blocked_by: {
+ 				type: "array",
+ 				items: { type: "string" },
+-				description: "Complete blocker list for set_dependencies."
++				description: "set_dependencies 操作的完整阻塞项列表。"
+ 			},
+ 			write_scopes: {
+ 				type: "array",
+ 				items: { type: "string" },
+-				description: "Replacement workspace-relative write scopes for edit. Omit to keep current scopes; [] clears them."
++				description: "edit 操作的替换写入范围，相对于工作区。省略则保留当前范围；[] 会清除范围。"
+ 			},
+ 			owner: {
+ 				type: "string",
+-				description: "Agent name of the root or any continuable descendant for root-only reassign; omit to unassign."
++				description: "仅根智能体可用的 reassign 操作：根智能体或任何可继续后代的 agent 名称；省略则取消分配。"
+ 			}
+ 		},
+ 		output: jsonOutput(TASK_VIEW_SCHEMA),
+diff --git a/node_modules/@deepseek-ai/dsh-tool-agent-team/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-agent-team/src/index.ts
+index 644303c..c18ffcf 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-agent-team/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-agent-team/src/index.ts
+@@ -25,13 +25,13 @@ export const Config: z<Config> = z.object({})
+ const REMOVED_CONFIG_KEYS = ['interrupt', 'freshProvider', 'forkProvider'] as const
+ 
+ /** Model-facing collaboration guidance shared by Lead and teammates. */
+-const TEAM_POLICY = `Agent Teams is available in this session.
++const TEAM_POLICY = `此会话可使用 Agent Teams。
+ 
+-The Team Lead and all teammates share the same working directory and filesystem. Edits are immediately visible to every member. Split write work into disjoint scopes, record expected write scopes on shared tasks, and use task dependencies when work must be ordered. Write-scope overlap is advisory, not a lock.
++Team Lead 和所有队友共享相同的工作目录和文件系统。编辑会立即对所有成员可见。请将写入工作拆分为互不重叠的范围，在共享任务上记录预期写入范围，并在必须按顺序执行时使用任务依赖。写入范围重叠只是提示，不是锁。
+ 
+-Use the names returned by subagent, subagent_fork, or list_agents as owner when assigning or filtering shared tasks. The root can reassign tasks to itself or any continuable descendant; other agents claim ready tasks themselves. Shared-task workflow is list, get, claim with the current revision, perform the work, then complete. Task readiness never starts an owner. The root agent must wait for required teammates before giving the final answer.
++分配或筛选共享任务时，请使用 subagent、subagent_fork 或 list_agents 返回的名称作为 owner。根智能体可以将任务重新分配给自己或任何可继续的后代；其他智能体自行认领已就绪的任务。共享任务流程为：list、get、使用当前 revision 执行 claim、完成工作，然后 complete。任务就绪状态绝不会启动所有者。根智能体在给出最终答复前必须等待所需队友。
+ 
+-Task changes do not end wait_agent calls, add inbox messages, or start idle agents. Use send_message when another agent needs to act on a task.`
++任务变更不会结束 wait_agent 调用、添加收件箱消息或启动空闲智能体。当其他智能体需要根据任务采取行动时，请使用 send_message。`
+ 
+ /** One shared task, matching the public `TeamTaskView`. */
+ const TASK_VIEW_SCHEMA = {
+@@ -85,7 +85,7 @@ const TEAM_TOOL_NAMES: readonly string[] = ['team_task_create', 'team_task_list'
+ 
+ /** Recover the caller of a Team tool; only an Agent-less direct batch lacks one. */
+ function callingAgent(agent: Agent | undefined, toolName: string): Agent {
+-  if (agent === undefined) throw new ToolContextUnavailableError(`${toolName} requires a calling Agent`)
++  if (agent === undefined) throw new ToolContextUnavailableError(`${toolName} 需要调用方 Agent`)
+   return agent
+ }
+ 
+@@ -101,7 +101,7 @@ function callingAgent(agent: Agent | undefined, toolName: string): Agent {
+ export function apply(ctx: Context, config: Config = {}): void {
+   for (const key of REMOVED_CONFIG_KEYS) {
+     if (Object.hasOwn(config, key)) {
+-      throw new Error(`tool-agent-team: ${key} is no longer supported; create teammates with a subagent tool`)
++      throw new Error(`tool-agent-team: 不再支持 ${key}；请使用 subagent 工具创建队友`)
+     }
+   }
+   const withOwnerName = ({ ownerId, ownerName, ...task }: TeamTaskView): NamedTaskView =>
+@@ -129,22 +129,22 @@ export function apply(ctx: Context, config: Config = {}): void {
+   ctx.on('agent/disposed', syncAll)
+   ctx.systemPrompt.section({
+     name: 'team:policy',
+-    retirement: 'The shared task board is no longer available. Its instructions no longer apply.',
++    retirement: '共享任务板已不可用，其说明不再适用。',
+     order: ctx.systemPrompt.getSectionOrder('TEAM_POLICY'),
+     text: ({ agent }) => enabled(agent) ? TEAM_POLICY : '',
+   })
+   ctx.effect(() => tools.register(defineTool({
+     name: 'team_task_create',
+     host: 'independent',
+-    description: 'Create one unowned pending task on the shared Team task board.',
++    description: '在共享 Team 任务板上创建一个无所有者的待处理任务。',
+     parameters: {
+-      subject: { type: 'string', required: true, description: 'Concise task title.' },
+-      description: { type: 'string', required: true, description: 'Complete task details and acceptance criteria.' },
+-      blocked_by: { type: 'array', items: { type: 'string' }, description: 'Task ids that must complete first.' },
++      subject: { type: 'string', required: true, description: '简洁的任务标题。' },
++      description: { type: 'string', required: true, description: '完整的任务详情与验收标准。' },
++      blocked_by: { type: 'array', items: { type: 'string' }, description: '必须先完成的任务 id。' },
+       write_scopes: {
+         type: 'array',
+         items: { type: 'string' },
+-        description: 'Advisory file or directory prefixes relative to the workspace root; no absolute paths or ".." segments. Omit or pass [] if no workspace files will be modified.',
++        description: '相对于工作区根目录的建议性文件或目录前缀；不能使用绝对路径或 ".." 段。如果不修改任何工作区文件，请省略或传入 []。',
+       },
+     },
+     output: jsonOutput(TASK_VIEW_SCHEMA),
+@@ -163,18 +163,18 @@ export function apply(ctx: Context, config: Config = {}): void {
+   ctx.effect(() => tools.register(defineTool({
+     name: 'team_task_list',
+     host: 'independent',
+-    description: 'List shared tasks, including readiness, owner, revision, blockers, and write-scope warnings.',
++    description: '列出共享任务，包括就绪状态、所有者、revision、阻塞项和写入范围警告。',
+     parameters: {
+       status: {
+         type: 'string',
+         enum: ['pending', 'in_progress', 'completed'],
+-        description: 'Optional exact status filter.',
++        description: '可选：精确状态筛选。',
+       },
+-      owner: { type: 'string', description: 'Optional owner agent name filter; cannot be combined with unowned.' },
+-      unowned: { type: 'boolean', description: 'Filter tasks by whether they have no owner; cannot be combined with owner.' },
+-      ready: { type: 'boolean', description: 'Optional readiness filter.' },
+-      cursor: { type: 'integer', description: 'Zero-based result offset. Defaults to 0.' },
+-      limit: { type: 'integer', description: 'Number of rows, 1 through 100. Defaults to 50.' },
++      owner: { type: 'string', description: '可选：所有者 agent 名称筛选；不能与 unowned 同时使用。' },
++      unowned: { type: 'boolean', description: '按任务是否无所有者进行筛选；不能与 owner 同时使用。' },
++      ready: { type: 'boolean', description: '可选：就绪状态筛选。' },
++      cursor: { type: 'integer', description: '从 0 开始的结果偏移量。默认 0。' },
++      limit: { type: 'integer', description: '返回行数，1 到 100。默认 50。' },
+     },
+     output: jsonOutput(TASK_LIST_VALUE_SCHEMA),
+     // Board reads project the Team Lead journal without appending to it.
+@@ -182,10 +182,10 @@ export function apply(ctx: Context, config: Config = {}): void {
+     async execute(args, exec) {
+       const cursor = args.cursor ?? 0
+       const limit = args.limit ?? 50
+-      if (!Number.isSafeInteger(cursor) || cursor < 0) throw new ToolArgsError(['cursor must be a non-negative safe integer'])
+-      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new ToolArgsError(['limit must be an integer from 1 through 100'])
++      if (!Number.isSafeInteger(cursor) || cursor < 0) throw new ToolArgsError(['cursor 必须是非负安全整数'])
++      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new ToolArgsError(['limit 必须是 1 到 100 的整数'])
+       const caller = callingAgent(exec.agent, 'team_task_list')
+-      if (args.owner !== undefined && args.unowned !== undefined) throw new ToolArgsError(['owner and unowned filters cannot be combined'])
++      if (args.owner !== undefined && args.unowned !== undefined) throw new ToolArgsError(['owner 和 unowned 筛选不能同时使用'])
+       const owner = args.owner === undefined
+         ? undefined
+         : await ctx.subagents.resolveName(caller, args.owner, exec.signal)
+@@ -205,9 +205,9 @@ export function apply(ctx: Context, config: Config = {}): void {
+   ctx.effect(() => tools.register(defineTool({
+     name: 'team_task_get',
+     host: 'independent',
+-    description: 'Read the complete latest value of one shared task before changing or executing it.',
++    description: '在更改或执行共享任务前，读取该任务完整的最新值。',
+     parameters: {
+-      task_id: { type: 'string', required: true, description: 'Shared task id.' },
++      task_id: { type: 'string', required: true, description: '共享任务 id。' },
+     },
+     output: jsonOutput(TASK_VIEW_SCHEMA),
+     // Board reads project the Team Lead journal without appending to it.
+@@ -222,21 +222,21 @@ export function apply(ctx: Context, config: Config = {}): void {
+   ctx.effect(() => tools.register(defineTool({
+     name: 'team_task_update',
+     host: 'independent',
+-    description: 'Compare-and-set a shared task action using the latest revision from team_task_get or team_task_list.',
++    description: '使用 team_task_get 或 team_task_list 的最新 revision，对共享任务操作执行比较并设置。',
+     parameters: {
+-      task_id: { type: 'string', required: true, description: 'Shared task id.' },
+-      expected_revision: { type: 'integer', required: true, description: 'Current task revision used as the CAS precondition.' },
++      task_id: { type: 'string', required: true, description: '共享任务 id。' },
++      expected_revision: { type: 'integer', required: true, description: '用作 CAS 前置条件的当前任务 revision。' },
+       action: {
+         type: 'string',
+         required: true,
+         enum: ['claim', 'release', 'edit', 'set_dependencies', 'complete', 'reopen', 'reassign', 'delete'],
+-        description: 'Task transition to apply.',
++        description: '要应用的任务状态转换。',
+       },
+-      subject: { type: 'string', description: 'Replacement title for edit.' },
+-      description: { type: 'string', description: 'Replacement details for edit.' },
+-      blocked_by: { type: 'array', items: { type: 'string' }, description: 'Complete blocker list for set_dependencies.' },
+-      write_scopes: { type: 'array', items: { type: 'string' }, description: 'Replacement workspace-relative write scopes for edit. Omit to keep current scopes; [] clears them.' },
+-      owner: { type: 'string', description: 'Agent name of the root or any continuable descendant for root-only reassign; omit to unassign.' },
++      subject: { type: 'string', description: 'edit 操作的替换标题。' },
++      description: { type: 'string', description: 'edit 操作的替换详情。' },
++      blocked_by: { type: 'array', items: { type: 'string' }, description: 'set_dependencies 操作的完整阻塞项列表。' },
++      write_scopes: { type: 'array', items: { type: 'string' }, description: 'edit 操作的替换写入范围，相对于工作区。省略则保留当前范围；[] 会清除范围。' },
++      owner: { type: 'string', description: '仅根智能体可用的 reassign 操作：根智能体或任何可继续后代的 agent 名称；省略则取消分配。' },
+     },
+     output: jsonOutput(TASK_VIEW_SCHEMA),
+     async execute(args, exec) {

@@ -1,0 +1,730 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-document/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-document/lib/index.js
+index d4b9732..57d5e80 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-document/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-document/lib/index.js
+@@ -71,7 +71,7 @@ function checkParameterNames(tool, args, declared) {
+ 	for (const key of Object.keys(args)) {
+ 		if (declared[tool].includes(key)) continue;
+ 		const owners = Object.keys(declared).filter((other) => declared[other].includes(key));
+-		throw new ToolArgsError([owners.length === 0 ? `${tool} does not accept ${key}` : `${key} applies only to ${owners.join(" or ")}`]);
++		throw new ToolArgsError([owners.length === 0 ? `${tool} 不接受 ${key}` : `${key} 仅适用于 ${owners.join(" 或 ")}`]);
+ 	}
+ }
+ /**
+@@ -94,10 +94,10 @@ function extensionOf(path) {
+ function inputFamily(operation, path) {
+ 	const family = FAMILIES[extensionOf(path)];
+ 	if (operation === "recalculate") {
+-		if (family !== "spreadsheet") throw new ToolArgsError([`cannot recalculate "${path}": recalculate accepts xls, xlsx, or ods workbooks`]);
++		if (family !== "spreadsheet") throw new ToolArgsError([`无法重算 "${path}"：recalculate 只接受 xls、xlsx 或 ods 工作簿`]);
+ 		return family;
+ 	}
+-	if (family === void 0 || family === "pdf" && operation === "convert") throw new ToolArgsError([`cannot ${operation} "${path}": ${operation} accepts ${operation === "render" ? "doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp, or pdf" : "doc, docx, odt, xls, xlsx, ods, ppt, pptx, or odp"} files`]);
++	if (family === void 0 || family === "pdf" && operation === "convert") throw new ToolArgsError([`无法${operation} "${path}"：${operation} 只接受 ${operation === "render" ? "doc、docx、odt、xls、xlsx、ods、ppt、pptx、odp 或 pdf" : "doc、docx、odt、xls、xlsx、ods、ppt、pptx 或 odp"} 文件`]);
+ 	return family;
+ }
+ /**
+@@ -108,14 +108,14 @@ function inputFamily(operation, path) {
+ */
+ function checkRenderArguments(args, family) {
+ 	if (args.pages !== void 0) {
+-		if (family === "spreadsheet") throw new ToolArgsError(["pages does not apply to spreadsheets; select sheet and range instead"]);
+-		if (args.pages.length === 0 || args.pages.some((page) => !Number.isSafeInteger(page) || page < 1) || new Set(args.pages).size !== args.pages.length) throw new ToolArgsError(["pages must list distinct one-based page numbers"]);
++		if (family === "spreadsheet") throw new ToolArgsError(["pages 不适用于电子表格；请改用 sheet 和 range"]);
++		if (args.pages.length === 0 || args.pages.some((page) => !Number.isSafeInteger(page) || page < 1) || new Set(args.pages).size !== args.pages.length) throw new ToolArgsError(["pages 必须列出不重复的、从 1 开始的页码"]);
+ 	}
+-	if (family !== "spreadsheet" && args.sheet !== void 0) throw new ToolArgsError(["sheet applies only to spreadsheets"]);
+-	if (args.range !== void 0 && args.sheet === void 0) throw new ToolArgsError(["range requires sheet"]);
+-	if (args.sheet !== void 0 && args.sheet.trim() === "") throw new ToolArgsError(["sheet must be an exact worksheet name"]);
+-	if (args.dpi !== void 0 && (!Number.isSafeInteger(args.dpi) || args.dpi < 24 || args.dpi > 600)) throw new ToolArgsError(["dpi must be an integer from 24 to 600"]);
+-	if (args.renderer === "poppler" && family !== "pdf") throw new ToolArgsError(["renderer poppler renders only pdf; omit renderer or choose libreoffice"]);
++	if (family !== "spreadsheet" && args.sheet !== void 0) throw new ToolArgsError(["sheet 仅适用于电子表格"]);
++	if (args.range !== void 0 && args.sheet === void 0) throw new ToolArgsError(["range 需要同时提供 sheet"]);
++	if (args.sheet !== void 0 && args.sheet.trim() === "") throw new ToolArgsError(["sheet 必须是准确的工作表名称"]);
++	if (args.dpi !== void 0 && (!Number.isSafeInteger(args.dpi) || args.dpi < 24 || args.dpi > 600)) throw new ToolArgsError(["dpi 必须是 24 到 600 的整数"]);
++	if (args.renderer === "poppler" && family !== "pdf") throw new ToolArgsError(["renderer 为 poppler 时仅渲染 pdf；请省略 renderer 或选择 libreoffice"]);
+ }
+ /**
+ * Check conversion formats and worksheet selection against the input family.
+@@ -125,9 +125,9 @@ function checkRenderArguments(args, family) {
+ */
+ function checkConversionArguments(args, family) {
+ 	const accepted = CONVERSION_OUTPUTS[family];
+-	if (!accepted.includes(args.format)) throw new ToolArgsError([`cannot convert "${args.input}" to ${args.format}: this file converts to ${accepted.join(", ")}`]);
+-	if (args.sheet !== void 0 && args.format !== "csv") throw new ToolArgsError(["sheet applies only to CSV conversion"]);
+-	if (args.sheet !== void 0 && args.sheet.trim() === "") throw new ToolArgsError(["sheet must be an exact worksheet name"]);
++	if (!accepted.includes(args.format)) throw new ToolArgsError([`无法将 "${args.input}" 转换为 ${args.format}：此文件可转换为 ${accepted.join("、")}`]);
++	if (args.sheet !== void 0 && args.format !== "csv") throw new ToolArgsError(["sheet 仅适用于 CSV 转换"]);
++	if (args.sheet !== void 0 && args.sheet.trim() === "") throw new ToolArgsError(["sheet 必须是准确的工作表名称"]);
+ }
+ //#endregion
+ //#region lib/types/content.js
+@@ -136,12 +136,12 @@ function checkConversionArguments(args, family) {
+ * @module @deepseek-ai/dsh-tool-document/content
+ */
+ function fontsLine(missingFonts) {
+-	return missingFonts.length === 0 ? "" : `\nFonts not installed and substituted: ${missingFonts.join(", ")}.`;
++	return missingFonts.length === 0 ? "" : `\n未安装并被替换的字体：${missingFonts.join("、")}。`;
+ }
+ function location(image) {
+-	if (image.page !== void 0) return `Page ${image.page}`;
+-	if (image.sheet === void 0) return "Image";
+-	return image.range === void 0 ? `Sheet "${image.sheet}"` : `Sheet "${image.sheet}" ${image.range}`;
++	if (image.page !== void 0) return `第 ${image.page} 页`;
++	if (image.sheet === void 0) return "图片";
++	return image.range === void 0 ? `工作表 "${image.sheet}"` : `工作表 "${image.sheet}" ${image.range}`;
+ }
+ /**
+ * Project a render into a summary, then one label and image per rendered page or area.
+@@ -152,12 +152,12 @@ function renderImagesContent(value) {
+ 	const count = value.images.length;
+ 	const blocks = [{
+ 		type: "text",
+-		text: `Rendered ${count} image${count === 1 ? "" : "s"} of ${value.path} (${value.pageCount} in the document) at ${value.dpi} DPI with ${value.renderer}.${fontsLine(value.missingFonts)}`
++		text: `已渲染 ${value.path} 的 ${count} 张图片（文档共 ${value.pageCount} 页），分辨率 ${value.dpi} DPI，渲染器 ${value.renderer}。${fontsLine(value.missingFonts)}`
+ 	}];
+ 	for (const image of value.images) {
+ 		blocks.push({
+ 			type: "text",
+-			text: `${location(image)}: ${image.width}x${image.height} px`
++			text: `${location(image)}：${image.width}x${image.height} px`
+ 		});
+ 		blocks.push({
+ 			type: "image",
+@@ -179,11 +179,11 @@ function renderImagesContent(value) {
+ * @returns one text block naming the temporary file.
+ */
+ function renderFileContent(value) {
+-	const verb = value.operation === "convert" ? "Converted" : "Recalculated";
+-	const pages = value.pageCount === void 0 ? "" : `, ${value.pageCount} page${value.pageCount === 1 ? "" : "s"}`;
++	const verb = value.operation === "convert" ? "已转换" : "已重算";
++	const pages = value.pageCount === void 0 ? "" : `，共 ${value.pageCount} 页`;
+ 	return [{
+ 		type: "text",
+-		text: `${verb} ${value.path} to ${value.format} (${value.bytes} bytes${pages}): ${value.file}\nCopy this temporary file to its destination with the shell now; it may be deleted after a retention period or to free space, and is deleted when this conversation ends.${fontsLine(value.missingFonts)}`
++		text: `${verb} ${value.path} 为 ${value.format}（${value.bytes} 字节${pages}）：${value.file}\n请立即使用 shell 将此临时文件复制到目标位置；它可能在保留期结束后或因释放空间而被删除，并在本次对话结束时删除。${fontsLine(value.missingFonts)}`
+ 	}];
+ }
+ //#endregion
+@@ -318,59 +318,59 @@ const RENDER_PARAMETERS = {
+ 	input: {
+ 		type: "string",
+ 		required: true,
+-		description: "Path to doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp, or pdf; not modified."
++		description: "doc、docx、odt、xls、xlsx、ods、ppt、pptx、odp 或 pdf 文件的路径；不会修改源文件。"
+ 	},
+ 	pages: {
+ 		type: "array",
+ 		items: { type: "integer" },
+-		description: "Distinct one-based pages or slides; omit for all. Spreadsheets use sheet and range instead."
++		description: "不重复的、从 1 开始的页码或幻灯片序号；省略则渲染全部。电子表格请改用 sheet 和 range。"
+ 	},
+ 	sheet: {
+ 		type: "string",
+-		description: "Exact worksheet name; omit to render every visible sheet."
++		description: "准确的工作表名称；省略则渲染所有可见工作表。"
+ 	},
+ 	range: {
+ 		type: "string",
+-		description: "A1 range, such as A1:H40; requires sheet. Omit for the used area."
++		description: "A1 区域，例如 A1:H40；需要同时提供 sheet。省略则使用已用区域。"
+ 	},
+ 	dpi: {
+ 		type: "integer",
+-		description: "Resolution from 24 to 600; default 144."
++		description: "分辨率，范围 24 到 600；默认 144。"
+ 	},
+ 	renderer: {
+ 		type: "string",
+ 		enum: RENDERERS,
+-		description: "Rendering backend; omit to use the first available for this file type. poppler renders pdf only."
++		description: "渲染后端；省略则使用该文件类型第一个可用的后端。poppler 仅渲染 pdf。"
+ 	}
+ };
+ const CONVERT_PARAMETERS = {
+ 	input: {
+ 		type: "string",
+ 		required: true,
+-		description: "Path to doc, docx, odt, xls, xlsx, ods, ppt, pptx, or odp; not modified."
++		description: "doc、docx、odt、xls、xlsx、ods、ppt、pptx 或 odp 文件的路径；不会修改源文件。"
+ 	},
+ 	format: {
+ 		type: "string",
+ 		required: true,
+ 		enum: OUTPUT_FORMATS,
+-		description: "Word: pdf, docx, odt, txt. Excel: pdf, xlsx, ods, csv. PowerPoint: pdf, pptx, odp."
++		description: "Word：pdf、docx、odt、txt。Excel：pdf、xlsx、ods、csv。PowerPoint：pdf、pptx、odp。"
+ 	},
+ 	sheet: {
+ 		type: "string",
+-		description: "Exact worksheet name for CSV only; required when the workbook has several sheets."
++		description: "仅用于 CSV 的准确工作表名称；工作簿包含多个工作表时必填。"
+ 	}
+ };
+ const RECALCULATE_PARAMETERS = {
+ 	input: {
+ 		type: "string",
+ 		required: true,
+-		description: "Path to an xls, xlsx, or ods workbook; not modified."
++		description: "xls、xlsx 或 ods 工作簿的路径；不会修改源文件。"
+ 	},
+ 	format: {
+ 		type: "string",
+ 		required: true,
+ 		enum: RECALCULATION_FORMATS,
+-		description: "Output workbook format."
++		description: "输出工作簿格式。"
+ 	}
+ };
+ const PARAMETER_NAMES = {
+@@ -393,12 +393,12 @@ function fileOutput(operation, formats) {
+ 				path: {
+ 					type: "string",
+ 					required: true,
+-					description: "Canonical absolute input path."
++					description: "规范的绝对输入路径。"
+ 				},
+ 				file: {
+ 					type: "string",
+ 					required: true,
+-					description: "Absolute path of the temporary output file."
++					description: "临时输出文件的绝对路径。"
+ 				},
+ 				format: {
+ 					type: "string",
+@@ -411,7 +411,7 @@ function fileOutput(operation, formats) {
+ 				},
+ 				pageCount: {
+ 					type: "integer",
+-					description: "Page count the converter reports for the output."
++					description: "转换器报告的输出页数。"
+ 				},
+ 				missingFonts: MISSING_FONTS_SCHEMA
+ 			}
+@@ -453,7 +453,7 @@ function apply(ctx, config) {
+ 	});
+ 	ctx.effect(() => tools.register(defineTool({
+ 		name: "document_render",
+-		description: "Render document pages, slides, or worksheet areas as images you can view.",
++		description: "将文档页面、幻灯片或工作表区域渲染为可查看的图片。",
+ 		parameters: RENDER_PARAMETERS,
+ 		output: {
+ 			schema: {
+@@ -468,12 +468,12 @@ function apply(ctx, config) {
+ 					path: {
+ 						type: "string",
+ 						required: true,
+-						description: "Canonical absolute input path."
++						description: "规范的绝对输入路径。"
+ 					},
+ 					pageCount: {
+ 						type: "integer",
+ 						required: true,
+-						description: "Pages or slides of a document, or visible worksheets."
++						description: "文档的页数或幻灯片数，或可见工作表数量。"
+ 					},
+ 					dpi: {
+ 						type: "integer",
+@@ -504,14 +504,14 @@ function apply(ctx, config) {
+ 		},
+ 		presentCall: (args) => ({
+ 			card: "generic",
+-			title: `Render ${args.input}`,
++			title: `渲染 ${args.input}`,
+ 			kind: "read",
+ 			locations: [{ path: args.input }]
+ 		})
+ 	})), "tool-document.document_render");
+ 	ctx.effect(() => tools.register(defineTool({
+ 		name: "document_convert",
+-		description: "Convert a document to another format. Return a temporary file to copy to its destination with the shell.",
++		description: "将文档转换为另一种格式。返回一个临时文件，可使用 shell 将其复制到目标位置。",
+ 		parameters: CONVERT_PARAMETERS,
+ 		output: fileOutput("convert", OUTPUT_FORMATS),
+ 		isConcurrencySafe: () => false,
+@@ -523,14 +523,14 @@ function apply(ctx, config) {
+ 		},
+ 		presentCall: (args) => ({
+ 			card: "generic",
+-			title: `Convert ${args.input} to ${args.format}`,
++			title: `将 ${args.input} 转换为 ${args.format}`,
+ 			kind: "other",
+ 			locations: [{ path: args.input }]
+ 		})
+ 	})), "tool-document.document_convert");
+ 	ctx.effect(() => tools.register(defineTool({
+ 		name: "document_recalculate",
+-		description: "Recalculate spreadsheet formulas. Return a temporary workbook to copy to its destination with the shell.",
++		description: "重新计算电子表格公式。返回一个临时工作簿，可使用 shell 将其复制到目标位置。",
+ 		parameters: RECALCULATE_PARAMETERS,
+ 		output: fileOutput("recalculate", RECALCULATION_FORMATS),
+ 		isConcurrencySafe: () => false,
+@@ -542,7 +542,7 @@ function apply(ctx, config) {
+ 		},
+ 		presentCall: (args) => ({
+ 			card: "generic",
+-			title: `Recalculate ${args.input}`,
++			title: `重算 ${args.input}`,
+ 			kind: "other",
+ 			locations: [{ path: args.input }]
+ 		})
+@@ -556,9 +556,9 @@ function apply(ctx, config) {
+ */
+ async function prepareInput(ctx, exec, operation, input) {
+ 	const { agent, signal } = exec;
+-	if (agent === void 0) throw new ToolContextUnavailableError(`cannot ${operation} "${input}": Office tools run only in an Agent step`);
++	if (agent === void 0) throw new ToolContextUnavailableError(`无法${operation} "${input}"：Office 工具只能在智能体步骤中运行`);
+ 	const kit = ctx.get("officeKit");
+-	if (kit === void 0) throw officeFailure(operation, input, new OfficeKitError("unavailable", "The document converter is unavailable."));
++	if (kit === void 0) throw officeFailure(operation, input, new OfficeKitError("unavailable", "文档转换器不可用。"));
+ 	const { target, info } = await readableInput(ctx, input, {
+ 		cwd: await ctx.workingDirectory.ensure(agent, signal),
+ 		signal
+@@ -579,8 +579,8 @@ async function prepareInput(ctx, exec, operation, input) {
+ async function readableInput(ctx, path, options) {
+ 	const target = await ctx.fs.resolve(path, options);
+ 	const info = await ctx.fs.stat(target, options.signal);
+-	if (info === void 0) throw new FsError(`cannot read "${target.displayPath}": not found`, "FS_NOT_FOUND");
+-	if (info.type !== "file") throw new FsError(`cannot read "${target.displayPath}": not a regular file`, "FS_NOT_REGULAR_FILE");
++	if (info === void 0) throw new FsError(`无法读取 "${target.displayPath}"：未找到`, "FS_NOT_FOUND");
++	if (info.type !== "file") throw new FsError(`无法读取 "${target.displayPath}"：不是常规文件`, "FS_NOT_REGULAR_FILE");
+ 	return {
+ 		target,
+ 		info
+@@ -589,7 +589,7 @@ async function readableInput(ctx, path, options) {
+ /** Refuse a source whose type or version differs from its authorizing stat. */
+ async function assertUnchanged(ctx, target, info, signal) {
+ 	const current = await ctx.fs.stat(target, signal);
+-	if (current?.type !== "file" || current.version !== info.version) throw new OfficeKitError("source-changed", "The source changed.");
++	if (current?.type !== "file" || current.version !== info.version) throw new OfficeKitError("source-changed", "源文件已更改。");
+ }
+ /**
+ * Confirm this call may read the source content before the Office service can answer from its cache, which skips the
+@@ -612,7 +612,7 @@ function officeSource(ctx, agent, target, info) {
+ 			await assertUnchanged(ctx, target, info, signal);
+ 			const bytes = await ctx.fs.readBytes(target, signal, maxBytes).catch((cause) => {
+ 				if (codeOf(cause) !== "FS_TOO_LARGE") throw cause;
+-				throw new OfficeKitError("input-too-large", "The source exceeds the reserved byte capacity.", { cause });
++				throw new OfficeKitError("input-too-large", "源文件超出预留的字节容量。", { cause });
+ 			});
+ 			await assertUnchanged(ctx, target, info, signal);
+ 			return {
+@@ -632,8 +632,8 @@ function codeOf(error) {
+ */
+ function officeFailure(verb, path, error, renderer) {
+ 	if (!(error instanceof OfficeKitError)) return error;
+-	const hint = error.code === "unavailable" ? renderer === "poppler" ? " Omit renderer, or choose libreoffice." : " Tell the user this operation is unavailable, or retry later if the cause may be temporary; do not substitute system soffice, npx, or another converter." : error.code === "busy" ? " Retry after other document operations finish." : error.code === "output-too-large" && verb === "render" ? " Select fewer pages, a smaller range, or a lower dpi." : "";
+-	return new OfficeToolError(`cannot ${verb} "${path}": ${error.message}${hint}`, OFFICE_KIT_FAILURE_CODES[error.code], { cause: error });
++	const hint = error.code === "unavailable" ? renderer === "poppler" ? " 请省略 renderer，或选择 libreoffice。" : " 请告知用户此操作不可用，若原因可能是暂时的，可稍后重试；不要改用系统 soffice、npx 或其他转换器。" : error.code === "busy" ? " 请等其他文档操作结束后重试。" : error.code === "output-too-large" && verb === "render" ? " 请选择更少的页面、更小的范围或更低的 dpi。" : "";
++	return new OfficeToolError(`无法${verb} "${path}"：${error.message}${hint}`, OFFICE_KIT_FAILURE_CODES[error.code], { cause: error });
+ }
+ /**
+ * Require the calling model route to declare image input. The route is the Session's latest request header
+@@ -644,14 +644,14 @@ async function assertRenderRoute(ctx, agent, signal, displayPath) {
+ 	const header = agent.session.requestHeader()?.config;
+ 	const model = header?.model ?? agent.options.model;
+ 	const provider = header?.provider ?? agent.options.provider;
+-	if (llm === void 0 || provider === void 0 || model === void 0) throw new ToolContextUnavailableError(`cannot render "${displayPath}": the current model route could not be resolved`);
++	if (llm === void 0 || provider === void 0 || model === void 0) throw new ToolContextUnavailableError(`无法渲染 "${displayPath}"：无法解析当前模型路由`);
+ 	const { inputModalities = [] } = await llm.resolveModelInfo(provider, model, signal);
+-	if (!inputModalities.includes("image")) throw new OfficeToolError(`cannot render "${displayPath}": model "${model}" does not accept images`, "MODEL_DOES_NOT_SUPPORT_IMAGES");
++	if (!inputModalities.includes("image")) throw new OfficeToolError(`无法渲染 "${displayPath}"：模型 "${model}" 不接受图片`, "MODEL_DOES_NOT_SUPPORT_IMAGES");
+ }
+ async function render(ctx, kit, config, agent, signal, args, target, source) {
+ 	const path = ctx.fs.processPath(target);
+ 	const attachments = ctx.get("attachments");
+-	if (attachments === void 0) throw new ToolContextUnavailableError(`cannot render "${target.displayPath}": no attachment service is mounted`);
++	if (attachments === void 0) throw new ToolContextUnavailableError(`无法渲染 "${target.displayPath}"：未挂载附件服务`);
+ 	await assertRenderRoute(ctx, agent, signal, target.displayPath);
+ 	const limits = attachments.imageLimits;
+ 	let result;
+@@ -672,7 +672,7 @@ async function render(ctx, kit, config, agent, signal, args, target, source) {
+ 	} catch (error) {
+ 		throw officeFailure("render", target.displayPath, error, args.renderer);
+ 	}
+-	if (result.images.find((image) => image.png.byteLength > limits.maxImageBytes) !== void 0) throw new OfficeToolError(`cannot render "${target.displayPath}": an image exceeds the ${limits.maxImageBytes}-byte image limit; select a smaller range or a lower dpi`, "OFFICE_OUTPUT_TOO_LARGE");
++	if (result.images.find((image) => image.png.byteLength > limits.maxImageBytes) !== void 0) throw new OfficeToolError(`无法渲染 "${target.displayPath}"：某张图片超过 ${limits.maxImageBytes} 字节的图片上限；请选择更小的范围或更低的 dpi`, "OFFICE_OUTPUT_TOO_LARGE");
+ 	const stem = basename(target.displayPath);
+ 	let refs;
+ 	try {
+@@ -683,7 +683,7 @@ async function render(ctx, kit, config, agent, signal, args, target, source) {
+ 		})));
+ 	} catch (error) {
+ 		if (!attachments.isAttachmentError(error)) throw error;
+-		throw new AttachmentError(`cannot render "${target.displayPath}": ${error.message}`, error.code, { cause: error });
++		throw new AttachmentError(`无法渲染 "${target.displayPath}"：${error.message}`, error.code, { cause: error });
+ 	}
+ 	return {
+ 		operation: "render",
+@@ -695,7 +695,7 @@ async function render(ctx, kit, config, agent, signal, args, target, source) {
+ 		images: result.images.map((image, index) => {
+ 			const ref = refs[index];
+ 			const { mediaType } = ref;
+-			if (mediaType === "image/gif") throw new Error(`cannot render "${target.displayPath}": the attachment service stored a rendered PNG as GIF`);
++			if (mediaType === "image/gif") throw new Error(`无法渲染 "${target.displayPath}"：附件服务将渲染的 PNG 存储为 GIF`);
+ 			return {
+ 				...image.page === void 0 ? {} : { page: image.page },
+ 				...image.sheet === void 0 ? {} : { sheet: image.sheet },
+@@ -727,7 +727,7 @@ function outputOwner(ctx, agent) {
+ }
+ async function convertFile(ctx, kit, agent, signal, operation, args, target, source) {
+ 	const { format } = args;
+-	if (ctx.fs.processPathFromHostPath(kit.outputDirectory) === void 0) throw new OfficeToolError(`cannot ${operation} "${target.displayPath}": converted files are not available when the workspace is on a remote host`, "OFFICE_UNSUPPORTED_REMOTE_WORKSPACE");
++	if (ctx.fs.processPathFromHostPath(kit.outputDirectory) === void 0) throw new OfficeToolError(`无法${operation} "${target.displayPath}"：工作区位于远程主机时无法返回转换后的文件`, "OFFICE_UNSUPPORTED_REMOTE_WORKSPACE");
+ 	const extension = extensionOf(args.input);
+ 	const stem = basename(target.displayPath).replace(/\.[^.]*$/u, "");
+ 	const output = {
+diff --git a/node_modules/@deepseek-ai/dsh-tool-document/src/content.ts b/node_modules/@deepseek-ai/dsh-tool-document/src/content.ts
+index 73032dd..5b2b83b 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-document/src/content.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-document/src/content.ts
+@@ -60,13 +60,13 @@ export interface OfficeFileValue<Operation extends 'convert' | 'recalculate' = '
+ }
+ 
+ function fontsLine(missingFonts: readonly string[]): string {
+-  return missingFonts.length === 0 ? '' : `\nFonts not installed and substituted: ${missingFonts.join(', ')}.`
++  return missingFonts.length === 0 ? '' : `\n未安装并被替换的字体：${missingFonts.join('、')}。`
+ }
+ 
+ function location(image: OfficeRenderedImage): string {
+-  if (image.page !== undefined) return `Page ${image.page}`
+-  if (image.sheet === undefined) return 'Image'
+-  return image.range === undefined ? `Sheet "${image.sheet}"` : `Sheet "${image.sheet}" ${image.range}`
++  if (image.page !== undefined) return `第 ${image.page} 页`
++  if (image.sheet === undefined) return '图片'
++  return image.range === undefined ? `工作表 "${image.sheet}"` : `工作表 "${image.sheet}" ${image.range}`
+ }
+ 
+ /**
+@@ -78,10 +78,10 @@ export function renderImagesContent(value: OfficeRenderValue): ContentBlock[] {
+   const count = value.images.length
+   const blocks: ContentBlock[] = [{
+     type: 'text',
+-    text: `Rendered ${count} image${count === 1 ? '' : 's'} of ${value.path} (${value.pageCount} in the document) at ${value.dpi} DPI with ${value.renderer}.${fontsLine(value.missingFonts)}`,
++    text: `已渲染 ${value.path} 的 ${count} 张图片（文档共 ${value.pageCount} 页），分辨率 ${value.dpi} DPI，渲染器 ${value.renderer}。${fontsLine(value.missingFonts)}`,
+   }]
+   for (const image of value.images) {
+-    blocks.push({ type: 'text', text: `${location(image)}: ${image.width}x${image.height} px` })
++    blocks.push({ type: 'text', text: `${location(image)}：${image.width}x${image.height} px` })
+     blocks.push({ type: 'image', attachment: {
+       attachmentId: brandString<AttachmentId>(image.attachmentId), mediaType: image.mediaType, bytes: image.bytes,
+       width: image.width, height: image.height,
+@@ -97,8 +97,8 @@ export function renderImagesContent(value: OfficeRenderValue): ContentBlock[] {
+  * @returns one text block naming the temporary file.
+  */
+ export function renderFileContent(value: OfficeFileValue): ContentBlock[] {
+-  const verb = value.operation === 'convert' ? 'Converted' : 'Recalculated'
+-  const pages = value.pageCount === undefined ? '' : `, ${value.pageCount} page${value.pageCount === 1 ? '' : 's'}`
+-  return [{ type: 'text', text: `${verb} ${value.path} to ${value.format} (${value.bytes} bytes${pages}): ${value.file}\n`
+-    + `Copy this temporary file to its destination with the shell now; it may be deleted after a retention period or to free space, and is deleted when this conversation ends.${fontsLine(value.missingFonts)}` }]
++  const verb = value.operation === 'convert' ? '已转换' : '已重算'
++  const pages = value.pageCount === undefined ? '' : `，共 ${value.pageCount} 页`
++  return [{ type: 'text', text: `${verb} ${value.path} 为 ${value.format}（${value.bytes} 字节${pages}）：${value.file}\n`
++    + `请立即使用 shell 将此临时文件复制到目标位置；它可能在保留期结束后或因释放空间而被删除，并在本次对话结束时删除。${fontsLine(value.missingFonts)}` }]
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-tool-document/src/formats.ts b/node_modules/@deepseek-ai/dsh-tool-document/src/formats.ts
+index e06db69..64be5c7 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-document/src/formats.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-document/src/formats.ts
+@@ -73,7 +73,7 @@ export function checkParameterNames(
+   for (const key of Object.keys(args)) {
+     if (declared[tool].includes(key)) continue
+     const owners = (Object.keys(declared) as OfficeToolName[]).filter(other => declared[other].includes(key))
+-    throw new ToolArgsError([owners.length === 0 ? `${tool} does not accept ${key}` : `${key} applies only to ${owners.join(' or ')}`])
++    throw new ToolArgsError([owners.length === 0 ? `${tool} 不接受 ${key}` : `${key} 仅适用于 ${owners.join(' 或 ')}`])
+   }
+ }
+ 
+@@ -99,12 +99,12 @@ export function inputFamily(operation: OfficeOperationName, path: string): Offic
+   const extension = extensionOf(path)
+   const family = FAMILIES[extension]
+   if (operation === 'recalculate') {
+-    if (family !== 'spreadsheet') throw new ToolArgsError([`cannot recalculate "${path}": recalculate accepts xls, xlsx, or ods workbooks`])
++    if (family !== 'spreadsheet') throw new ToolArgsError([`无法重算 "${path}"：recalculate 只接受 xls、xlsx 或 ods 工作簿`])
+     return family
+   }
+   if (family === undefined || (family === 'pdf' && operation === 'convert')) {
+     const accepted = operation === 'render' ? 'doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp, or pdf' : 'doc, docx, odt, xls, xlsx, ods, ppt, pptx, or odp'
+-    throw new ToolArgsError([`cannot ${operation} "${path}": ${operation} accepts ${accepted} files`])
++    throw new ToolArgsError([`无法${operation} "${path}"：${operation} 只接受 ${accepted} 文件`])
+   }
+   return family
+ }
+@@ -117,19 +117,19 @@ export function inputFamily(operation: OfficeOperationName, path: string): Offic
+  */
+ export function checkRenderArguments(args: OfficeRenderArgs, family: OfficeFamily): void {
+   if (args.pages !== undefined) {
+-    if (family === 'spreadsheet') throw new ToolArgsError(['pages does not apply to spreadsheets; select sheet and range instead'])
++    if (family === 'spreadsheet') throw new ToolArgsError(['pages 不适用于电子表格；请改用 sheet 和 range'])
+     if (args.pages.length === 0 || args.pages.some(page => !Number.isSafeInteger(page) || page < 1)
+       || new Set(args.pages).size !== args.pages.length) {
+-      throw new ToolArgsError(['pages must list distinct one-based page numbers'])
++      throw new ToolArgsError(['pages 必须列出不重复的、从 1 开始的页码'])
+     }
+   }
+-  if (family !== 'spreadsheet' && args.sheet !== undefined) throw new ToolArgsError(['sheet applies only to spreadsheets'])
+-  if (args.range !== undefined && args.sheet === undefined) throw new ToolArgsError(['range requires sheet'])
+-  if (args.sheet !== undefined && args.sheet.trim() === '') throw new ToolArgsError(['sheet must be an exact worksheet name'])
++  if (family !== 'spreadsheet' && args.sheet !== undefined) throw new ToolArgsError(['sheet 仅适用于电子表格'])
++  if (args.range !== undefined && args.sheet === undefined) throw new ToolArgsError(['range 需要同时提供 sheet'])
++  if (args.sheet !== undefined && args.sheet.trim() === '') throw new ToolArgsError(['sheet 必须是准确的工作表名称'])
+   if (args.dpi !== undefined && (!Number.isSafeInteger(args.dpi) || args.dpi < 24 || args.dpi > 600)) {
+-    throw new ToolArgsError(['dpi must be an integer from 24 to 600'])
++    throw new ToolArgsError(['dpi 必须是 24 到 600 的整数'])
+   }
+-  if (args.renderer === 'poppler' && family !== 'pdf') throw new ToolArgsError(['renderer poppler renders only pdf; omit renderer or choose libreoffice'])
++  if (args.renderer === 'poppler' && family !== 'pdf') throw new ToolArgsError(['renderer 为 poppler 时仅渲染 pdf；请省略 renderer 或选择 libreoffice'])
+ }
+ 
+ /**
+@@ -141,8 +141,8 @@ export function checkRenderArguments(args: OfficeRenderArgs, family: OfficeFamil
+ export function checkConversionArguments(args: OfficeConvertArgs, family: Exclude<OfficeFamily, 'pdf'>): void {
+   const accepted = CONVERSION_OUTPUTS[family]
+   if (!accepted.includes(args.format)) {
+-    throw new ToolArgsError([`cannot convert "${args.input}" to ${args.format}: this file converts to ${accepted.join(', ')}`])
++    throw new ToolArgsError([`无法将 "${args.input}" 转换为 ${args.format}：此文件可转换为 ${accepted.join('、')}`])
+   }
+-  if (args.sheet !== undefined && args.format !== 'csv') throw new ToolArgsError(['sheet applies only to CSV conversion'])
+-  if (args.sheet !== undefined && args.sheet.trim() === '') throw new ToolArgsError(['sheet must be an exact worksheet name'])
++  if (args.sheet !== undefined && args.format !== 'csv') throw new ToolArgsError(['sheet 仅适用于 CSV 转换'])
++  if (args.sheet !== undefined && args.sheet.trim() === '') throw new ToolArgsError(['sheet 必须是准确的工作表名称'])
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-tool-document/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-document/src/index.ts
+index a69f109..285df31 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-document/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-document/src/index.ts
+@@ -96,35 +96,35 @@ const DOCUMENT_TOOL_NAMES: readonly string[] = ['document_render', 'document_con
+ const DECLARED_TOOL_NAMES: readonly string[] = [...DOCUMENT_TOOL_NAMES, 'office_render', 'office_convert', 'office_recalculate']
+ 
+ const RENDER_PARAMETERS = {
+-  input: { type: 'string', required: true, description: 'Path to doc, docx, odt, xls, xlsx, ods, ppt, pptx, odp, or pdf; not modified.' },
++  input: { type: 'string', required: true, description: 'doc、docx、odt、xls、xlsx、ods、ppt、pptx、odp 或 pdf 文件的路径；不会修改源文件。' },
+   pages: {
+     type: 'array', items: { type: 'integer' },
+-    description: 'Distinct one-based pages or slides; omit for all. Spreadsheets use sheet and range instead.',
++    description: '不重复的、从 1 开始的页码或幻灯片序号；省略则渲染全部。电子表格请改用 sheet 和 range。',
+   },
+   sheet: {
+     type: 'string',
+-    description: 'Exact worksheet name; omit to render every visible sheet.',
++    description: '准确的工作表名称；省略则渲染所有可见工作表。',
+   },
+-  range: { type: 'string', description: 'A1 range, such as A1:H40; requires sheet. Omit for the used area.' },
+-  dpi: { type: 'integer', description: 'Resolution from 24 to 600; default 144.' },
++  range: { type: 'string', description: 'A1 区域，例如 A1:H40；需要同时提供 sheet。省略则使用已用区域。' },
++  dpi: { type: 'integer', description: '分辨率，范围 24 到 600；默认 144。' },
+   renderer: {
+     type: 'string', enum: RENDERERS,
+-    description: 'Rendering backend; omit to use the first available for this file type. poppler renders pdf only.',
++    description: '渲染后端；省略则使用该文件类型第一个可用的后端。poppler 仅渲染 pdf。',
+   },
+ } as const
+ 
+ const CONVERT_PARAMETERS = {
+-  input: { type: 'string', required: true, description: 'Path to doc, docx, odt, xls, xlsx, ods, ppt, pptx, or odp; not modified.' },
++  input: { type: 'string', required: true, description: 'doc、docx、odt、xls、xlsx、ods、ppt、pptx 或 odp 文件的路径；不会修改源文件。' },
+   format: {
+     type: 'string', required: true, enum: OUTPUT_FORMATS,
+-    description: 'Word: pdf, docx, odt, txt. Excel: pdf, xlsx, ods, csv. PowerPoint: pdf, pptx, odp.',
++    description: 'Word：pdf、docx、odt、txt。Excel：pdf、xlsx、ods、csv。PowerPoint：pdf、pptx、odp。',
+   },
+-  sheet: { type: 'string', description: 'Exact worksheet name for CSV only; required when the workbook has several sheets.' },
++  sheet: { type: 'string', description: '仅用于 CSV 的准确工作表名称；工作簿包含多个工作表时必填。' },
+ } as const
+ 
+ const RECALCULATE_PARAMETERS = {
+-  input: { type: 'string', required: true, description: 'Path to an xls, xlsx, or ods workbook; not modified.' },
+-  format: { type: 'string', required: true, enum: RECALCULATION_FORMATS, description: 'Output workbook format.' },
++  input: { type: 'string', required: true, description: 'xls、xlsx 或 ods 工作簿的路径；不会修改源文件。' },
++  format: { type: 'string', required: true, enum: RECALCULATION_FORMATS, description: '输出工作簿格式。' },
+ } as const
+ 
+ const PARAMETER_NAMES: Readonly<Record<OfficeToolName, readonly string[]>> = {
+@@ -138,11 +138,11 @@ function fileOutput<const Operation extends 'convert' | 'recalculate', const For
+   return {
+     schema: { type: 'object', additionalProperties: false, properties: {
+       operation: { type: 'string', const: operation, required: true },
+-      path: { type: 'string', required: true, description: 'Canonical absolute input path.' },
+-      file: { type: 'string', required: true, description: 'Absolute path of the temporary output file.' },
++      path: { type: 'string', required: true, description: '规范的绝对输入路径。' },
++      file: { type: 'string', required: true, description: '临时输出文件的绝对路径。' },
+       format: { type: 'string', required: true, enum: formats },
+       bytes: { type: 'integer', required: true },
+-      pageCount: { type: 'integer', description: 'Page count the converter reports for the output.' },
++      pageCount: { type: 'integer', description: '转换器报告的输出页数。' },
+       missingFonts: MISSING_FONTS_SCHEMA,
+     } },
+     render: (_args: unknown, value: OfficeFileValue<Operation>) => renderFileContent(value),
+@@ -182,15 +182,15 @@ export function apply(ctx: Context, config: Config): void {
+   ctx.on('agent/created', ({ agent }) => { restore(agent) })
+   ctx.effect(() => tools.register(defineTool({
+     name: 'document_render',
+-    description: 'Render document pages, slides, or worksheet areas as images you can view.',
++    description: '将文档页面、幻灯片或工作表区域渲染为可查看的图片。',
+     parameters: RENDER_PARAMETERS,
+     output: {
+       schema: {
+         type: 'object', additionalProperties: false,
+         properties: {
+           operation: { type: 'string', const: 'render', required: true },
+-          path: { type: 'string', required: true, description: 'Canonical absolute input path.' },
+-          pageCount: { type: 'integer', required: true, description: 'Pages or slides of a document, or visible worksheets.' },
++          path: { type: 'string', required: true, description: '规范的绝对输入路径。' },
++          pageCount: { type: 'integer', required: true, description: '文档的页数或幻灯片数，或可见工作表数量。' },
+           dpi: { type: 'integer', required: true },
+           images: { type: 'array', required: true, items: IMAGE_SCHEMA },
+           missingFonts: MISSING_FONTS_SCHEMA,
+@@ -207,11 +207,11 @@ export function apply(ctx: Context, config: Config): void {
+       const { agent, kit, target, source } = await prepareInput(ctx, exec, 'render', args.input)
+       return render(ctx, kit, config, agent, exec.signal, args, target, source)
+     },
+-    presentCall: args => ({ card: 'generic', title: `Render ${args.input}`, kind: 'read', locations: [{ path: args.input }] }),
++    presentCall: args => ({ card: 'generic', title: `渲染 ${args.input}`, kind: 'read', locations: [{ path: args.input }] }),
+   })), 'tool-document.document_render')
+   ctx.effect(() => tools.register(defineTool({
+     name: 'document_convert',
+-    description: 'Convert a document to another format. Return a temporary file to copy to its destination with the shell.',
++    description: '将文档转换为另一种格式。返回一个临时文件，可使用 shell 将其复制到目标位置。',
+     parameters: CONVERT_PARAMETERS,
+     output: fileOutput('convert', OUTPUT_FORMATS),
+     isConcurrencySafe: () => false,
+@@ -222,11 +222,11 @@ export function apply(ctx: Context, config: Config): void {
+       const { agent, kit, target, source } = await prepareInput(ctx, exec, 'convert', args.input)
+       return convertFile(ctx, kit, agent, exec.signal, 'convert', args, target, source)
+     },
+-    presentCall: args => ({ card: 'generic', title: `Convert ${args.input} to ${args.format}`, kind: 'other', locations: [{ path: args.input }] }),
++    presentCall: args => ({ card: 'generic', title: `将 ${args.input} 转换为 ${args.format}`, kind: 'other', locations: [{ path: args.input }] }),
+   })), 'tool-document.document_convert')
+   ctx.effect(() => tools.register(defineTool({
+     name: 'document_recalculate',
+-    description: 'Recalculate spreadsheet formulas. Return a temporary workbook to copy to its destination with the shell.',
++    description: '重新计算电子表格公式。返回一个临时工作簿，可使用 shell 将其复制到目标位置。',
+     parameters: RECALCULATE_PARAMETERS,
+     output: fileOutput('recalculate', RECALCULATION_FORMATS),
+     isConcurrencySafe: () => false,
+@@ -236,7 +236,7 @@ export function apply(ctx: Context, config: Config): void {
+       const { agent, kit, target, source } = await prepareInput(ctx, exec, 'recalculate', args.input)
+       return convertFile(ctx, kit, agent, exec.signal, 'recalculate', args, target, source)
+     },
+-    presentCall: args => ({ card: 'generic', title: `Recalculate ${args.input}`, kind: 'other', locations: [{ path: args.input }] }),
++    presentCall: args => ({ card: 'generic', title: `重算 ${args.input}`, kind: 'other', locations: [{ path: args.input }] }),
+   })), 'tool-document.document_recalculate')
+   // Including after registration lets a name conflict fail this plugin at load.
+   ctx.tools.include(tools)
+@@ -251,10 +251,10 @@ export function apply(ctx: Context, config: Config): void {
+ async function prepareInput(ctx: Context, exec: ToolExecution, operation: OfficeOperationName, input: string) {
+   const { agent, signal } = exec
+   // Office tools are added only for Agents, so only an Agent-less direct batch reaches this branch.
+-  if (agent === undefined) throw new ToolContextUnavailableError(`cannot ${operation} "${input}": Office tools run only in an Agent step`)
++  if (agent === undefined) throw new ToolContextUnavailableError(`无法${operation} "${input}"：Office 工具只能在智能体步骤中运行`)
+   const kit = ctx.get('officeKit')
+   if (kit === undefined) {
+-    throw officeFailure(operation, input, new OfficeKitError('unavailable', 'The document converter is unavailable.'))
++    throw officeFailure(operation, input, new OfficeKitError('unavailable', '文档转换器不可用。'))
+   }
+   const cwd = await ctx.workingDirectory.ensure(agent, signal)
+   const { target, info } = await readableInput(ctx, input, { cwd, signal })
+@@ -270,15 +270,15 @@ async function readableInput(
+ ): Promise<{ target: FsTarget; info: FsInfo }> {
+   const target = await ctx.fs.resolve(path, options)
+   const info = await ctx.fs.stat(target, options.signal)
+-  if (info === undefined) throw new FsError(`cannot read "${target.displayPath}": not found`, 'FS_NOT_FOUND')
+-  if (info.type !== 'file') throw new FsError(`cannot read "${target.displayPath}": not a regular file`, 'FS_NOT_REGULAR_FILE')
++  if (info === undefined) throw new FsError(`无法读取 "${target.displayPath}"：未找到`, 'FS_NOT_FOUND')
++  if (info.type !== 'file') throw new FsError(`无法读取 "${target.displayPath}"：不是常规文件`, 'FS_NOT_REGULAR_FILE')
+   return { target, info }
+ }
+ 
+ /** Refuse a source whose type or version differs from its authorizing stat. */
+ async function assertUnchanged(ctx: Context, target: FsTarget, info: FsInfo, signal: AbortSignal): Promise<void> {
+   const current = await ctx.fs.stat(target, signal)
+-  if (current?.type !== 'file' || current.version !== info.version) throw new OfficeKitError('source-changed', 'The source changed.')
++  if (current?.type !== 'file' || current.version !== info.version) throw new OfficeKitError('source-changed', '源文件已更改。')
+ }
+ 
+ /**
+@@ -300,7 +300,7 @@ function officeSource(ctx: Context, agent: Agent, target: FsTarget, info: FsInfo
+       await assertUnchanged(ctx, target, info, signal)
+       const bytes = await ctx.fs.readBytes(target, signal, maxBytes).catch((cause: unknown) => {
+         if (codeOf(cause) !== 'FS_TOO_LARGE') throw cause
+-        throw new OfficeKitError('input-too-large', 'The source exceeds the reserved byte capacity.', { cause })
++        throw new OfficeKitError('input-too-large', '源文件超出预留的字节容量。', { cause })
+       })
+       await assertUnchanged(ctx, target, info, signal)
+       return { bytes, version: info.version }
+@@ -320,11 +320,11 @@ function codeOf(error: unknown): unknown {
+ function officeFailure(verb: string, path: string, error: unknown, renderer?: DocumentRenderer): unknown {
+   if (!(error instanceof OfficeKitError)) return error
+   const hint = error.code === 'unavailable'
+-    ? renderer === 'poppler' ? ' Omit renderer, or choose libreoffice.'
+-      : ' Tell the user this operation is unavailable, or retry later if the cause may be temporary; do not substitute system soffice, npx, or another converter.'
+-    : error.code === 'busy' ? ' Retry after other document operations finish.'
+-      : error.code === 'output-too-large' && verb === 'render' ? ' Select fewer pages, a smaller range, or a lower dpi.' : ''
+-  return new OfficeToolError(`cannot ${verb} "${path}": ${error.message}${hint}`, OFFICE_KIT_FAILURE_CODES[error.code], { cause: error })
++    ? renderer === 'poppler' ? ' 请省略 renderer，或选择 libreoffice。'
++      : ' 请告知用户此操作不可用，若原因可能是暂时的，可稍后重试；不要改用系统 soffice、npx 或其他转换器。'
++    : error.code === 'busy' ? ' 请等其他文档操作结束后重试。'
++      : error.code === 'output-too-large' && verb === 'render' ? ' 请选择更少的页面、更小的范围或更低的 dpi。' : ''
++  return new OfficeToolError(`无法${verb} "${path}"：${error.message}${hint}`, OFFICE_KIT_FAILURE_CODES[error.code], { cause: error })
+ }
+ 
+ /**
+@@ -337,11 +337,11 @@ async function assertRenderRoute(ctx: Context, agent: Agent, signal: AbortSignal
+   const model = header?.model ?? agent.options.model
+   const provider = header?.provider ?? agent.options.provider
+   if (llm === undefined || provider === undefined || model === undefined) {
+-    throw new ToolContextUnavailableError(`cannot render "${displayPath}": the current model route could not be resolved`)
++    throw new ToolContextUnavailableError(`无法渲染 "${displayPath}"：无法解析当前模型路由`)
+   }
+   const { inputModalities = [] } = await llm.resolveModelInfo(provider, model, signal)
+   if (!inputModalities.includes('image')) {
+-    throw new OfficeToolError(`cannot render "${displayPath}": model "${model}" does not accept images`, 'MODEL_DOES_NOT_SUPPORT_IMAGES')
++    throw new OfficeToolError(`无法渲染 "${displayPath}"：模型 "${model}" 不接受图片`, 'MODEL_DOES_NOT_SUPPORT_IMAGES')
+   }
+ }
+ 
+@@ -352,7 +352,7 @@ async function render(
+   const path = ctx.fs.processPath(target)
+   const attachments = ctx.get('attachments')
+   if (attachments === undefined) {
+-    throw new ToolContextUnavailableError(`cannot render "${target.displayPath}": no attachment service is mounted`)
++    throw new ToolContextUnavailableError(`无法渲染 "${target.displayPath}"：未挂载附件服务`)
+   }
+   await assertRenderRoute(ctx, agent, signal, target.displayPath)
+   const limits = attachments.imageLimits
+@@ -375,7 +375,7 @@ async function render(
+   } catch (error) { throw officeFailure('render', target.displayPath, error, args.renderer) }
+   const oversized = result.images.find(image => image.png.byteLength > limits.maxImageBytes)
+   if (oversized !== undefined) {
+-    throw new OfficeToolError(`cannot render "${target.displayPath}": an image exceeds the ${limits.maxImageBytes}-byte image limit; select a smaller range or a lower dpi`, 'OFFICE_OUTPUT_TOO_LARGE')
++    throw new OfficeToolError(`无法渲染 "${target.displayPath}"：某张图片超过 ${limits.maxImageBytes} 字节的图片上限；请选择更小的范围或更低的 dpi`, 'OFFICE_OUTPUT_TOO_LARGE')
+   }
+   const stem = basename(target.displayPath)
+   let refs: readonly ImageAttachmentRef[]
+@@ -385,7 +385,7 @@ async function render(
+     })))
+   } catch (error) {
+     if (!attachments.isAttachmentError(error)) throw error
+-    throw new AttachmentError(`cannot render "${target.displayPath}": ${error.message}`, error.code, { cause: error })
++    throw new AttachmentError(`无法渲染 "${target.displayPath}"：${error.message}`, error.code, { cause: error })
+   }
+   return {
+     operation: 'render', path, pageCount: result.pageCount, dpi: result.dpi, missingFonts: result.missingFonts,
+@@ -395,7 +395,7 @@ async function render(
+       const ref = refs[index] as ImageAttachmentRef
+       const { mediaType } = ref
+       // Normalization of a PNG yields PNG, JPEG, or WebP; a GIF is an attachment service defect.
+-      if (mediaType === 'image/gif') throw new Error(`cannot render "${target.displayPath}": the attachment service stored a rendered PNG as GIF`)
++      if (mediaType === 'image/gif') throw new Error(`无法渲染 "${target.displayPath}"：附件服务将渲染的 PNG 存储为 GIF`)
+       return {
+         ...image.page === undefined ? {} : { page: image.page },
+         ...image.sheet === undefined ? {} : { sheet: image.sheet },
+@@ -431,7 +431,7 @@ async function convertFile<Operation extends 'convert' | 'recalculate'>(
+ ): Promise<OfficeFileValue<Operation>> {
+   const { format } = args
+   if (ctx.fs.processPathFromHostPath(kit.outputDirectory) === undefined) {
+-    throw new OfficeToolError(`cannot ${operation} "${target.displayPath}": converted files are not available when the workspace is on a remote host`, 'OFFICE_UNSUPPORTED_REMOTE_WORKSPACE')
++    throw new OfficeToolError(`无法${operation} "${target.displayPath}"：工作区位于远程主机时无法返回转换后的文件`, 'OFFICE_UNSUPPORTED_REMOTE_WORKSPACE')
+   }
+   const extension = extensionOf(args.input)
+   const stem = basename(target.displayPath).replace(/\.[^.]*$/u, '')

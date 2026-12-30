@@ -1,0 +1,472 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-pwsh/README.zh.md b/node_modules/@deepseek-ai/dsh-tool-pwsh/README.zh.md
+index a6d7339..ffcf537 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-pwsh/README.zh.md
++++ b/node_modules/@deepseek-ai/dsh-tool-pwsh/README.zh.md
+@@ -82,7 +82,7 @@ kind: "package-reference"
+ 
+ ### 设计理念
+ 
+-- **`dsh-tool-bash` 的刻意孪生。** 前台与后台执行、受管环境、沙箱升权面以及标记／截断渲染都逐调用镜像 bash 工具，因此其中之一的消费方也能接受另一个的协议形状（[pwsh 工具与 bash 对齐 参考](README.zh.md)）。
++- **`dsh-tool-bash` 的刻意孪生。** 前台与后台执行、受管环境、沙箱升权面以及标记／截断渲染都逐调用镜像 bash 工具，因此其中之一的消费方也能接受另一个的协议形状（[pwsh 工具与 bash 对齐参考](README.zh.md)）。
+ - **PowerShell 方言约定。** 工具约定是 PowerShell：原生路径与 `$env:` 变量，经由 `pwsh -Command` 执行，没有中间 shell。
+ - **Windows 沙箱事实写进描述。** ConstrainedLanguage 与命名管道约定是 Windows 受限令牌行为；教授它们的条件是「已挂载任意约束执行器」，之所以安全，是因为每个已发布的配对都是 win32-only。
+ - **非零退出只报告、不失败。** 只有基础设施故障（spawn 错误、中止）才会作为工具错误暴露，与 bash 的故事一致。
+diff --git a/node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js
+index e1803a5..a7df2ec 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js
+@@ -21,7 +21,7 @@ import { parseExitStatus } from "@deepseek-ai/dsh-shell";
+ * @returns the markers to append, oldest first.
+ */
+ function sandboxNotes(sandbox, escalationModes) {
+-	if (sandbox?.runnerFailed) return [`[sandbox: the sandbox runner itself failed under ${sandbox.mode} mode — the command did not run; this is a sandbox problem, not a command failure]`];
++	if (sandbox?.runnerFailed) return [`[sandbox: 沙箱运行器本身在 ${sandbox.mode} 模式下失败——命令未运行；这是沙箱问题，而非命令失败]`];
+ 	if (sandbox?.denied) {
+ 		const notes = [sandboxDenialMarker(sandbox.mode)];
+ 		if (escalationModes.length > 0) notes.push(escalationHintMarker("command"));
+@@ -43,10 +43,10 @@ function sandboxNotes(sandbox, escalationModes) {
+ function processOutcome(proc, escalationModes = []) {
+ 	const base = proc.status === "killed" ? {
+ 		status: "killed",
+-		detail: proc.signal !== null ? `signal: ${proc.signal}` : "killed before exit"
++		detail: proc.signal !== null ? `信号：${proc.signal}` : "退出前被终止"
+ 	} : {
+ 		status: "completed",
+-		detail: `exit code: ${proc.exitCode ?? 0}`,
++		detail: `退出码：${proc.exitCode ?? 0}`,
+ 		exitCode: proc.exitCode ?? 0
+ 	};
+ 	const notes = sandboxNotes(proc.sandbox, escalationModes);
+@@ -147,7 +147,7 @@ function processJob(start, outcome) {
+ /** Append the truncation notice (with the full-output spill path) to a stream's text. */
+ function streamText(output) {
+ 	if (!output.truncated) return output.text;
+-	return `${output.text}\n[output truncated; full output: ${output.spillPath ?? "(unavailable)"}]`;
++	return `${output.text}\n[输出已截断；完整输出：${output.spillPath ?? "（不可用）"}]`;
+ }
+ /**
+ * Shape one finished run into the text the model sees: stdout, then a marked
+@@ -167,15 +167,15 @@ function renderPwshResult(result, escalationModes = []) {
+ 		if (body.length > 0 && !body.endsWith("\n")) body += "\n";
+ 		body += `[stderr]\n${err}`;
+ 	}
+-	if (body.length === 0) body = "(no output)";
++	if (body.length === 0) body = "（无输出）";
+ 	const markers = [];
+ 	if (result.sandbox?.denied) {
+ 		markers.push(sandboxDenialMarker(result.sandbox.mode));
+ 		if (escalationModes.length > 0) markers.push(escalationHintMarker("command"));
+ 	}
+-	if (result.timedOut) markers.push(`[timed out after ${result.timeoutMs}ms]`);
++	if (result.timedOut) markers.push(`[在 ${result.timeoutMs}ms 后超时]`);
+ 	if (result.stopped !== void 0) markers.push(`[stopped: ${result.stopped}]`);
+-	if (result.signal !== null) markers.push(`[killed by signal: ${result.signal}]`);
++	if (result.signal !== null) markers.push(`[被信号终止：${result.signal}]`);
+ 	else if (result.exitCode !== 0) markers.push(`[exit code: ${result.exitCode}]`);
+ 	if (markers.length === 0) return body;
+ 	if (!body.endsWith("\n")) body += "\n";
+@@ -191,7 +191,7 @@ function renderPwshResult(result, escalationModes = []) {
+ * @returns the model-facing text for a promoted call.
+ */
+ function renderPwshPromoted(promoted) {
+-	return `${promoted.output.length > 0 ? promoted.output.endsWith("\n") ? promoted.output : `${promoted.output}\n` : ""}[still running after ${promoted.timeoutMs}ms; moved to background job ${promoted.jobId}]`;
++	return `${promoted.output.length > 0 ? promoted.output.endsWith("\n") ? promoted.output : `${promoted.output}\n` : ""}[在 ${promoted.timeoutMs}ms 后仍在运行；已移至后台任务 ${promoted.jobId}]`;
+ }
+ /**
+ * Shape the one consuming registry read a foreground call embeds in its
+@@ -208,8 +208,8 @@ function renderPwshPromoted(promoted) {
+ */
+ function renderPwshJobRead(delta, lossy, spillPaths, sandbox, escalationModes = []) {
+ 	const notices = [];
+-	if (lossy) notices.push(`[some output was dropped from memory; full output: ${spillPaths.length > 0 ? spillPaths.join(", ") : "(unavailable)"}]`);
+-	if (sandbox?.runnerFailed) notices.push(`[sandbox: the sandbox runner itself failed under ${sandbox.mode} mode — the command did not run; this is a sandbox problem, not a command failure]`);
++	if (lossy) notices.push(`[部分输出已从内存中丢弃；完整输出：${spillPaths.length > 0 ? spillPaths.join("、") : "（不可用）"}]`);
++	if (sandbox?.runnerFailed) notices.push(`[sandbox: 沙箱运行器本身在 ${sandbox.mode} 模式下失败——命令未运行；这是沙箱问题，而非命令失败]`);
+ 	else if (sandbox?.denied) {
+ 		notices.push(sandboxDenialMarker(sandbox.mode));
+ 		if (escalationModes.length > 0) notices.push(escalationHintMarker("command"));
+@@ -262,20 +262,20 @@ const Config = z.object({
+ * @param advertised - the argument groups this composition advertises.
+ */
+ function rejectUnadvertisedArgs(args, advertised) {
+-	if (!advertised.escalation && (args.sandbox_permissions !== void 0 || (args.justification ?? "").trim() !== "")) throw new ToolArgsError(["sandbox_permissions and justification are not available in this composition (no sandboxing executor to escalate)"]);
+-	if (!advertised.background && args.run_in_background === true) throw new ToolArgsError(["run_in_background is disabled for this deployment (enableRunInBackground: false)"]);
++	if (!advertised.escalation && (args.sandbox_permissions !== void 0 || (args.justification ?? "").trim() !== "")) throw new ToolArgsError(["此组合中不可使用 sandbox_permissions 与 justification（没有可升级的沙箱执行器）"]);
++	if (!advertised.background && args.run_in_background === true) throw new ToolArgsError(["此部署已禁用 run_in_background（enableRunInBackground: false）"]);
+ }
+ function validatePwshArgs(args, advertised) {
+-	if (args.command.trim().length === 0) throw new ToolArgsError(["invalid command: expected a non-empty string"]);
+-	if (args.description?.trim().length === 0) throw new ToolArgsError(["invalid description: expected a non-empty string"]);
+-	if (args.timeoutMs !== void 0 && (!Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0)) throw new ToolArgsError([`invalid timeoutMs: expected a positive number, got ${JSON.stringify(args.timeoutMs)}`]);
++	if (args.command.trim().length === 0) throw new ToolArgsError(["无效的 command：应为非空字符串"]);
++	if (args.description?.trim().length === 0) throw new ToolArgsError(["无效的 description：应为非空字符串"]);
++	if (args.timeoutMs !== void 0 && (!Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0)) throw new ToolArgsError([`无效的 timeoutMs：应为正数，实际为 ${JSON.stringify(args.timeoutMs)}`]);
+ 	rejectUnadvertisedArgs(args, advertised);
+ 	validateEscalationArgs(args.sandbox_permissions, args.justification);
+ }
+ function pwshDescription(windowsSandbox) {
+-	const base = "Execute a PowerShell command (`pwsh -Command`) and return its stdout/stderr. Each call runs in a fresh pwsh process; pass `workdir` instead of using `cd`. Paths use native Windows form (`C:\\...`); read environment variables with `$env:NAME`. Managed `$env:DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. On Windows a force-killed command settles as `[exit code: 1]` without a signal marker — treat it as an interruption, not a command failure. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. Do not assign to automatic variables such as `$HOME`; variable names are case-insensitive, so `$home` is the same read-only variable. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.";
++	const base = "执行 PowerShell 命令（`pwsh -Command`）并返回其 stdout/stderr。每次调用都在全新的 pwsh 进程中运行；请传入 `workdir`，不要使用 `cd`。路径使用 Windows 原生形式（`C:\\...`）；通过 `$env:NAME` 读取环境变量。托管的 `$env:DSH_*` 变量提供当前 harness 环境信息。长输出会截断到末尾；完整输出会保存到文件，并在可用时报告文件路径。在 Windows 上，被强制终止的命令会以 `[exit code: 1]` 结算且没有信号标记——请将其视为中断，而非命令失败。请在参数中把 `description` 放在 `command` 之前。在执行任何删除或移动之前，验证解析后的绝对目标路径确实是预期路径；绝不要对未检查过的计算路径执行操作。不要给 `$HOME` 等自动变量赋值；变量名不区分大小写，因此 `$home` 是同一个只读变量。命令可能在文件沙箱下运行；被阻止的文件操作会报告为 `[sandbox: 在 <mode> 模式下文件访问被拒绝]`，这是策略拒绝：不要换一种方式重试。";
+ 	if (!windowsSandbox) return base;
+-	return "Execute a PowerShell command (`pwsh -Command`) and return its stdout/stderr. Each call runs in a fresh pwsh process; pass `workdir` instead of using `cd`. Paths use native Windows form (`C:\\...`); read environment variables with `$env:NAME`. Managed `$env:DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. On Windows a force-killed command settles as `[exit code: 1]` without a signal marker — treat it as an interruption, not a command failure. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. Do not assign to automatic variables such as `$HOME`; variable names are case-insensitive, so `$home` is the same read-only variable. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way. Under the Windows sandbox, read-only pwsh runs in PowerShell ConstrainedLanguage mode, while workspace-write stays in FullLanguage unless host policy says otherwise. In read-only, prefer cmdlets and core types (`[string]`, `[datetime]`, `[regex]`, `[guid]`); .NET static calls (`[System.IO.*]::`, `[math]::`), `Add-Type`, COM objects, and reflection fail with \"only core types\" errors. `-f` formatting, property access, and core cmdlets work. In both confined modes, programs cannot open named pipes, so a command that captures another program's output through piped stdio (Node.js `child_process.spawn`/`exec` with the default `stdio: 'pipe'`) fails with EPERM, while `stdio: 'inherit'` and `stdio: 'ignore'` spawns work and PowerShell's own pipelines are unaffected. That EPERM is the documented boundary: do not retry the command another way — escalate the exact command once or restructure it to avoid capturing output.";
++	return base + " 在 Windows 沙箱下，只读模式的 pwsh 运行在 PowerShell ConstrainedLanguage 模式，而 workspace-write 保持 FullLanguage，除非宿主策略另行规定。在只读模式下，优先使用 cmdlet 和核心类型（`[string]`、`[datetime]`、`[regex]`、`[guid]`）；.NET 静态调用（`[System.IO.*]::`、`[math]::`）、`Add-Type`、COM 对象和反射会以 \"only core types\" 错误失败。`-f` 格式化、属性访问和核心 cmdlet 均可正常使用。在两种受限模式下，程序无法打开命名管道，因此通过管道 stdio 捕获另一个程序输出的命令（使用默认 `stdio: 'pipe'` 的 Node.js `child_process.spawn`/`exec`）会因 EPERM 失败，而 `stdio: 'inherit'` 和 `stdio: 'ignore'` 的派生进程以及 PowerShell 自身的管道不受影响。该 EPERM 是既定的边界：不要换一种方式重试该命令——对确切的命令升级一次权限，或重构命令以避免捕获输出。";
+ }
+ /** Resolve a relative per-call override against the Session's current directory. */
+ function resolveWorkdir(modelWorkdir, sessionCwd) {
+@@ -310,7 +310,7 @@ function canonicalPwshResult(result, cwd) {
+ }
+ /** The structured abort the foreground paths throw when the caller cancels the call. */
+ function toolAborted() {
+-	const error = new HarnessError("tool call aborted", TOOL_ABORTED);
++	const error = new HarnessError("工具调用已中止", TOOL_ABORTED);
+ 	error.name = "AbortError";
+ 	return error;
+ }
+@@ -346,7 +346,7 @@ function apply(ctx, config = {}) {
+ 	const defaultMode = ctx.shell.sandboxMode;
+ 	const escalationModes = defaultMode === void 0 ? [] : ESCALATION_TARGETS;
+ 	const sandboxPolicy = defaultMode === void 0 ? void 0 : ctx.get("sandboxPolicy");
+-	if (defaultMode !== void 0 && sandboxPolicy === void 0) throw new Error("tool-pwsh: the mounted bash executor confines but ctx.sandboxPolicy is missing");
++	if (defaultMode !== void 0 && sandboxPolicy === void 0) throw new Error("tool-pwsh：已挂载的 bash 执行器受限于沙箱，但缺少 ctx.sandboxPolicy");
+ 	/** Resolve the complete standing policy for this call when a confining executor is mounted. */
+ 	const resolveSandboxPolicy = (exec) => sandboxPolicy?.resolve(exec.agent === void 0 ? {} : { session: exec.agent.session });
+ 	/**
+@@ -377,8 +377,8 @@ function apply(ctx, config = {}) {
+ 	ctx.systemPrompt.section({
+ 		name: "tool:pwsh",
+ 		order: ctx.systemPrompt.getSectionOrder("TOOL_PWSH"),
+-		text: "Non-zero exits are reported as `[exit code: N]` markers; investigate failures before moving on. On Windows a killed process settles as `[exit code: 1]` without a signal marker; treat a bare exit 1 after an interruption as a termination, not a command failure.",
+-		retirement: "The pwsh tool is no longer available. Its guidance no longer applies."
++		text: "非零退出会报告为 `[exit code: N]` 标记；在继续之前先调查失败原因。在 Windows 上，被终止的进程会以 `[exit code: 1]` 结算且没有信号标记；请将中断后单独的 exit 1 视为终止，而非命令失败。",
++		retirement: "pwsh 工具已不再可用，其指引不再适用。"
+ 	});
+ 	/**
+ 	* One registration of the `pwsh` tool. With a registry, every call
+@@ -446,11 +446,11 @@ function apply(ctx, config = {}) {
+ 			try {
+ 				view = await registry.wait(attached.id, timeoutMs, owner, exec.signal);
+ 			} catch {
+-				await stop("tool call aborted");
++				await stop("工具调用已中止");
+ 				throw toolAborted();
+ 			}
+ 			if ((view.status === "running" || view.status === "stopping") && attached.process() === void 0) {
+-				await stop("timed out during preparation");
++				await stop("准备阶段超时");
+ 				return {
+ 					kind: "foreground",
+ 					cwd: spec.workdir,
+@@ -504,24 +504,24 @@ function apply(ctx, config = {}) {
+ 			parameters: {
+ 				description: {
+ 					type: "string",
+-					description: "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"Get-Process\" → \"List running processes\"."
++					description: "用主动语态简洁描述该命令的作用，5–10 个词（显示在 UI 中）。示例：\"ls\" → \"列出当前目录中的文件\"；\"git status\" → \"查看工作树状态\"；\"Get-Process\" → \"列出正在运行的进程\"。"
+ 				},
+ 				command: {
+ 					type: "string",
+ 					required: true,
+-					description: "The PowerShell command to execute."
++					description: "要执行的 PowerShell 命令。"
+ 				},
+ 				timeoutMs: {
+ 					type: "number",
+-					description: promote ? "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed." : "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
++					description: promote ? "超时时间（毫秒）。执行器会应用其配置的默认值和上限；到期时命令会移到后台作为任务运行，而不是被终止。" : "超时时间（毫秒）。执行器会应用其配置的默认值和上限，并在到期时终止命令。"
+ 				},
+ 				workdir: {
+ 					type: "string",
+-					description: "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
++					description: "此命令的工作目录。默认为会话工作区；相对路径会相对于该目录解析。"
+ 				},
+ 				...background ? { run_in_background: {
+ 					type: "boolean",
+-					description: "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."
++					description: "在后台运行并立即返回任务 id（用 job_output 收集输出，用 job_kill 停止）。不适用超时。"
+ 				} } : {},
+ 				...escalationModes.length > 0 ? {
+ 					sandbox_permissions: {
+@@ -531,7 +531,7 @@ function apply(ctx, config = {}) {
+ 					},
+ 					justification: {
+ 						type: "string",
+-						description: "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
++						description: "与 sandbox_permissions 一起使用时必填：用一句话向用户解释为什么正是这条命令需要更宽的访问权限。请使用用户当前请求所用的语言。"
+ 					}
+ 				} : {}
+ 			},
+@@ -656,7 +656,7 @@ function apply(ctx, config = {}) {
+ 				] },
+ 				render: (_args, value) => [{
+ 					type: "text",
+-					text: value.kind === "background" ? `started background job ${value.jobId}` : value.kind === "promoted" ? renderPwshPromoted(value) : renderPwshResult(value, escalationModes)
++					text: value.kind === "background" ? `已启动后台任务 ${value.jobId}` : value.kind === "promoted" ? renderPwshPromoted(value) : renderPwshResult(value, escalationModes)
+ 				}],
+ 				presentationMeta: (_args, value) => ({ cwd: value.cwd })
+ 			},
+diff --git a/node_modules/@deepseek-ai/dsh-tool-pwsh/src/background.ts b/node_modules/@deepseek-ai/dsh-tool-pwsh/src/background.ts
+index 3dc2e43..277ed1e 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-pwsh/src/background.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-pwsh/src/background.ts
+@@ -32,7 +32,7 @@ export interface ProcessJobHooks extends JobHooks {
+  */
+ function sandboxNotes(sandbox: ShellSandboxInfo | undefined, escalationModes: readonly SandboxMode[]): string[] {
+   if (sandbox?.runnerFailed) {
+-    return [`[sandbox: the sandbox runner itself failed under ${sandbox.mode} mode — the command did not run; this is a sandbox problem, not a command failure]`]
++    return [`[sandbox: 沙箱运行器本身在 ${sandbox.mode} 模式下失败——命令未运行；这是沙箱问题，而非命令失败]`]
+   }
+   if (sandbox?.denied) {
+     const notes = [sandboxDenialMarker(sandbox.mode)]
+@@ -60,8 +60,8 @@ export function processOutcome(proc: ShellProcess, escalationModes: readonly San
+   // failure with a signal-less kill and a runner failure with an ordinary
+   // wrapper exit; real nonzero command exits must remain `completed`.
+   const base: JobOutcome = proc.status === 'killed'
+-    ? { status: 'killed', detail: proc.signal !== null ? `signal: ${proc.signal}` : 'killed before exit' }
+-    : { status: 'completed', detail: `exit code: ${proc.exitCode ?? 0}`, exitCode: proc.exitCode ?? 0 }
++    ? { status: 'killed', detail: proc.signal !== null ? `信号：${proc.signal}` : '退出前被终止' }
++    : { status: 'completed', detail: `退出码：${proc.exitCode ?? 0}`, exitCode: proc.exitCode ?? 0 }
+   const notes = sandboxNotes(proc.sandbox, escalationModes)
+   return notes.length === 0 ? base : { ...base, detail: `${base.detail}; ${notes.join(' ')}` }
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-tool-pwsh/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-pwsh/src/index.ts
+index 1018cc3..c9bc20a 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-pwsh/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-pwsh/src/index.ts
+@@ -128,22 +128,22 @@ function rejectUnadvertisedArgs(
+   advertised: AdvertisedArgs,
+ ): void {
+   if (!advertised.escalation && (args.sandbox_permissions !== undefined || (args.justification ?? '').trim() !== '')) {
+-    throw new ToolArgsError(['sandbox_permissions and justification are not available in this composition (no sandboxing executor to escalate)'])
++    throw new ToolArgsError(['此组合中不可使用 sandbox_permissions 与 justification（没有可升级的沙箱执行器）'])
+   }
+   if (!advertised.background && args.run_in_background === true) {
+-    throw new ToolArgsError(['run_in_background is disabled for this deployment (enableRunInBackground: false)'])
++    throw new ToolArgsError(['此部署已禁用 run_in_background（enableRunInBackground: false）'])
+   }
+ }
+ 
+ function validatePwshArgs(args: PwshToolArgs, advertised: AdvertisedArgs): void {
+   if (args.command.trim().length === 0) {
+-    throw new ToolArgsError(['invalid command: expected a non-empty string'])
++    throw new ToolArgsError(['无效的 command：应为非空字符串'])
+   }
+   if (args.description?.trim().length === 0) {
+-    throw new ToolArgsError(['invalid description: expected a non-empty string'])
++    throw new ToolArgsError(['无效的 description：应为非空字符串'])
+   }
+   if (args.timeoutMs !== undefined && (!Number.isFinite(args.timeoutMs) || args.timeoutMs <= 0)) {
+-    throw new ToolArgsError([`invalid timeoutMs: expected a positive number, got ${JSON.stringify(args.timeoutMs)}`])
++    throw new ToolArgsError([`无效的 timeoutMs：应为正数，实际为 ${JSON.stringify(args.timeoutMs)}`])
+   }
+   rejectUnadvertisedArgs(args, advertised)
+   validateEscalationArgs(args.sandbox_permissions, args.justification)
+@@ -151,16 +151,16 @@ function validatePwshArgs(args: PwshToolArgs, advertised: AdvertisedArgs): void
+ /* jscpd:ignore-end */
+ 
+ function pwshDescription(windowsSandbox: boolean): string {
+-  const base = 'Execute a PowerShell command (`pwsh -Command`) and return its stdout/stderr. '
+-    + 'Each call runs in a fresh pwsh process; pass `workdir` instead of using `cd`. Paths use native Windows form (`C:\\...`); read environment '
+-    + 'variables with `$env:NAME`. '
+-    + 'Managed `$env:DSH_*` variables expose current harness environment facts. '
+-    + 'Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. '
+-    + 'On Windows a force-killed command settles as `[exit code: 1]` without a signal marker — treat it as an interruption, not a command failure. '
+-    + 'Provide `description` before `command` in the arguments. '
+-    + 'Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. '
+-    + 'Do not assign to automatic variables such as `$HOME`; variable names are case-insensitive, so `$home` is the same read-only variable. '
+-    + 'Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.'
++  const base = '执行 PowerShell 命令（`pwsh -Command`）并返回其 stdout/stderr。'
++    + '每次调用都在全新的 pwsh 进程中运行；请传入 `workdir`，不要使用 `cd`。路径使用 Windows 原生形式（`C:\\...`）；'
++    + '通过 `$env:NAME` 读取环境变量。'
++    + '托管的 `$env:DSH_*` 变量提供当前 harness 环境信息。'
++    + '长输出会截断到末尾；完整输出会保存到文件，并在可用时报告文件路径。'
++    + '在 Windows 上，被强制终止的命令会以 `[exit code: 1]` 结算且没有信号标记——请将其视为中断，而非命令失败。'
++    + '请在参数中把 `description` 放在 `command` 之前。'
++    + '在执行任何删除或移动之前，验证解析后的绝对目标路径确实是预期路径；绝不要对未检查过的计算路径执行操作。'
++    + '不要给 `$HOME` 等自动变量赋值；变量名不区分大小写，因此 `$home` 是同一个只读变量。'
++    + '命令可能在文件沙箱下运行；被阻止的文件操作会报告为 `[sandbox: 在 <mode> 模式下文件访问被拒绝]`，这是策略拒绝：不要换一种方式重试。'
+   if (!windowsSandbox) return base
+   // The language-mode and named-pipe contracts below are Windows-restricted-token
+   // behavior, but the gate is 'any confining executor is mounted'
+@@ -168,18 +168,15 @@ function pwshDescription(windowsSandbox: boolean): string {
+   // with a confining executor is win32-only, so the gate is equivalent. A POSIX
+   // pwsh-sandbox composition must gate both sentences on the platform instead
+   // (tracked in the pwsh-tool-and-executor Agent Note).
+-  return base + ' Under the Windows sandbox, read-only pwsh runs in PowerShell ConstrainedLanguage mode, while '
+-    + 'workspace-write stays in FullLanguage unless host policy says otherwise. In read-only, prefer cmdlets and core types (`[string]`, `[datetime]`, `[regex]`, `[guid]`); '
+-    + '.NET static calls (`[System.IO.*]::`, `[math]::`), `Add-Type`, COM objects, and reflection fail '
+-    + 'with "only core types" errors. `-f` formatting, property access, and core cmdlets work. '
+-    + 'In both confined modes, programs cannot open named pipes, so a command that captures another '
+-    + 'program\'s output through piped stdio (Node.js `child_process.spawn`/`exec` with the default '
+-    + '`stdio: \'pipe\'`) fails with EPERM, while `stdio: \'inherit\'` and `stdio: \'ignore\'` spawns '
+-    + 'work and PowerShell\'s own pipelines are unaffected. That EPERM is the documented boundary: '
+-    + 'do not retry the command another way — escalate the exact command once or restructure it to '
+-    + 'avoid capturing output.'
++  return base + ' 在 Windows 沙箱下，只读模式的 pwsh 运行在 PowerShell ConstrainedLanguage 模式，而 workspace-write 保持 FullLanguage，除非宿主策略另行规定。'
++    + '在只读模式下，优先使用 cmdlet 和核心类型（`[string]`、`[datetime]`、`[regex]`、`[guid]`）；'
++    + '.NET 静态调用（`[System.IO.*]::`、`[math]::`）、`Add-Type`、COM 对象和反射会以 "only core types" 错误失败。'
++    + '`-f` 格式化、属性访问和核心 cmdlet 均可正常使用。'
++    + '在两种受限模式下，程序无法打开命名管道，因此通过管道 stdio 捕获另一个程序输出的命令'
++    + '（使用默认 `stdio: \'pipe\'` 的 Node.js `child_process.spawn`/`exec`）会因 EPERM 失败，'
++    + '而 `stdio: \'inherit\'` 和 `stdio: \'ignore\'` 的派生进程以及 PowerShell 自身的管道不受影响。'
++    + '该 EPERM 是既定的边界：不要换一种方式重试该命令——对确切的命令升级一次权限，或重构命令以避免捕获输出。'
+ }
+-
+ /** Resolve a relative per-call override against the Session's current directory. */
+ function resolveWorkdir(modelWorkdir: string | undefined, sessionCwd: string | undefined): string | undefined {
+   if (modelWorkdir === undefined) return sessionCwd
+@@ -220,7 +217,7 @@ function canonicalPwshResult(result: ShellRunResult, cwd: string): PwshForegroun
+ 
+ /** The structured abort the foreground paths throw when the caller cancels the call. */
+ function toolAborted(): HarnessError {
+-  const error = new HarnessError('tool call aborted', TOOL_ABORTED)
++  const error = new HarnessError('工具调用已中止', TOOL_ABORTED)
+   error.name = 'AbortError'
+   return error
+ }
+@@ -263,7 +260,7 @@ export function apply(ctx: Context, config: Config = {}): void {
+   const escalationModes: readonly SandboxMode[] = defaultMode === undefined ? [] : ESCALATION_TARGETS
+   const sandboxPolicy: SandboxPolicyService | undefined = defaultMode === undefined ? undefined : ctx.get('sandboxPolicy')
+   if (defaultMode !== undefined && sandboxPolicy === undefined) {
+-    throw new Error('tool-pwsh: the mounted bash executor confines but ctx.sandboxPolicy is missing')
++    throw new Error('tool-pwsh：已挂载的 bash 执行器受限于沙箱，但缺少 ctx.sandboxPolicy')
+   }
+   /* jscpd:ignore-end */
+   /** Resolve the complete standing policy for this call when a confining executor is mounted. */
+@@ -304,9 +301,9 @@ export function apply(ctx: Context, config: Config = {}): void {
+   ctx.systemPrompt.section({
+     name: 'tool:pwsh',
+     order: ctx.systemPrompt.getSectionOrder('TOOL_PWSH'),
+-    text: 'Non-zero exits are reported as `[exit code: N]` markers; investigate failures before moving on. '
+-      + 'On Windows a killed process settles as `[exit code: 1]` without a signal marker; treat a bare exit 1 after an interruption as a termination, not a command failure.',
+-    retirement: 'The pwsh tool is no longer available. Its guidance no longer applies.',
++    text: '非零退出会报告为 `[exit code: N]` 标记；在继续之前先调查失败原因。'
++      + '在 Windows 上，被终止的进程会以 `[exit code: 1]` 结算且没有信号标记；请将中断后单独的 exit 1 视为终止，而非命令失败。',
++    retirement: 'pwsh 工具已不再可用，其指引不再适用。',
+   })
+ 
+   /**
+@@ -374,14 +371,14 @@ export function apply(ctx: Context, config: Config = {}): void {
+         // A wait on the caller's own live job rejects only for the caller's
+         // abort: the model's call is over, so the command goes with it, as
+         // under the deadline kill.
+-        await stop('tool call aborted')
++        await stop('工具调用已中止')
+         throw toolAborted()
+       }
+       if ((view.status === 'running' || view.status === 'stopping') && attached.process() === undefined) {
+         // The wait expired while preparation still ran: nothing is running
+         // to keep, so this is the deadline's preparation timeout, with the
+         // settled empty result the executor's own deadline would have given.
+-        await stop('timed out during preparation')
++        await stop('准备阶段超时')
+         return {
+           kind: 'foreground' as const,
+           cwd: spec.workdir,
+@@ -434,20 +431,20 @@ export function apply(ctx: Context, config: Config = {}): void {
+       parameters: {
+         description: {
+           type: 'string',
+-          description: 'Clear, concise description of what this command does in active voice, '
+-            + '5-10 words (shown in the UI). Examples: "ls" → "List files in current directory"; '
+-            + '"git status" → "Show working tree status"; "Get-Process" → "List running processes".',
++          description: '用主动语态简洁描述该命令的作用，'
++            + '5–10 个词（显示在 UI 中）。示例："ls" → "列出当前目录中的文件"；'
++            + '"git status" → "查看工作树状态"；"Get-Process" → "列出正在运行的进程"。',
+         },
+-        command: { type: 'string', required: true, description: 'The PowerShell command to execute.' },
++        command: { type: 'string', required: true, description: '要执行的 PowerShell 命令。' },
+         timeoutMs: {
+           type: 'number',
+           description: promote
+-            ? 'Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.'
+-            : 'Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.',
++            ? '超时时间（毫秒）。执行器会应用其配置的默认值和上限；到期时命令会移到后台作为任务运行，而不是被终止。'
++            : '超时时间（毫秒）。执行器会应用其配置的默认值和上限，并在到期时终止命令。',
+         },
+-        workdir: { type: 'string', description: 'Working directory for this command. Defaults to the session workspace; a relative path is resolved against it.' },
++        workdir: { type: 'string', description: '此命令的工作目录。默认为会话工作区；相对路径会相对于该目录解析。' },
+         ...background ? {
+-          run_in_background: { type: 'boolean' as const, description: 'Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies.' },
++          run_in_background: { type: 'boolean' as const, description: '在后台运行并立即返回任务 id（用 job_output 收集输出，用 job_kill 停止）。不适用超时。' },
+         } : {},
+         ...escalationModes.length > 0 ? {
+           sandbox_permissions: {
+@@ -457,8 +454,8 @@ export function apply(ctx: Context, config: Config = {}): void {
+           },
+           justification: {
+             type: 'string' as const,
+-            description: 'Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. '
+-              + 'Use the language of the user’s current request.',
++            description: '与 sandbox_permissions 一起使用时必填：用一句话向用户解释为什么正是这条命令需要更宽的访问权限。'
++              + '请使用用户当前请求所用的语言。',
+           },
+         } : {},
+       },
+@@ -536,7 +533,7 @@ export function apply(ctx: Context, config: Config = {}): void {
+         render: (_args, value) => [{
+           type: 'text',
+           text: value.kind === 'background'
+-            ? `started background job ${value.jobId}`
++            ? `已启动后台任务 ${value.jobId}`
+             : value.kind === 'promoted'
+               ? renderPwshPromoted(value)
+               : renderPwshResult(value as RenderablePwshResult, escalationModes),
+diff --git a/node_modules/@deepseek-ai/dsh-tool-pwsh/src/render.ts b/node_modules/@deepseek-ai/dsh-tool-pwsh/src/render.ts
+index e923eef..185cc11 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-pwsh/src/render.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-pwsh/src/render.ts
+@@ -19,7 +19,7 @@ import { escalationHintMarker, sandboxDenialMarker } from '@deepseek-ai/dsh-sand
+ /** Append the truncation notice (with the full-output spill path) to a stream's text. */
+ function streamText(output: CollectedOutput): string {
+   if (!output.truncated) return output.text
+-  return `${output.text}\n[output truncated; full output: ${output.spillPath ?? '(unavailable)'}]`
++  return `${output.text}\n[输出已截断；完整输出：${output.spillPath ?? '（不可用）'}]`
+ }
+ 
+ /** The renderable foreground result shape (the schema-derived value, no `kind`). */
+@@ -58,7 +58,7 @@ export function renderPwshResult(
+     if (body.length > 0 && !body.endsWith('\n')) body += '\n'
+     body += `[stderr]\n${err}`
+   }
+-  if (body.length === 0) body = '(no output)'
++  if (body.length === 0) body = '（无输出）'
+ 
+   const markers: string[] = []
+   // Keep the exit marker last because parseExitStatus anchors there.
+@@ -70,12 +70,12 @@ export function renderPwshResult(
+     }
+   }
+   // A command may trap the termination and exit 0 after timeout; still report interruption.
+-  if (result.timedOut) markers.push(`[timed out after ${result.timeoutMs}ms]`)
++  if (result.timedOut) markers.push(`[在 ${result.timeoutMs}ms 后超时]`)
+   // A kill from outside the call (the human stopping its job) is not a
+   // command failure: the reason tells the model not to retry.
+   if (result.stopped !== undefined) markers.push(`[stopped: ${result.stopped}]`)
+   if (result.signal !== null) {
+-    markers.push(`[killed by signal: ${result.signal}]`)
++    markers.push(`[被信号终止：${result.signal}]`)
+   } else if (result.exitCode !== 0) {
+     markers.push(`[exit code: ${result.exitCode}]`)
+   }
+@@ -98,7 +98,7 @@ export function renderPwshPromoted(promoted: { jobId: string; timeoutMs: number;
+   const body = promoted.output.length > 0
+     ? promoted.output.endsWith('\n') ? promoted.output : `${promoted.output}\n`
+     : ''
+-  return `${body}[still running after ${promoted.timeoutMs}ms; moved to background job ${promoted.jobId}]`
++  return `${body}[在 ${promoted.timeoutMs}ms 后仍在运行；已移至后台任务 ${promoted.jobId}]`
+ }
+ 
+ /**
+@@ -123,10 +123,10 @@ export function renderPwshJobRead(
+ ): string {
+   const notices: string[] = []
+   if (lossy) {
+-    notices.push(`[some output was dropped from memory; full output: ${spillPaths.length > 0 ? spillPaths.join(', ') : '(unavailable)'}]`)
++    notices.push(`[部分输出已从内存中丢弃；完整输出：${spillPaths.length > 0 ? spillPaths.join('、') : '（不可用）'}]`)
+   }
+   if (sandbox?.runnerFailed) {
+-    notices.push(`[sandbox: the sandbox runner itself failed under ${sandbox.mode} mode — the command did not run; this is a sandbox problem, not a command failure]`)
++    notices.push(`[sandbox: 沙箱运行器本身在 ${sandbox.mode} 模式下失败——命令未运行；这是沙箱问题，而非命令失败]`)
+   } else if (sandbox?.denied) {
+     notices.push(sandboxDenialMarker(sandbox.mode))
+     if (escalationModes.length > 0) {

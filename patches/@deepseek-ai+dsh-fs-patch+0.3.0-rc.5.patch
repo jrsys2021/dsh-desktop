@@ -1,0 +1,190 @@
+diff --git a/node_modules/@deepseek-ai/dsh-fs-patch/lib/index.js b/node_modules/@deepseek-ai/dsh-fs-patch/lib/index.js
+index 21a31ff..ca70b7a 100644
+--- a/node_modules/@deepseek-ai/dsh-fs-patch/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-fs-patch/lib/index.js
+@@ -18,7 +18,7 @@ var PatchParseError = class extends Error {
+ 	lineNumber;
+ 	reason;
+ 	constructor(lineNumber, reason) {
+-		super(`Invalid patch at line ${lineNumber}: ${reason}`);
++		super(`补丁在第 ${lineNumber} 行无效：${reason}`);
+ 		this.lineNumber = lineNumber;
+ 		this.reason = reason;
+ 		this.name = "PatchParseError";
+@@ -50,8 +50,8 @@ function patchLines(patch) {
+ 	].includes(first.text) && last.text.endsWith("EOF") && lines.length >= 4) lines = lines.slice(1, -1);
+ 	const start = lines[0];
+ 	const end = lines.at(-1);
+-	if (trim(start.text) !== BEGIN) throw new PatchParseError(start.number, `Expected '${BEGIN}'`);
+-	if (trim(end.text) !== END) throw new PatchParseError(end.number, `Expected '${END}'`);
++	if (trim(start.text) !== BEGIN) throw new PatchParseError(start.number, `需要 '${BEGIN}'`);
++	if (trim(end.text) !== END) throw new PatchParseError(end.number, `需要 '${END}'`);
+ 	return lines.map((line, index) => index < lines.length - 1 ? {
+ 		...line,
+ 		text: line.text.replace(/\r$/u, "")
+@@ -63,8 +63,8 @@ function emptyHunk(hunk) {
+ function ensureUpdate(operation, lineNumber) {
+ 	if (operation?.kind !== "update") return;
+ 	const last = operation.hunks.at(-1);
+-	if (last === void 0) throw new PatchParseError(operation.lineNumber, `Update for '${operation.path}' requires at least one hunk`);
+-	if (emptyHunk(last)) throw new PatchParseError(lineNumber, "Update hunk must contain context, added, or removed lines");
++	if (last === void 0) throw new PatchParseError(operation.lineNumber, `'${operation.path}' 的更新至少需要一个 hunk`);
++	if (emptyHunk(last)) throw new PatchParseError(lineNumber, "更新 hunk 必须包含上下文行、新增行或删除行");
+ }
+ function newHunk(lineNumber) {
+ 	return {
+@@ -80,14 +80,14 @@ function readUpdate(operation, line) {
+ 	const marker = text === "@@" || text.startsWith("@@ ");
+ 	if (previous?.isEndOfFile) {
+ 		if (text === "") return;
+-		if (!marker) throw new PatchParseError(line.number, "Expected '@@' after '*** End of File'");
++		if (!marker) throw new PatchParseError(line.number, "'*** End of File' 后需要 '@@'");
+ 	}
+ 	if (previous === void 0 && operation.moveTo === void 0 && text.startsWith(MOVE)) {
+ 		operation.moveTo = text.slice(13);
+ 		return;
+ 	}
+ 	if (marker) {
+-		if (previous !== void 0 && emptyHunk(previous)) throw new PatchParseError(line.number, "Update hunk must contain context, added, or removed lines");
++		if (previous !== void 0 && emptyHunk(previous)) throw new PatchParseError(line.number, "更新 hunk 必须包含上下文行、新增行或删除行");
+ 		const hunk = newHunk(line.number);
+ 		if (text.startsWith("@@ ")) hunk.context = text.slice(3);
+ 		operation.hunks.push(hunk);
+@@ -95,13 +95,13 @@ function readUpdate(operation, line) {
+ 	}
+ 	if (text === EOF) {
+ 		if (previous !== void 0) {
+-			if (emptyHunk(previous)) throw new PatchParseError(line.number, "Update hunk must contain context, added, or removed lines");
++			if (emptyHunk(previous)) throw new PatchParseError(line.number, "更新 hunk 必须包含上下文行、新增行或删除行");
+ 			previous.isEndOfFile = true;
+ 		}
+ 		return;
+ 	}
+ 	const prefix = line.text[0];
+-	if (line.text !== "" && prefix !== " " && prefix !== "+" && prefix !== "-") throw new PatchParseError(line.number, "Expected a context (' '), added ('+'), removed ('-') line, or '@@'");
++	if (line.text !== "" && prefix !== " " && prefix !== "+" && prefix !== "-") throw new PatchParseError(line.number, "需要上下文行（' '）、新增行（'+'）、删除行（'-'）或 '@@'");
+ 	const hunk = previous ?? newHunk(line.number);
+ 	if (previous === void 0) operation.hunks.push(hunk);
+ 	const content = line.text.slice(1);
+@@ -126,7 +126,7 @@ function parsePatch(patch) {
+ 		const operation = operations.at(-1);
+ 		const header = operation?.kind === "update" && line !== lines.at(-1) ? trimEnd(line.text) : trim(line.text);
+ 		if (ended && line !== lines.at(-1)) {
+-			if (trim(line.text) !== "") throw new PatchParseError(line.number, `Unexpected content after '${END}'`);
++			if (trim(line.text) !== "") throw new PatchParseError(line.number, `'${END}' 后存在意外内容`);
+ 			continue;
+ 		}
+ 		if (header === END) {
+@@ -155,10 +155,10 @@ function parsePatch(patch) {
+ 				lineNumber: line.number,
+ 				hunks: []
+ 			});
+-		} else if (operations.length === 0 && header.startsWith("*** Environment ID:")) throw new PatchParseError(line.number, "Environment ID headers are unsupported; the caller selects the filesystem provider");
++		} else if (operations.length === 0 && header.startsWith("*** Environment ID:")) throw new PatchParseError(line.number, "不支持 Environment ID 头；由调用方选择文件系统提供方");
+ 		else if (operation?.kind === "add" && line.text.startsWith("+")) operation.content += `${line.text.slice(1)}\n`;
+ 		else if (operation?.kind === "update") readUpdate(operation, line);
+-		else throw new PatchParseError(line.number, "Expected an Add File, Delete File, or Update File header; added content must start with +");
++		else throw new PatchParseError(line.number, "需要 Add File、Delete File 或 Update File 头；新增内容必须以 + 开头");
+ 	}
+ 	return operations;
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-fs-patch/src/parse.ts b/node_modules/@deepseek-ai/dsh-fs-patch/src/parse.ts
+index 8aa5132..d08f625 100644
+--- a/node_modules/@deepseek-ai/dsh-fs-patch/src/parse.ts
++++ b/node_modules/@deepseek-ai/dsh-fs-patch/src/parse.ts
+@@ -20,7 +20,7 @@ const WHITE_SPACE = /\p{White_Space}/u
+ /** Syntax failure with a one-based line in the original input, including any wrapper. */
+ export class PatchParseError extends Error {
+   constructor(readonly lineNumber: number, readonly reason: string) {
+-    super(`Invalid patch at line ${lineNumber}: ${reason}`)
++    super(`补丁在第 ${lineNumber} 行无效：${reason}`)
+     this.name = 'PatchParseError'
+   }
+ }
+@@ -56,10 +56,10 @@ function patchLines(patch: string): InputLine[] {
+   const start = lines[0] as InputLine
+   const end = lines.at(-1) as InputLine
+   if (trim(start.text) !== BEGIN) {
+-    throw new PatchParseError(start.number, `Expected '${BEGIN}'`)
++    throw new PatchParseError(start.number, `需要 '${BEGIN}'`)
+   }
+   if (trim(end.text) !== END) {
+-    throw new PatchParseError(end.number, `Expected '${END}'`)
++    throw new PatchParseError(end.number, `需要 '${END}'`)
+   }
+   // Codex joins Rust str::lines output, then its streaming parser strips CR before LF again.
+   return lines.map((line, index) => index < lines.length - 1
+@@ -75,10 +75,10 @@ function ensureUpdate(operation: PatchOperation | undefined, lineNumber: number)
+   if (operation?.kind !== 'update') return
+   const last = operation.hunks.at(-1)
+   if (last === undefined) {
+-    throw new PatchParseError(operation.lineNumber, `Update for '${operation.path}' requires at least one hunk`)
++    throw new PatchParseError(operation.lineNumber, `'${operation.path}' 的更新至少需要一个 hunk`)
+   }
+   if (emptyHunk(last)) {
+-    throw new PatchParseError(lineNumber, 'Update hunk must contain context, added, or removed lines')
++    throw new PatchParseError(lineNumber, '更新 hunk 必须包含上下文行、新增行或删除行')
+   }
+ }
+ 
+@@ -92,7 +92,7 @@ function readUpdate(operation: Extract<PatchOperation, { kind: 'update' }>, line
+   const marker = text === '@@' || text.startsWith('@@ ')
+   if (previous?.isEndOfFile) {
+     if (text === '') return
+-    if (!marker) throw new PatchParseError(line.number, "Expected '@@' after '*** End of File'")
++    if (!marker) throw new PatchParseError(line.number, "'*** End of File' 后需要 '@@'")
+   }
+   if (previous === undefined && operation.moveTo === undefined && text.startsWith(MOVE)) {
+     operation.moveTo = text.slice(MOVE.length)
+@@ -100,7 +100,7 @@ function readUpdate(operation: Extract<PatchOperation, { kind: 'update' }>, line
+   }
+   if (marker) {
+     if (previous !== undefined && emptyHunk(previous)) {
+-      throw new PatchParseError(line.number, 'Update hunk must contain context, added, or removed lines')
++      throw new PatchParseError(line.number, '更新 hunk 必须包含上下文行、新增行或删除行')
+     }
+     const hunk = newHunk(line.number)
+     if (text.startsWith('@@ ')) hunk.context = text.slice(3)
+@@ -110,7 +110,7 @@ function readUpdate(operation: Extract<PatchOperation, { kind: 'update' }>, line
+   if (text === EOF) {
+     if (previous !== undefined) {
+       if (emptyHunk(previous)) {
+-        throw new PatchParseError(line.number, 'Update hunk must contain context, added, or removed lines')
++        throw new PatchParseError(line.number, '更新 hunk 必须包含上下文行、新增行或删除行')
+       }
+       previous.isEndOfFile = true
+     }
+@@ -118,7 +118,7 @@ function readUpdate(operation: Extract<PatchOperation, { kind: 'update' }>, line
+   }
+   const prefix = line.text[0]
+   if (line.text !== '' && prefix !== ' ' && prefix !== '+' && prefix !== '-') {
+-    throw new PatchParseError(line.number, "Expected a context (' '), added ('+'), removed ('-') line, or '@@'")
++    throw new PatchParseError(line.number, "需要上下文行（' '）、新增行（'+'）、删除行（'-'）或 '@@'")
+   }
+   const hunk = previous ?? newHunk(line.number)
+   if (previous === undefined) operation.hunks.push(hunk)
+@@ -146,7 +146,7 @@ export function parsePatch(patch: string): PatchOperation[] {
+     // The final marker is trimmed even in update mode by Codex's batch-parser finish step.
+     const header = operation?.kind === 'update' && line !== lines.at(-1) ? trimEnd(line.text) : trim(line.text)
+     if (ended && line !== lines.at(-1)) {
+-      if (trim(line.text) !== '') throw new PatchParseError(line.number, `Unexpected content after '${END}'`)
++      if (trim(line.text) !== '') throw new PatchParseError(line.number, `'${END}' 后存在意外内容`)
+       continue
+     }
+     if (header === END) {
+@@ -162,13 +162,13 @@ export function parsePatch(patch: string): PatchOperation[] {
+       ensureUpdate(operation, line.number)
+       operations.push({ kind: 'update', path: header.slice(UPDATE.length), lineNumber: line.number, hunks: [] })
+     } else if (operations.length === 0 && header.startsWith('*** Environment ID:')) {
+-      throw new PatchParseError(line.number, 'Environment ID headers are unsupported; the caller selects the filesystem provider')
++      throw new PatchParseError(line.number, '不支持 Environment ID 头；由调用方选择文件系统提供方')
+     } else if (operation?.kind === 'add' && line.text.startsWith('+')) {
+       operation.content += `${line.text.slice(1)}\n`
+     } else if (operation?.kind === 'update') {
+       readUpdate(operation, line)
+     } else {
+-      throw new PatchParseError(line.number, 'Expected an Add File, Delete File, or Update File header; added content must start with +')
++      throw new PatchParseError(line.number, '需要 Add File、Delete File 或 Update File 头；新增内容必须以 + 开头')
+     }
+   }
+   return operations

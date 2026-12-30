@@ -1,0 +1,26 @@
+diff --git a/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/lib/index.js b/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/lib/index.js
+index 56dd457..29396ca 100644
+--- a/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/lib/index.js
+@@ -5,7 +5,7 @@ import { deepFreeze } from "@deepseek-ai/dsh-util-values";
+ //#region lib/types/config.js
+ /** Configuration resolution for deterministic tool-result pruning. */
+ /** Fixed marker substituted for every removed middle span. */
+-const PRUNE_MARKER = "\n\n[... tool result middle pruned ...]\n\n";
++const PRUNE_MARKER = "\n\n[... 工具结果中段已裁剪 ...]\n\n";
+ /** Low-friction defaults for coding-agent tool output. */
+ const DEFAULTS = deepFreeze({
+ 	thresholdChars: 8192,
+diff --git a/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/src/config.ts b/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/src/config.ts
+index 3a2a376..e8f4a40 100644
+--- a/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/src/config.ts
++++ b/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/src/config.ts
+@@ -4,7 +4,7 @@ import { deepFreeze } from '@deepseek-ai/dsh-util-values'
+ import type { ResolvedConfig, ToolResultPruneConfig } from './types.ts'
+ 
+ /** Fixed marker substituted for every removed middle span. */
+-export const PRUNE_MARKER = '\n\n[... tool result middle pruned ...]\n\n'
++export const PRUNE_MARKER = '\n\n[... 工具结果中段已裁剪 ...]\n\n'
+ 
+ /** Low-friction defaults for coding-agent tool output. */
+ export const DEFAULTS: ResolvedConfig = deepFreeze({

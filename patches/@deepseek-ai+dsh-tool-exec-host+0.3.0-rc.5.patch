@@ -1,0 +1,301 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-exec-host/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-exec-host/lib/index.js
+index 69086ff..2ef3bd0 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-exec-host/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-exec-host/lib/index.js
+@@ -8,7 +8,7 @@ import { isAbsolute } from "node:path";
+ import { Service } from "@deepseek-ai/cordis";
+ //#region lib/types/aliases.js
+ /** Display name of the local machine. */
+-const LOCAL_DISPLAY_NAME = "Local machine";
++const LOCAL_DISPLAY_NAME = "本机";
+ /** A registered execution host handle equals the configured local alias. */
+ var ExecHostAliasConflictError = class extends HarnessError {
+ 	/** @param alias - the conflicting name. */
+@@ -151,19 +151,19 @@ function changeHostTool(execHosts, aliases, selection, workingDirectory) {
+ 		name: CHANGE_HOST_NAME,
+ 		host: "explicit",
+ 		description: [
+-			"Select the host that your following tool calls run on; tool names and parameters stay the same.",
+-			"Tools that do not support the selected host fail; select the local host to use them again.",
+-			`Called from a ${RUN_CODE_NAME} program, the selection applies from the next ${RUN_CODE_NAME} call, and the program keeps running on its current host.`
++			"选择后续工具调用运行的主机；工具名称和参数保持不变。",
++			"不支持所选主机的工具会失败；请选择本机以继续使用它们。",
++			`从 ${RUN_CODE_NAME} 程序内调用时，此选择从下一次 ${RUN_CODE_NAME} 调用起生效，当前程序仍在原主机上继续运行。`
+ 		].join(" "),
+ 		parameters: {
+ 			host: {
+ 				type: "string",
+ 				required: true,
+-				description: "Host to run the following tool calls on. Use list_host to find host names."
++				description: "后续工具调用运行的主机。可使用 list_host 查看主机名。"
+ 			},
+ 			cwd: {
+ 				type: "string",
+-				description: "Directory on the host that relative paths resolve against; relative to the host's last directory. Defaults to the last directory used on that host, else the host's default directory. Not accepted for the local host."
++				description: "该主机上用于解析相对路径的目录；相对路径基于该主机上次使用的目录。默认为该主机上次使用的目录，否则为该主机的默认目录。本机不接受此参数。"
+ 			}
+ 		},
+ 		output: {
+@@ -190,22 +190,22 @@ function changeHostTool(execHosts, aliases, selection, workingDirectory) {
+ 				}
+ 			},
+ 			render: (_args, value) => {
+-				const where = `${JSON.stringify(value.host)} (${value.displayName}) in ${value.cwd === null ? "the working directory" : JSON.stringify(value.cwd)}`;
++				const where = `${JSON.stringify(value.host)}（${value.displayName}），目录为 ${value.cwd === null ? "当前工作目录" : JSON.stringify(value.cwd)}`;
+ 				return [{
+ 					type: "text",
+-					text: value.deferred ? `Tool calls run on ${where} from the next ${RUN_CODE_NAME} call; this program keeps running on its current host.` : `Tool calls now run on ${where}.`
++					text: value.deferred ? `工具调用将从下一次 ${RUN_CODE_NAME} 调用起在 ${where} 运行；当前程序仍在原主机上继续运行。` : `工具调用现在开始在 ${where} 运行。`
+ 				}];
+ 			}
+ 		},
+ 		async execute(args, exec) {
+ 			const agent = exec.agent;
+-			if (agent === void 0) throw new ToolContextUnavailableError("change_host requires an owning agent session");
++			if (agent === void 0) throw new ToolContextUnavailableError("change_host 需要所属的 agent 会话");
+ 			const { session } = agent;
+ 			selection.assertSelectable(session);
+ 			const target = aliases.resolve(args.host);
+ 			const deferred = exec.parent !== void 0;
+ 			if (target.host === void 0) {
+-				if (args.cwd !== void 0) throw new ToolArgsError(["cwd is not accepted for the local host; it keeps the working directory"]);
++				if (args.cwd !== void 0) throw new ToolArgsError(["本机不接受 cwd；本机会保持工作目录"]);
+ 				if (selection.current(session) !== void 0) selection.select(session, workingDirectory.get(session), void 0);
+ 				return {
+ 					host: target.alias,
+@@ -219,7 +219,7 @@ function changeHostTool(execHosts, aliases, selection, workingDirectory) {
+ 				base: selection.cwd(session, handle) ?? null,
+ 				path: args.cwd ?? null
+ 			}, { signal: exec.signal });
+-			if (directory.kind !== "directory") throw new ToolArgsError([`${JSON.stringify(directory.path)} ${directory.kind === "missing" ? "does not exist" : "is not a directory"} on host ${JSON.stringify(target.alias)}`]);
++			if (directory.kind !== "directory") throw new ToolArgsError([`主机 ${JSON.stringify(target.alias)} 上的 ${JSON.stringify(directory.path)} ${directory.kind === "missing" ? "不存在" : "不是目录"}`]);
+ 			exec.signal.throwIfAborted();
+ 			if (selection.current(session) !== target.host || selection.cwd(session, handle) !== directory.path) selection.select(session, workingDirectory.get(session), {
+ 				host: handle,
+@@ -234,7 +234,7 @@ function changeHostTool(execHosts, aliases, selection, workingDirectory) {
+ 		},
+ 		presentCall: (args) => ({
+ 			card: "generic",
+-			title: `Change host to ${args.host}`,
++			title: `切换主机到 ${args.host}`,
+ 			kind: "other",
+ 			rawInput: args
+ 		})
+@@ -251,7 +251,7 @@ function changeHostTool(execHosts, aliases, selection, workingDirectory) {
+ function listHostTool(aliases) {
+ 	return defineTool({
+ 		name: "list_host",
+-		description: "List the configured hosts and their display names.",
++		description: "列出已配置的主机及其显示名称。",
+ 		host: "independent",
+ 		isConcurrencySafe: () => true,
+ 		parameters: {},
+@@ -275,7 +275,7 @@ function listHostTool(aliases) {
+ 			},
+ 			render: (_args, hosts) => [{
+ 				type: "text",
+-				text: ["Available hosts:", ...hosts.map(({ host, displayName }) => `${JSON.stringify(host)} (${JSON.stringify(displayName)})`)].join("\n")
++				text: ["可用主机：", ...hosts.map(({ host, displayName }) => `${JSON.stringify(host)} (${JSON.stringify(displayName)})`)].join("\n")
+ 			}]
+ 		},
+ 		execute: () => Promise.resolve(aliases.list().map(({ alias, displayName }) => ({
+@@ -608,7 +608,7 @@ var ToolExecHostService = class extends Service {
+ 			base: null,
+ 			path: target.cwd
+ 		}, { signal: this.lifetime.signal });
+-		if (directory.kind !== "directory") throw new ToolExecHostSelectionError(`${JSON.stringify(directory.path)} ${directory.kind === "missing" ? "does not exist" : "is not a directory"} on host ${JSON.stringify(target.host)}`);
++		if (directory.kind !== "directory") throw new ToolExecHostSelectionError(`主机 ${JSON.stringify(target.host)} 上的 ${JSON.stringify(directory.path)} ${directory.kind === "missing" ? "不存在" : "不是目录"}`);
+ 		this.store.select(session, this.workingDirectory.get(session), {
+ 			host: found.alias,
+ 			cwd: directory.path
+@@ -656,7 +656,7 @@ var ParameterStyle = class extends EntryStyle {
+ 		if (declared) throw new ToolCompositionError(`tool "${definition.name}" already declares the parameter "${parameter}" that names its execution host; change the tool-exec-host parameter`);
+ 		const added = {
+ 			type: "string",
+-			description: `Host to run this call on. Omit it, or pass ${JSON.stringify(this.aliases.localAlias)}, to run on the local machine.`
++			description: `本次调用运行的主机。省略或传入 ${JSON.stringify(this.aliases.localAlias)} 时在本机运行。`
+ 		};
+ 		return copyDefinition(definition, {
+ 			...definition.host === "bound" ? { parameters: {
+@@ -811,7 +811,7 @@ var PrefixStyle = class {
+ 				resolveHost: (_args, exec) => this.target(exec, host)
+ 			});
+ 			Object.defineProperty(copy, "description", {
+-				get: () => `Runs on host ${JSON.stringify(host)}. ${definition.description}`,
++				get: () => `在主机 ${JSON.stringify(host)} 上运行。${definition.description}`,
+ 				enumerable: true,
+ 				configurable: true
+ 			});
+@@ -920,12 +920,12 @@ async function apply(ctx, config) {
+ 				text: ({ agent }) => {
+ 					if (agent === void 0) return "";
+ 					const selected = selection.selected(agent.session);
+-					if (selected === void 0) return `Tool calls run on the local machine, host ${JSON.stringify(aliases.localAlias)}.`;
++					if (selected === void 0) return `工具调用在本机运行，主机为 ${JSON.stringify(aliases.localAlias)}。`;
+ 					const { alias, displayName } = aliases.describe(selected.id);
+ 					return [
+-						`Tool calls run on host ${JSON.stringify(alias)} (${displayName}) in directory ${JSON.stringify(selected.cwd)}; relative paths resolve against that directory.`,
+-						`The working directory applies to host ${JSON.stringify(aliases.localAlias)}.`,
+-						"Tools that do not support this host fail."
++						`工具调用在主机 ${JSON.stringify(alias)}（${displayName}）的目录 ${JSON.stringify(selected.cwd)} 中运行；相对路径基于该目录解析。`,
++						`工作目录适用于主机 ${JSON.stringify(aliases.localAlias)}。`,
++						"不支持此主机的工具会失败。"
+ 					].join(" ");
+ 				}
+ 			});
+diff --git a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/aliases.ts b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/aliases.ts
+index 74e9bb2..e23c15b 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/aliases.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/aliases.ts
+@@ -15,7 +15,7 @@ export interface ExecHostAlias {
+ }
+ 
+ /** Display name of the local machine. */
+-const LOCAL_DISPLAY_NAME = 'Local machine'
++const LOCAL_DISPLAY_NAME = '本机'
+ 
+ /** A registered execution host handle equals the configured local alias. */
+ export class ExecHostAliasConflictError extends HarnessError {
+diff --git a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/change-host.ts b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/change-host.ts
+index a5e4cdf..5f65ab3 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/change-host.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/change-host.ts
+@@ -73,15 +73,15 @@ export function changeHostTool(
+     name: CHANGE_HOST_NAME,
+     host: 'explicit',
+     description: [
+-      'Select the host that your following tool calls run on; tool names and parameters stay the same.',
+-      'Tools that do not support the selected host fail; select the local host to use them again.',
+-      `Called from a ${RUN_CODE_NAME} program, the selection applies from the next ${RUN_CODE_NAME} call, and the program keeps running on its current host.`,
++      '选择后续工具调用运行的主机；工具名称和参数保持不变。',
++      '不支持所选主机的工具会失败；请选择本机以继续使用它们。',
++      `从 ${RUN_CODE_NAME} 程序内调用时，此选择从下一次 ${RUN_CODE_NAME} 调用起生效，当前程序仍在原主机上继续运行。`,
+     ].join(' '),
+     parameters: {
+-      host: { type: 'string', required: true, description: 'Host to run the following tool calls on. Use list_host to find host names.' },
++      host: { type: 'string', required: true, description: '后续工具调用运行的主机。可使用 list_host 查看主机名。' },
+       cwd: {
+         type: 'string',
+-        description: 'Directory on the host that relative paths resolve against; relative to the host\'s last directory. Defaults to the last directory used on that host, else the host\'s default directory. Not accepted for the local host.',
++        description: '该主机上用于解析相对路径的目录；相对路径基于该主机上次使用的目录。默认为该主机上次使用的目录，否则为该主机的默认目录。本机不接受此参数。',
+       },
+     },
+     output: {
+@@ -96,18 +96,18 @@ export function changeHostTool(
+         },
+       },
+       render: (_args, value) => {
+-        const where = `${JSON.stringify(value.host)} (${value.displayName}) in ${value.cwd === null ? 'the working directory' : JSON.stringify(value.cwd)}`
++        const where = `${JSON.stringify(value.host)}（${value.displayName}），目录为 ${value.cwd === null ? '当前工作目录' : JSON.stringify(value.cwd)}`
+         return [{
+           type: 'text',
+           text: value.deferred
+-            ? `Tool calls run on ${where} from the next ${RUN_CODE_NAME} call; this program keeps running on its current host.`
+-            : `Tool calls now run on ${where}.`,
++            ? `工具调用将从下一次 ${RUN_CODE_NAME} 调用起在 ${where} 运行；当前程序仍在原主机上继续运行。`
++            : `工具调用现在开始在 ${where} 运行。`,
+         }]
+       },
+     },
+     async execute(args, exec) {
+       const agent = exec.agent
+-      if (agent === undefined) throw new ToolContextUnavailableError('change_host requires an owning agent session')
++      if (agent === undefined) throw new ToolContextUnavailableError('change_host 需要所属的 agent 会话')
+       const { session } = agent
+       // Checkout records describe local directories, so such a Session stays on this machine: refused here, before any
+       // host is contacted, and again by `select()` for every writer of the event.
+@@ -116,7 +116,7 @@ export function changeHostTool(
+       // A program's calls keep the host of their run_code call; the selection binds later root calls.
+       const deferred = exec.parent !== undefined
+       if (target.host === undefined) {
+-        if (args.cwd !== undefined) throw new ToolArgsError(['cwd is not accepted for the local host; it keeps the working directory'])
++        if (args.cwd !== undefined) throw new ToolArgsError(['本机不接受 cwd；本机会保持工作目录'])
+         if (selection.current(session) !== undefined) selection.select(session, workingDirectory.get(session), undefined)
+         return { host: target.alias, displayName: target.displayName, cwd: null, deferred }
+       }
+@@ -124,7 +124,7 @@ export function changeHostTool(
+       const base = selection.cwd(session, handle) ?? null
+       const directory = await resolve(handle, { base, path: args.cwd ?? null }, { signal: exec.signal })
+       if (directory.kind !== 'directory') {
+-        throw new ToolArgsError([`${JSON.stringify(directory.path)} ${directory.kind === 'missing' ? 'does not exist' : 'is not a directory'} on host ${JSON.stringify(target.alias)}`])
++        throw new ToolArgsError([`主机 ${JSON.stringify(target.alias)} 上的 ${JSON.stringify(directory.path)} ${directory.kind === 'missing' ? '不存在' : '不是目录'}`])
+       }
+       exec.signal.throwIfAborted()
+       if (selection.current(session) !== target.host || selection.cwd(session, handle) !== directory.path) {
+@@ -132,6 +132,6 @@ export function changeHostTool(
+       }
+       return { host: target.alias, displayName: target.displayName, cwd: directory.path, deferred }
+     },
+-    presentCall: args => ({ card: 'generic', title: `Change host to ${args.host}`, kind: 'other', rawInput: args }),
++    presentCall: args => ({ card: 'generic', title: `切换主机到 ${args.host}`, kind: 'other', rawInput: args }),
+   })
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/index.ts
+index 45e9201..dadabe5 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/index.ts
+@@ -108,12 +108,12 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+           if (agent === undefined) return ''
+           const selected = selection.selected(agent.session)
+           // Stated also for the local host, so a selection that ended without change_host is visible.
+-          if (selected === undefined) return `Tool calls run on the local machine, host ${JSON.stringify(aliases.localAlias)}.`
++          if (selected === undefined) return `工具调用在本机运行，主机为 ${JSON.stringify(aliases.localAlias)}。`
+           const { alias, displayName } = aliases.describe(selected.id)
+           return [
+-            `Tool calls run on host ${JSON.stringify(alias)} (${displayName}) in directory ${JSON.stringify(selected.cwd)}; relative paths resolve against that directory.`,
+-            `The working directory applies to host ${JSON.stringify(aliases.localAlias)}.`,
+-            'Tools that do not support this host fail.',
++            `工具调用在主机 ${JSON.stringify(alias)}（${displayName}）的目录 ${JSON.stringify(selected.cwd)} 中运行；相对路径基于该目录解析。`,
++            `工作目录适用于主机 ${JSON.stringify(aliases.localAlias)}。`,
++            '不支持此主机的工具会失败。',
+           ].join(' ')
+         },
+       })
+diff --git a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/list-host.ts b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/list-host.ts
+index c5e8b22..e629672 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/list-host.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/list-host.ts
+@@ -10,7 +10,7 @@ import type { ExecHostAliases } from './aliases.ts'
+ export function listHostTool(aliases: ExecHostAliases): ToolDefinition {
+   return defineTool({
+     name: 'list_host',
+-    description: 'List the configured hosts and their display names.',
++    description: '列出已配置的主机及其显示名称。',
+     host: 'independent',
+     isConcurrencySafe: () => true,
+     parameters: {},
+@@ -28,7 +28,7 @@ export function listHostTool(aliases: ExecHostAliases): ToolDefinition {
+       },
+       render: (_args, hosts) => [{
+         type: 'text',
+-        text: ['Available hosts:', ...hosts.map(({ host, displayName }) => `${JSON.stringify(host)} (${JSON.stringify(displayName)})`)].join('\n'),
++        text: ['可用主机：', ...hosts.map(({ host, displayName }) => `${JSON.stringify(host)} (${JSON.stringify(displayName)})`)].join('\n'),
+       }],
+     },
+     execute: () => Promise.resolve(aliases.list().map(({ alias, displayName }) => ({ host: alias, displayName }))),
+diff --git a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/parameter-style.ts b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/parameter-style.ts
+index c637a6f..1ea4834 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/parameter-style.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/parameter-style.ts
+@@ -40,7 +40,7 @@ export class ParameterStyle extends EntryStyle {
+     if (declared) {
+       throw new ToolCompositionError(`tool "${definition.name}" already declares the parameter "${parameter}" that names its execution host; change the tool-exec-host parameter`)
+     }
+-    const added = { type: 'string', description: `Host to run this call on. Omit it, or pass ${JSON.stringify(this.aliases.localAlias)}, to run on the local machine.` }
++    const added = { type: 'string', description: `本次调用运行的主机。省略或传入 ${JSON.stringify(this.aliases.localAlias)} 时在本机运行。` }
+     const schema = definition.host === 'bound'
+       ? { parameters: { ...definition.parameters, properties: { ...properties, [parameter]: added } } }
+       : {}
+diff --git a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/prefix-style.ts b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/prefix-style.ts
+index b0c1c53..89dae82 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-exec-host/src/prefix-style.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-exec-host/src/prefix-style.ts
+@@ -105,7 +105,7 @@ export class PrefixStyle implements ExecHostStyle {
+       }
+       copy = copyDefinition(definition, { name, resolveHost: (_args, exec) => this.target(exec, host) })
+       Object.defineProperty(copy, 'description', {
+-        get: () => `Runs on host ${JSON.stringify(host)}. ${definition.description}`,
++        get: () => `在主机 ${JSON.stringify(host)} 上运行。${definition.description}`,
+         enumerable: true,
+         configurable: true,
+       })

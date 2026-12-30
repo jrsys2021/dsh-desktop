@@ -1,0 +1,182 @@
+diff --git a/node_modules/@deepseek-ai/dsh-sandbox/lib/index.js b/node_modules/@deepseek-ai/dsh-sandbox/lib/index.js
+index 7cdd30f..8e1259e 100644
+--- a/node_modules/@deepseek-ai/dsh-sandbox/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-sandbox/lib/index.js
+@@ -142,9 +142,9 @@ const ESCALATION_TARGETS = ["workspace-write", "danger-full-access"];
+ * @param justification - the raw `justification` argument, if given.
+ */
+ function validateEscalationArgs(sandboxPermissions, justification) {
+-	if (sandboxPermissions !== void 0 && justification === void 0) throw new SandboxEscalationError("invalid escalation: sandbox_permissions requires a justification", "SANDBOX_ESCALATION_INVALID_ARGUMENT");
+-	if (justification !== void 0 && sandboxPermissions === void 0) throw new SandboxEscalationError("invalid escalation: justification is only valid together with sandbox_permissions", "SANDBOX_ESCALATION_INVALID_ARGUMENT");
+-	if (justification !== void 0 && justification.trim().length === 0) throw new SandboxEscalationError("invalid justification: expected a non-empty sentence", "SANDBOX_ESCALATION_INVALID_ARGUMENT");
++	if (sandboxPermissions !== void 0 && justification === void 0) throw new SandboxEscalationError("无效的提权请求：sandbox_permissions 需要同时提供 justification", "SANDBOX_ESCALATION_INVALID_ARGUMENT");
++	if (justification !== void 0 && sandboxPermissions === void 0) throw new SandboxEscalationError("无效的提权请求：justification 只能与 sandbox_permissions 一起使用", "SANDBOX_ESCALATION_INVALID_ARGUMENT");
++	if (justification !== void 0 && justification.trim().length === 0) throw new SandboxEscalationError("无效的 justification：需要提供非空说明", "SANDBOX_ESCALATION_INVALID_ARGUMENT");
+ }
+ /**
+ * The model-facing denial marker — the one vocabulary both enforcing families
+@@ -155,7 +155,7 @@ function validateEscalationArgs(sandboxPermissions, justification) {
+ * @returns the marker line, exactly as the model sees it.
+ */
+ function sandboxDenialMarker(mode) {
+-	return `[sandbox: file access denied under ${mode} mode]`;
++	return `[sandbox: 在 ${mode} 模式下文件访问被拒绝]`;
+ }
+ /**
+ * The same-turn escalation hint that rides a denial when the composition
+@@ -167,7 +167,8 @@ function sandboxDenialMarker(mode) {
+ * @returns the hint line, exactly as the model sees it.
+ */
+ function escalationHintMarker(subject) {
+-	return `[sandbox: escalation available — retry this exact ${subject} once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]`;
++	const label = subject === "command" ? "命令" : subject === "operation" ? "操作" : subject;
++		return `[sandbox: 可以申请提权 — 请使用 sandbox_permissions（足够的最窄更宽模式）+ justification 重试这一次精确的${label}；审批提示会询问用户]`;
+ }
+ /**
+ * The model-facing `sandbox_permissions` parameter description, which carries
+@@ -177,7 +178,8 @@ function escalationHintMarker(subject) {
+ * @returns the parameter description, exactly as the model sees it.
+ */
+ function sandboxPermissionsDescription(subject) {
+-	return `The narrowest wider sandbox mode for a one-shot retry of the exact ${subject} the sandbox just denied; the retry asks the user for approval.`;
++        const label = subject === "command" ? "命令" : subject === "operation" ? "操作" : subject;
++        return `针对沙箱刚刚拒绝的准确${label}，用于一次性重试的最窄更高权限沙箱模式；重试会请求用户批准。`;
+ }
+ /**
+ * Resolve a sandbox permission request before execution. The sandbox never
+@@ -194,24 +196,24 @@ function sandboxPermissionsDescription(subject) {
+ async function approveEscalation(request, approval) {
+ 	const { requestedMode: mode, effectiveMode, justification, subject, host } = request;
+ 	if (mode === effectiveMode || (WIDER_MODES[mode] ?? []).includes(effectiveMode)) return effectiveMode;
+-	if (!(WIDER_MODES[effectiveMode] ?? []).includes(mode)) throw new SandboxEscalationError(`unsupported sandbox escalation from "${effectiveMode}" to "${mode}"`, "SANDBOX_ESCALATION_INVALID_ARGUMENT");
+-	if (approval.approver === void 0) throw new SandboxEscalationError(`sandbox escalation to "${mode}" requires approval, but no approval service is composed`, "SANDBOX_ESCALATION_UNAVAILABLE");
+-	if (approval.agent === void 0) throw new SandboxEscalationError(`sandbox escalation to "${mode}" requires approval, but the call has no agent to route it through`, "SANDBOX_ESCALATION_UNAVAILABLE");
++	if (!(WIDER_MODES[effectiveMode] ?? []).includes(mode)) throw new SandboxEscalationError(`不支持的沙箱提权：从 "${effectiveMode}" 到 "${mode}"`, "SANDBOX_ESCALATION_INVALID_ARGUMENT");
++	if (approval.approver === void 0) throw new SandboxEscalationError(`提权到沙箱模式 "${mode}" 需要审批，但未组合审批服务`, "SANDBOX_ESCALATION_UNAVAILABLE");
++	if (approval.agent === void 0) throw new SandboxEscalationError(`提权到沙箱模式 "${mode}" 需要审批，但此调用没有可路由审批的智能体`, "SANDBOX_ESCALATION_UNAVAILABLE");
+ 	const outcome = await approval.approver.request({
+ 		agent: approval.agent,
+ 		toolName: approval.toolName,
+ 		callId: approval.callId,
+-		reason: host === void 0 ? `escalate sandbox to ${mode}: ${justification}` : `escalate sandbox to ${mode} on ${host.name} in ${host.directory}: ${justification}`,
++		reason: host === void 0 ? `将沙箱提权到 ${mode}：${justification}` : `在 ${host.name} 的 ${host.directory} 中将沙箱提权到 ${mode}：${justification}`,
+ 		displayReason: escalationDisplayReason(mode, justification, host),
+ 		...approval.signal ? { signal: approval.signal } : {}
+ 	});
+ 	switch (outcome) {
+ 		case "allowed-once": return mode;
+-		case "rejected": throw new SandboxEscalationError(`the user rejected escalating this ${subject} to "${mode}"; it stays denied, so stop and explain instead of working around it`, "SANDBOX_ESCALATION_REJECTED");
++		case "rejected": throw new SandboxEscalationError(`用户拒绝了将此${subject === "command" ? "命令" : subject === "operation" ? "操作" : subject}提权到 "${mode}"；操作仍被拒绝，请停止并解释，不要绕过限制`, "SANDBOX_ESCALATION_REJECTED");
+ 		case "cancelled":
+ 			approval.signal?.throwIfAborted();
+-			throw new SandboxEscalationError(`approval for escalating to "${mode}" was cancelled`, "SANDBOX_ESCALATION_CANCELLED");
+-		case "unavailable": throw new SandboxEscalationError(`sandbox escalation to "${mode}" requires approval, but no approval channel is available`, "SANDBOX_ESCALATION_UNAVAILABLE");
++			throw new SandboxEscalationError(`提权到 "${mode}" 的审批已取消`, "SANDBOX_ESCALATION_CANCELLED");
++		case "unavailable": throw new SandboxEscalationError(`提权到沙箱模式 "${mode}" 需要审批，但没有可用的审批通道`, "SANDBOX_ESCALATION_UNAVAILABLE");
+ 		default: return assertNever(outcome, "EscalationOutcome");
+ 	}
+ }
+diff --git a/node_modules/@deepseek-ai/dsh-sandbox/src/escalation.ts b/node_modules/@deepseek-ai/dsh-sandbox/src/escalation.ts
+index 14cbd60..5f55ddd 100644
+--- a/node_modules/@deepseek-ai/dsh-sandbox/src/escalation.ts
++++ b/node_modules/@deepseek-ai/dsh-sandbox/src/escalation.ts
+@@ -87,13 +87,13 @@ export const ESCALATION_TARGETS: readonly SandboxMode[] = ['workspace-write', 'd
+  */
+ export function validateEscalationArgs(sandboxPermissions: string | undefined, justification: string | undefined): void {
+   if (sandboxPermissions !== undefined && justification === undefined) {
+-    throw new SandboxEscalationError('invalid escalation: sandbox_permissions requires a justification', 'SANDBOX_ESCALATION_INVALID_ARGUMENT')
++    throw new SandboxEscalationError('无效的提权请求：sandbox_permissions 需要同时提供 justification', 'SANDBOX_ESCALATION_INVALID_ARGUMENT')
+   }
+   if (justification !== undefined && sandboxPermissions === undefined) {
+-    throw new SandboxEscalationError('invalid escalation: justification is only valid together with sandbox_permissions', 'SANDBOX_ESCALATION_INVALID_ARGUMENT')
++    throw new SandboxEscalationError('无效的提权请求：justification 只能与 sandbox_permissions 一起使用', 'SANDBOX_ESCALATION_INVALID_ARGUMENT')
+   }
+   if (justification !== undefined && justification.trim().length === 0) {
+-    throw new SandboxEscalationError('invalid justification: expected a non-empty sentence', 'SANDBOX_ESCALATION_INVALID_ARGUMENT')
++    throw new SandboxEscalationError('无效的 justification：需要提供非空说明', 'SANDBOX_ESCALATION_INVALID_ARGUMENT')
+   }
+ }
+ 
+@@ -106,7 +106,7 @@ export function validateEscalationArgs(sandboxPermissions: string | undefined, j
+  * @returns the marker line, exactly as the model sees it.
+  */
+ export function sandboxDenialMarker(mode: SandboxMode): string {
+-  return `[sandbox: file access denied under ${mode} mode]`
++  return `[sandbox: 在 ${mode} 模式下文件访问被拒绝]`
+ }
+ 
+ /**
+@@ -119,7 +119,8 @@ export function sandboxDenialMarker(mode: SandboxMode): string {
+  * @returns the hint line, exactly as the model sees it.
+  */
+ export function escalationHintMarker(subject: string): string {
+-  return `[sandbox: escalation available — retry this exact ${subject} once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]`
++  const label = subject === 'command' ? '命令' : subject === 'operation' ? '操作' : subject
++  return `[sandbox: 可以申请提权 — 请使用 sandbox_permissions（足够的最窄更宽模式）+ justification 重试这一次精确的${label}；审批提示会询问用户]`
+ }
+ 
+ /**
+@@ -130,7 +131,8 @@ export function escalationHintMarker(subject: string): string {
+  * @returns the parameter description, exactly as the model sees it.
+  */
+ export function sandboxPermissionsDescription(subject: string): string {
+-  return `The narrowest wider sandbox mode for a one-shot retry of the exact ${subject} the sandbox just denied; the retry asks the user for approval.`
++  const label = subject === 'command' ? '命令' : subject === 'operation' ? '操作' : subject
++  return `针对沙箱刚刚拒绝的准确${label}，用于一次性重试的最窄更高权限沙箱模式；重试会请求用户批准。`
+ }
+ 
+ /**
+@@ -228,19 +230,19 @@ export async function approveEscalation<A, C>(request: EscalationRequest, approv
+   // vocabulary; the effective mode is per-call truth).
+   if (!(WIDER_MODES[effectiveMode] ?? []).includes(mode as SandboxMode)) {
+     throw new SandboxEscalationError(
+-      `unsupported sandbox escalation from "${effectiveMode}" to "${mode}"`,
++      `不支持的沙箱提权：从 "${effectiveMode}" 到 "${mode}"`,
+       'SANDBOX_ESCALATION_INVALID_ARGUMENT',
+     )
+   }
+   if (approval.approver === undefined) {
+     throw new SandboxEscalationError(
+-      `sandbox escalation to "${mode}" requires approval, but no approval service is composed`,
++      `提权到沙箱模式 "${mode}" 需要审批，但未组合审批服务`,
+       'SANDBOX_ESCALATION_UNAVAILABLE',
+     )
+   }
+   if (approval.agent === undefined) {
+     throw new SandboxEscalationError(
+-      `sandbox escalation to "${mode}" requires approval, but the call has no agent to route it through`,
++      `提权到沙箱模式 "${mode}" 需要审批，但此调用没有可路由审批的智能体`,
+       'SANDBOX_ESCALATION_UNAVAILABLE',
+     )
+   }
+@@ -251,8 +253,8 @@ export async function approveEscalation<A, C>(request: EscalationRequest, approv
+     toolName: approval.toolName,
+     callId: approval.callId,
+     reason: host === undefined
+-      ? `escalate sandbox to ${mode}: ${justification}`
+-      : `escalate sandbox to ${mode} on ${host.name} in ${host.directory}: ${justification}`,
++      ? `将沙箱提权到 ${mode}：${justification}`
++      : `在 ${host.name} 的 ${host.directory} 中将沙箱提权到 ${mode}：${justification}`,
+     displayReason: escalationDisplayReason(mode, justification, host),
+     ...approval.signal ? { signal: approval.signal } : {},
+   })
+@@ -262,16 +264,16 @@ export async function approveEscalation<A, C>(request: EscalationRequest, approv
+     case 'allowed-once': return mode as SandboxMode
+     case 'rejected':
+       throw new SandboxEscalationError(
+-        `the user rejected escalating this ${subject} to "${mode}"; it stays denied, so stop and explain instead of working around it`,
++        `用户拒绝了将此${subject === 'command' ? '命令' : subject === 'operation' ? '操作' : subject}提权到 "${mode}"；操作仍被拒绝，请停止并解释，不要绕过限制`,
+         'SANDBOX_ESCALATION_REJECTED',
+       )
+     case 'cancelled':
+       // A cancelled call keeps its own cancellation so the registry records it as aborted.
+       approval.signal?.throwIfAborted()
+-      throw new SandboxEscalationError(`approval for escalating to "${mode}" was cancelled`, 'SANDBOX_ESCALATION_CANCELLED')
++      throw new SandboxEscalationError(`提权到 "${mode}" 的审批已取消`, 'SANDBOX_ESCALATION_CANCELLED')
+     case 'unavailable':
+       throw new SandboxEscalationError(
+-        `sandbox escalation to "${mode}" requires approval, but no approval channel is available`,
++        `提权到沙箱模式 "${mode}" 需要审批，但没有可用的审批通道`,
+         'SANDBOX_ESCALATION_UNAVAILABLE',
+       )
+     default: return assertNever(outcome, 'EscalationOutcome')

@@ -1,0 +1,153 @@
+diff --git a/node_modules/@deepseek-ai/dsh-agent-preset/skills/dsh-doc/SKILL.md b/node_modules/@deepseek-ai/dsh-agent-preset/skills/dsh-doc/SKILL.md
+index 50b18ef..5659287 100644
+--- a/node_modules/@deepseek-ai/dsh-agent-preset/skills/dsh-doc/SKILL.md
++++ b/node_modules/@deepseek-ai/dsh-agent-preset/skills/dsh-doc/SKILL.md
+@@ -1,44 +1,44 @@
+ ---
+ name: dsh-doc
+-description: Use when a task needs facts about DeepSeek Harness (DSH) itself, such as how a feature, setting, plugin, agent preset, tool, or Cordis API of the running installation works; when the user asks to design, review, build, install, enable, or debug a DSH plugin, bundle, MCP connection, agent preset, plugin icon or detail page, or a DSH tool definition or skill; and when upgrading a plugin or profile to a newer DSH release. Loading it grants no permission to change files or the profile.
++description: 当任务需要关于 DeepSeek Harness（DSH）本身的事实时使用，例如运行中的安装版本里某个功能、设置、插件、智能体预设、工具或 Cordis API 如何工作；当用户要求设计、审查、构建、安装、启用或调试 DSH 插件、bundle、MCP 连接、智能体预设、插件图标或详情页，或 DSH 工具定义或技能时；以及在将插件或 profile 升级到更新的 DSH 版本时。加载此技能并不授予更改文件或 profile 的权限。
+ ---
+ 
+-# DeepSeek Harness documentation
++# DeepSeek Harness 文档
+ 
+-Answer questions about DSH from the documentation and source of the installed version, not from memory, and extend DSH through bundles installed in the current profile.
++根据已安装版本的文档和源码回答关于 DSH 的问题，不要凭记忆；并通过安装在当前 profile 中的 bundle 扩展 DSH。
+ 
+-Loading this skill does not authorize changes. Write bundle files, run mutating `plugin_manager` actions such as installing, enabling, disabling, or removing, or change a preset only when the user asks to change DSH or its profile. For a question, design, or review, read-only lookups, including `list_plugins` and `list_bundles` within your tool permissions, remain available; report findings and leave files and the profile unchanged. A request for an image, widget, or decoration that does not target DSH, such as its Web UI or profile, is not a request for a DSH plugin; deliver the ordinary artifact the task asks for.
++加载此技能并不授权更改。仅当用户要求更改 DSH 或其 profile 时，才写入 bundle 文件、运行会修改状态的 `plugin_manager` 操作（例如安装、启用、禁用或移除），或更改预设。对于问题、设计或审查，仍可使用只读查询（包括在工具权限范围内的 `list_plugins` 和 `list_bundles`）；请报告发现，并保持文件和 profile 不变。请求的内容若不针对 DSH（例如其 Web UI 或 profile）而是图像、组件或装饰，则不属于 DSH 插件请求；请交付任务所要求的普通产物。
+ 
+-## Find facts in this order
++## 按以下顺序查找事实
+ 
+-1. Runtime inspection, when `cordis_inspect` is among your tools: exact Service methods and Event modes, a mounted plugin's Config schema and `packageDir`, the Tools this Agent can call, and live Client Slots and theme tokens.
+-2. The installed documentation and package sources, located as `references/locate-docs.md` describes.
+-3. When an answer depends on a live API that you can neither inspect nor read, state what remains unverified. Do not change a preset or the profile to gain tools.
++1. 当 `cordis_inspect` 在你的工具中时，进行运行时检查：确切的 Service 方法和 Event 模式、已挂载插件的 Config schema 与 `packageDir`、此 Agent 可调用的 Tools，以及实时的 Client Slots 和主题 token。
++2. 已安装的文档和包源码，按 `references/locate-docs.md` 所述定位。
++3. 当答案依赖既无法检查也无法阅读的运行时 API 时，说明哪些仍未验证。不要为了获取工具而更改预设或 profile。
+ 
+-## Read next
++## 接下来阅读
+ 
+-The files below live in this skill's base directory, which the `skill` tool reported, and the table is the complete list: do not enumerate that directory. Read them with the file-read tool, write copies into the workspace with the file-write tool, and verify a copy by reading it back. In Desktop the directory sits inside `app.asar`, which the file-read tool and the runtime that `references/locate-docs.md` describes can open; native utilities such as `ls`, `cat`, `cp`, and `cmp`, the glob and search tools, a `node` from `PATH`, and pnpm fail on it. Never install or syntax-check a template in place; copy its contents into the workspace first.
++以下文件位于 `skill` 工具所报告的本技能基础目录中，上表是完整列表：不要枚举该目录。使用文件读取工具读取它们，使用文件写入工具将副本写入工作区，并通过重新读取来验证副本。在 Desktop 中该目录位于 `app.asar` 内，文件读取工具以及 `references/locate-docs.md` 描述的运行时可以打开它；`ls`、`cat`、`cp` 和 `cmp` 等原生工具、glob 和搜索工具、来自 `PATH` 的 `node` 以及 pnpm 均无法打开它。切勿原地安装或对模板做语法检查；先将其中内容复制到工作区。
+ 
+-| Task | File |
++| 任务 | 文件 |
+ |---|---|
+-| Find the installed version's documentation and package sources | `references/locate-docs.md` |
+-| Build, install, enable, or debug a plugin or bundle | `references/plugin-development.md` |
+-| Bundle manifest, locale resources, detail document, icons, installation, Host exports and Config | `references/host-plugin.md` |
+-| Read the running DSH version; declare `engines.dsh` | `references/dsh-version.md` |
+-| Bundle descriptions, optional single-image details, locale paths and preview verification | `references/plugin-details.md` |
+-| Save plugin configuration or credentials | `references/configuration.md` |
+-| Web UI: Client manifest, module loader, slot registration | `references/ui-plugin.md` |
+-| Connect an MCP server through a configuration-only bundle | `references/mcp-bundle.md` |
+-| Choose extension points, contexts, and state mechanisms | `references/practices.md` |
+-| Share application operations between UI actions and agent tools | `references/user-actions.md` |
+-| Verify a page or panel, review its user experience, or work without browser control | `references/verification.md` |
+-| Draw icons and feature images | `references/artwork.md` |
+-| Create, change, or migrate an agent preset; choose Host or preset placement | `references/compositions.md` |
+-| Upgrade a plugin or profile to a newer DSH release | `references/upgrading.md` |
+-| Loader patch dialect | `references/composition-reference.md` |
+-| Installable plugin packages, one table per package group | `references/packages.md` |
+-| Write a DSH tool definition, skill, or multi-step workflow | `references/tool-design.md` |
+-| UI plugin template | `templates/decoration/package.json`, `templates/decoration/cordis.patch.yml`, `templates/decoration/index.js`, `templates/decoration/client.js`, `templates/decoration/locale`, `templates/decoration/docs/DETAIL.md`, `templates/decoration/docs/preview.svg`, `templates/decoration/icon.svg` |
+-| MCP bundle template | `templates/mcp/package.json`, `templates/mcp/cordis.patch.yml`, `templates/mcp/locale`, `templates/mcp/docs/DETAIL.md`, `templates/mcp/docs/preview.svg`, `templates/mcp/icon.svg` |
+-
+-For an installed plugin the running version refuses to load, load the `dsh-upgrade-plugin` skill; it decides the fix and reads `references/upgrading.md` and `references/dsh-version.md` here.
++| 查找已安装版本的文档和包源码 | `references/locate-docs.md` |
++| 构建、安装、启用或调试插件或 bundle | `references/plugin-development.md` |
++| Bundle 清单、区域资源、详情文档、图标、安装、Host 导出与 Config | `references/host-plugin.md` |
++| 读取运行中的 DSH 版本；声明 `engines.dsh` | `references/dsh-version.md` |
++| Bundle 描述、可选单图详情、区域路径与预览验证 | `references/plugin-details.md` |
++| 保存插件配置或凭据 | `references/configuration.md` |
++| Web UI：Client 清单、模块加载器、slot 注册 | `references/ui-plugin.md` |
++| 通过仅含配置的 bundle 连接 MCP 服务器 | `references/mcp-bundle.md` |
++| 选择扩展点、上下文和状态机制 | `references/practices.md` |
++| 在 UI 操作与 agent 工具之间共享应用操作 | `references/user-actions.md` |
++| 验证页面或面板、审查其用户体验，或在无浏览器控制下工作 | `references/verification.md` |
++| 绘制图标和特性图片 | `references/artwork.md` |
++| 创建、更改或迁移 agent 预设；选择 Host 或预设放置位置 | `references/compositions.md` |
++| 将插件或 profile 升级到更新的 DSH 版本 | `references/upgrading.md` |
++| Loader patch 方言 | `references/composition-reference.md` |
++| 可安装插件包，每个包组一张表 | `references/packages.md` |
++| 编写 DSH 工具定义、技能或多步工作流 | `references/tool-design.md` |
++| UI 插件模板 | `templates/decoration/package.json`, `templates/decoration/cordis.patch.yml`, `templates/decoration/index.js`, `templates/decoration/client.js`, `templates/decoration/locale`, `templates/decoration/docs/DETAIL.md`, `templates/decoration/docs/preview.svg`, `templates/decoration/icon.svg` |
++| MCP bundle 模板 | `templates/mcp/package.json`, `templates/mcp/cordis.patch.yml`, `templates/mcp/locale`, `templates/mcp/docs/DETAIL.md`, `templates/mcp/docs/preview.svg`, `templates/mcp/icon.svg` |
++
++对于已安装但运行版本拒绝加载的插件，加载 `dsh-upgrade-plugin` 技能；它决定修复方式，并读取此处的 `references/upgrading.md` 和 `references/dsh-version.md`。
+diff --git a/node_modules/@deepseek-ai/dsh-agent-preset/skills/dsh-upgrade-plugin/SKILL.md b/node_modules/@deepseek-ai/dsh-agent-preset/skills/dsh-upgrade-plugin/SKILL.md
+index cecfcb1..3524213 100644
+--- a/node_modules/@deepseek-ai/dsh-agent-preset/skills/dsh-upgrade-plugin/SKILL.md
++++ b/node_modules/@deepseek-ai/dsh-agent-preset/skills/dsh-upgrade-plugin/SKILL.md
+@@ -1,44 +1,44 @@
+ ---
+ name: dsh-upgrade-plugin
+-description: Use when installed DSH plugins stopped loading after a DSH upgrade, or when asked to find, fix, re-enable, upgrade, or check compatibility of profile plugins against the running DSH version.
++description: 当已安装的 DSH 插件在 DSH 升级后停止加载时，或当被要求针对运行中的 DSH 版本查找、修复、重新启用、升级或检查 profile 插件的兼容性时使用。
+ ---
+ 
+-# Upgrade installed plugins
++# 升级已安装的插件
+ 
+-DSH refuses a plugin whose declared DSH requirements reject the running version: it skips the bundle, or disables one plugin row. The `plugin_manager` tool and the references below own their rules; this skill owns the order to apply them.
++声明的要求与运行版本不符时，DSH 会拒绝该插件：它会跳过 bundle，或禁用某个插件行。`plugin_manager` 工具和以下参考文档负责各自规则；本技能负责应用它们的顺序。
+ 
+-Loading this skill does not authorize changes. Report unless the user asks for a fix.
++加载此技能并不授权更改。除非用户要求修复，否则只报告。
+ 
+-## 1. Find what is blocked
++## 1. 查明被阻塞的内容
+ 
+-`list_bundles` and `list_plugins` report the two levels; read their results as the tool documents them. Two things they do not tell you:
++`list_bundles` 和 `list_plugins` 报告这两个层级；请按其工具文档说明解读结果。它们不会告诉你两件事：
+ 
+-- A refused row and a row the user switched off both show as inactive. The launcher distinguishes them at startup: `dsh: disabling profile plugin <row id or module>: <reason>`, and `dsh: skipping profile bundle "<name>": <reason>` for a skipped bundle. Ask the user for that output when the session lacks it.
+-- `enabled` records the saved selection, not the compatibility verdict: a plugin the user disabled after it broke is still refused.
++- 被拒绝的行和被用户关闭的行都显示为未激活。启动器会在启动时区分它们：`dsh: disabling profile plugin <row id or module>: <reason>`，以及针对被跳过 bundle 的 `dsh: skipping profile bundle "<name>": <reason>`。会话中没有该输出时，请向用户询问。
++- `enabled` 记录已保存的选择，而不是兼容性结论：用户在其出错后禁用的插件仍然是被拒绝的。
+ 
+-Record each blocked package, its resolved version, `source`, and the newest release its requirements accept.
++记录每个被阻塞的包、其解析后的版本、`source`，以及其要求所接受的最新版本。
+ 
+-## 2. Classify it
++## 2. 分类
+ 
+-Read `../dsh-doc/references/upgrading.md` and follow it for the release delta; it owns how to pick the guides and the starting release. Then decide:
++阅读 `../dsh-doc/references/upgrading.md` 并按其处理版本差异；它负责如何选择指南和起始版本。然后判断：
+ 
+-- **Stale declaration**: the requirements exclude a release that runs the plugin, and no applicable guide item reaches a surface the plugin uses.
+-- **Changed surface**: the plugin uses something a guide item renamed, removed, or changed.
++- **声明过期**：要求排除了可运行该插件的版本，且没有适用的指南条目涉及该插件使用的接口面。
++- **接口面变化**：插件使用了某个指南条目重命名、移除或更改的内容。
+ 
+-A refusal naming another version than you inspected means the profile resolves a different copy.
++如果拒绝信息提到的版本与所检查的版本不同，说明 profile 解析的是另一个副本。
+ 
+-## 3. Apply the fix
++## 3. 应用修复
+ 
+-Where the fix can land decides the action:
++修复可以落在何处决定了操作：
+ 
+-- **A `link:` or `file:` source**: widen a stale requirement, or apply the guide item; rebuild if the plugin ships built files. Read `../dsh-doc/references/dsh-version.md` before editing a requirement.
+-- **A registry release**: install a release whose requirements pass; the tool's compatibility check decides.
+-- **The DSH installation**: report it; do not edit packaged copies.
++- **`link:` 或 `file:` 来源**：放宽过期要求，或应用指南条目；如果插件附带构建产物，请重新构建。编辑要求前先阅读 `../dsh-doc/references/dsh-version.md`。
++- **注册表发布版本**：安装要求可通过的版本；由工具的兼容性检查决定。
++- **DSH 安装本身**：报告它；不要编辑打包副本。
+ 
+-Follow the `nextStep` in each change result. Never patch a registry-installed copy under the profile's `node_modules`.
++遵循每个更改结果中的 `nextStep`。切勿修补 profile 的 `node_modules` 下由注册表安装的副本。
+ 
+-## 4. Re-enable and verify
++## 4. 重新启用并验证
+ 
+-Restore what the refusal disabled, then follow `application` and `nextStep`. A still-denied row is denied again on the next composition.
++恢复因拒绝而被禁用的内容，然后遵循 `application` 和 `nextStep`。仍被拒绝的行会在下次组合时再次被拒绝。
+ 
+-Verify with fresh `list_bundles` and `list_plugins` results and one operation of each plugin. Report the version, the requirement before and after, and any remaining risk. A version exemption is a risk acceptance, never a fix.
++使用新的 `list_bundles` 和 `list_plugins` 结果以及每个插件的一次操作进行验证。报告版本、更改前后的要求，以及任何剩余风险。版本豁免是风险接受，绝不是修复。

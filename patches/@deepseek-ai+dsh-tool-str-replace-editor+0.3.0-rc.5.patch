@@ -1,0 +1,503 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-str-replace-editor/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-str-replace-editor/lib/index.js
+index e6edf4f..2586767 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-str-replace-editor/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-str-replace-editor/lib/index.js
+@@ -9,19 +9,20 @@ import { ToolArgsError, defineTool } from "@deepseek-ai/dsh-tools";
+ * Model-facing `str_replace_editor` over the Harness filesystem seam.
+ * @module @deepseek-ai/dsh-tool-str-replace-editor
+ */
+-const TRUNCATED_MESSAGE = "<response clipped><NOTE>To save on context only part of this file has been shown to you. You should retry this tool after you have searched inside the file with `grep -n` in order to find the line numbers of what you are looking for.</NOTE>";
++const TRUNCATED_MESSAGE = "<response clipped><NOTE>为节省上下文，此处只显示了此文件的一部分。请先用 `grep -n` 在文件中搜索，找到所需内容的行号后，再重试此工具。</NOTE>";
+ const DEFAULT_DESCRIPTION = `
+-Custom editing tool for viewing, creating and editing files
+-* State is persistent across command calls and discussions with the user
+-* If \`path\` is a file, \`view\` displays the result of applying \`cat -n\`. If \`path\` is a directory, \`view\` lists non-hidden files and directories up to 2 levels deep
+-* The \`create\` command cannot be used if the specified \`path\` already exists as a file
+-* If a \`command\` generates a long output, it will be truncated and marked with \`<response clipped>\`
+-* A null placeholder for a parameter unused by the selected command is treated as omitted. Required parameters still need values; omit \`str_replace.new_str\` rather than setting it to null when deleting a match
+ 
+-Notes for using the \`str_replace\` command:
+-* The \`old_str\` parameter should match EXACTLY one or more consecutive lines from the original file. Be mindful of whitespaces!
+-* If the \`old_str\` parameter is not unique in the file, the replacement will not be performed. Make sure to include enough context in \`old_str\` to make it unique
+-* The \`new_str\` parameter should contain the edited lines that should replace the \`old_str\`
++用于查看、创建和编辑文件的自定义编辑工具
++* 状态在命令调用和与用户的对话之间持续保留
++* 如果 \`path\` 是文件，\`view\` 显示应用 \`cat -n\` 的结果。如果 \`path\` 是目录，\`view\` 列出最多 2 层深的非隐藏文件和目录
++* 如果指定的 \`path\` 已存在为文件，则不能使用 \`create\` 命令
++* 如果 \`command\` 产生长输出，它会被截断并标记为 \`<response clipped>\`
++* 对于所选命令未使用的参数，null 占位符视为省略。必需参数仍需提供值；删除匹配时请省略 \`str_replace.new_str\`，而不是将其设为 null
++
++使用 \`str_replace\` 命令的注意事项：
++* \`old_str\` 参数应精确匹配原文件中一行或多行连续内容。注意空白字符！
++* 如果 \`old_str\` 在文件中不唯一，则不会执行替换。请确保在 \`old_str\` 中包含足够的上下文使其唯一
++* \`new_str\` 参数应包含用于替换 \`old_str\` 的编辑后行
+ `.trim();
+ function maybeTruncate(content, maxOutputChars) {
+ 	return content.length <= maxOutputChars ? content : truncateWithoutSplittingSurrogatePair(content, maxOutputChars) + TRUNCATED_MESSAGE;
+@@ -66,22 +67,22 @@ var MutationPolicy = class {
+ 	}
+ };
+ async function resolveTarget(ctx, path, signal) {
+-	if (path.trim().length === 0) throw new ToolArgsError(["path must be a non-empty string"]);
+-	if (!isAbsolute(path)) throw new ToolArgsError([`The path ${path} is not an absolute path, it should start with \`/\`. Maybe you meant /${path}?`]);
++	if (path.trim().length === 0) throw new ToolArgsError(["path 必须是非空字符串"]);
++	if (!isAbsolute(path)) throw new ToolArgsError([`路径 ${path} 不是绝对路径，应以 \`/\` 开头。也许你指的是 /${path}？`]);
+ 	return ctx.fs.resolve(path, { signal });
+ }
+ async function statExisting(ctx, target, command, exec) {
+ 	const info = await ctx.fs.stat(target, exec.signal);
+ 	if (info === void 0) {
+ 		ctx.emit("fs/observed", target, { kind: "absent" }, exec);
+-		throw new FsError(`The path ${target.displayPath} does not exist. Please provide a valid path.`, "FS_NOT_FOUND");
++		throw new FsError(`路径 ${target.displayPath} 不存在。请提供有效路径。`, "FS_NOT_FOUND");
+ 	}
+-	if (info.type === "directory" && command !== "view") throw new FsError(`The path ${target.displayPath} is a directory and only the \`view\` command can be used on directories`, "FS_NOT_REGULAR_FILE");
++	if (info.type === "directory" && command !== "view") throw new FsError(`路径 ${target.displayPath} 是目录，只有 \`view\` 命令可用于目录`, "FS_NOT_REGULAR_FILE");
+ 	return info;
+ }
+ function requiredForCommand(value, parameter, command, allowEmpty = true) {
+-	if (value === void 0) throw new ToolArgsError([`Parameter \`${parameter}\` is required for command: ${command}`]);
+-	if (!allowEmpty && value.length === 0) throw new ToolArgsError([`Parameter \`${parameter}\` is empty for command: ${command}`]);
++	if (value === void 0) throw new ToolArgsError([`命令 ${command} 需要参数 \`${parameter}\``]);
++	if (!allowEmpty && value.length === 0) throw new ToolArgsError([`命令 ${command} 的参数 \`${parameter}\` 为空`]);
+ 	return value;
+ }
+ function formatFileView(path, content, maxOutputChars, viewRange) {
+@@ -89,17 +90,17 @@ function formatFileView(path, content, maxOutputChars, viewRange) {
+ 	let lines = allLines;
+ 	let initialLine = 1;
+ 	let finalLine;
+-	let prompt = `Here's the content of ${path} with line numbers (which has a total of ${allLines.length} lines)`;
++	let prompt = `以下是 ${path} 带行号的内容（共 ${allLines.length} 行）`;
+ 	if (viewRange !== void 0) {
+ 		const [requestedInitialLine, requestedFinalLine] = viewRange;
+-		if (viewRange.length !== 2 || requestedInitialLine === void 0 || requestedFinalLine === void 0 || !viewRange.every(Number.isInteger)) throw new ToolArgsError(["Invalid `view_range`. It should be a list of two integers."]);
++		if (viewRange.length !== 2 || requestedInitialLine === void 0 || requestedFinalLine === void 0 || !viewRange.every(Number.isInteger)) throw new ToolArgsError(["无效的 `view_range`。它应是包含两个整数的列表。"]);
+ 		initialLine = requestedInitialLine;
+ 		finalLine = requestedFinalLine;
+-		if (initialLine < 1 || initialLine > allLines.length) throw new ToolArgsError([`Invalid \`view_range\`: [${viewRange.join(", ")}]. Its first element \`${initialLine}\` should be within the range of lines of the file: [1, ${allLines.length}]`]);
+-		if (finalLine > allLines.length) throw new ToolArgsError([`Invalid \`view_range\`: [${viewRange.join(", ")}]. Its second element \`${finalLine}\` should be smaller than the number of lines in the file: \`${allLines.length}\``]);
+-		if (finalLine !== -1 && finalLine < initialLine) throw new ToolArgsError([`Invalid \`view_range\`: [${viewRange.join(", ")}]. Its second element \`${finalLine}\` should be larger or equal than its first \`${initialLine}\``]);
++		if (initialLine < 1 || initialLine > allLines.length) throw new ToolArgsError([`无效的 \`view_range\`：[${viewRange.join(", ")}]。其第一个元素 \`${initialLine}\` 应在文件行范围内：[1, ${allLines.length}]`]);
++		if (finalLine > allLines.length) throw new ToolArgsError([`无效的 \`view_range\`：[${viewRange.join(", ")}]。其第二个元素 \`${finalLine}\` 应小于文件行数：\`${allLines.length}\``]);
++		if (finalLine !== -1 && finalLine < initialLine) throw new ToolArgsError([`无效的 \`view_range\`：[${viewRange.join(", ")}]。其第二个元素 \`${finalLine}\` 应大于或等于第一个元素 \`${initialLine}\``]);
+ 		lines = finalLine === -1 ? allLines.slice(initialLine - 1) : allLines.slice(initialLine - 1, finalLine);
+-		prompt += ` with view_range=[${initialLine}, ${finalLine}]`;
++		prompt += `，view_range=[${initialLine}, ${finalLine}]`;
+ 	}
+ 	const numbered = lines.map((line, index) => `${String(initialLine + index).padStart(6, " ")}  ${line}`).join("\n");
+ 	return maybeTruncate(`${prompt}:\n${numbered}\n`, maxOutputChars);
+@@ -120,16 +121,16 @@ async function listDirectory(ctx, target, maxOutputChars, exec) {
+ 		return codepointCompare(left.slice(left.indexOf("	") + 1), right.slice(right.indexOf("	") + 1));
+ 	});
+ 	const listing = maybeTruncate(rows.join("\n") + "\n", maxOutputChars);
+-	return `Here're the files and directories up to 2 levels deep in ${target.displayPath}, excluding hidden items, node_modules, and Python cache directories:\n${listing}\n`;
++	return `以下是 ${target.displayPath} 中最多 2 层深的文件和目录，不含隐藏项、node_modules 和 Python 缓存目录：\n${listing}\n`;
+ }
+ async function viewPath(ctx, path, viewRange, maxOutputChars, exec) {
+ 	const target = await resolveTarget(ctx, path, exec.signal);
+ 	const info = await statExisting(ctx, target, "view", exec);
+ 	if (info.type === "directory") {
+-		if (viewRange !== void 0) throw new ToolArgsError(["The `view_range` parameter is not allowed when `path` points to a directory."]);
++		if (viewRange !== void 0) throw new ToolArgsError(["当 `path` 指向目录时不允许使用 `view_range` 参数。"]);
+ 		return listDirectory(ctx, target, maxOutputChars, exec);
+ 	}
+-	if (info.type !== "file") throw new FsError(`cannot view "${target.displayPath}": not a regular file or directory`, "FS_NOT_REGULAR_FILE");
++	if (info.type !== "file") throw new FsError(`无法查看 "${target.displayPath}"：不是常规文件或目录`, "FS_NOT_REGULAR_FILE");
+ 	const content = await ctx.fs.readText(target, exec.signal);
+ 	ctx.emit("fs/observed", target, {
+ 		kind: "present",
+@@ -141,7 +142,7 @@ async function createFile(ctx, policy, path, fileText, exec) {
+ 	const content = requiredForCommand(fileText, "file_text", "create");
+ 	const sandboxPolicy = policy.resolve(exec);
+ 	const target = await resolveTarget(ctx, path, exec.signal);
+-	const alreadyExists = (cause) => new FsError(`File already exists at: ${target.displayPath}. Cannot overwrite files using command \`create\`.`, "FS_ALREADY_EXISTS", cause === void 0 ? void 0 : { cause });
++	const alreadyExists = (cause) => new FsError(`文件已存在于：${target.displayPath}。不能使用 \`create\` 命令覆盖文件。`, "FS_ALREADY_EXISTS", cause === void 0 ? void 0 : { cause });
+ 	if (await ctx.fs.stat(target, exec.signal) !== void 0) throw alreadyExists();
+ 	const intent = await ctx.waterfall("fs/write-intent", target, exec, () => ({ kind: "createIfAbsent" }));
+ 	let outcome;
+@@ -155,22 +156,22 @@ async function createFile(ctx, policy, path, fileText, exec) {
+ 		kind: "present",
+ 		version: outcome.version
+ 	}, exec);
+-	return `New file created successfully at: ${target.displayPath}`;
++	return `已在 ${target.displayPath} 成功创建新文件`;
+ }
+ async function replaceInFile(ctx, policy, path, oldStr, newStr, exec) {
+-	if (newStr === null) throw new ToolArgsError(["Parameter `new_str` must be omitted or contain a string for command: str_replace"]);
++	if (newStr === null) throw new ToolArgsError(["对于命令 str_replace，参数 `new_str` 必须省略或提供字符串"]);
+ 	const sandboxPolicy = policy.resolve(exec);
+ 	const target = await resolveTarget(ctx, path, exec.signal);
+ 	const intent = await ctx.waterfall("fs/edit-intent", target, exec, () => void 0);
+ 	const oldValue = requiredForCommand(oldStr, "old_str", "str_replace", false);
+ 	const newValue = newStr ?? "";
+ 	const info = await statExisting(ctx, target, "str_replace", exec);
+-	if (info.type !== "file") throw new FsError(`cannot edit "${target.displayPath}": not a regular file`, "FS_NOT_REGULAR_FILE");
++	if (info.type !== "file") throw new FsError(`无法编辑 "${target.displayPath}"：不是常规文件`, "FS_NOT_REGULAR_FILE");
+ 	const before = await ctx.fs.readText(target, exec.signal);
+ 	const offsets = matchOffsets(before, oldValue);
+ 	const offset = offsets[0];
+-	if (offset === void 0) throw new FsError(`No replacement was performed, old_str \`${oldValue}\` did not appear verbatim in ${target.displayPath}.`, "FS_EDIT_NOT_FOUND");
+-	if (offsets.length > 1) throw new FsError(`No replacement was performed. Multiple occurrences of old_str \`${oldValue}\` in lines [${lineNumbersAt(before, offsets).join(", ")}]. Please ensure it is unique`, "FS_AMBIGUOUS_EDIT");
++	if (offset === void 0) throw new FsError(`未执行替换，old_str \`${oldValue}\` 未原样出现在 ${target.displayPath} 中。`, "FS_EDIT_NOT_FOUND");
++	if (offsets.length > 1) throw new FsError(`未执行替换。old_str \`${oldValue}\` 在第 [${lineNumbersAt(before, offsets).join(", ")}] 行出现多次。请确保其唯一`, "FS_AMBIGUOUS_EDIT");
+ 	let outcome;
+ 	try {
+ 		outcome = await ctx.fs.writeText(target, before.slice(0, offset) + newValue + before.slice(offset + oldValue.length), intent === void 0 ? {
+@@ -187,18 +188,18 @@ async function replaceInFile(ctx, policy, path, oldStr, newStr, exec) {
+ 		kind: "present",
+ 		version: outcome.version
+ 	}, exec);
+-	return `The file ${target.displayPath} has been edited successfully.`;
++	return `文件 ${target.displayPath} 已成功编辑。`;
+ }
+ async function insertInFile(ctx, policy, path, insertLine, newStr, exec) {
+-	if (insertLine === void 0) throw new ToolArgsError(["Parameter `insert_line` is required for command: insert"]);
++	if (insertLine === void 0) throw new ToolArgsError(["命令 insert 需要参数 `insert_line`"]);
+ 	const value = requiredForCommand(newStr, "new_str", "insert");
+ 	const sandboxPolicy = policy.resolve(exec);
+ 	const target = await resolveTarget(ctx, path, exec.signal);
+ 	const intent = await ctx.waterfall("fs/edit-intent", target, exec, () => void 0);
+ 	const info = await statExisting(ctx, target, "insert", exec);
+-	if (info.type !== "file") throw new FsError(`cannot insert into "${target.displayPath}": not a regular file`, "FS_NOT_REGULAR_FILE");
++	if (info.type !== "file") throw new FsError(`无法插入到 "${target.displayPath}"：不是常规文件`, "FS_NOT_REGULAR_FILE");
+ 	const lines = (await ctx.fs.readText(target, exec.signal)).split("\n");
+-	if (!Number.isInteger(insertLine) || insertLine < 0 || insertLine > lines.length) throw new ToolArgsError([`Invalid \`insert_line\` parameter: ${insertLine}. It should be within the range of lines of the file: [0, ${lines.length}]`]);
++	if (!Number.isInteger(insertLine) || insertLine < 0 || insertLine > lines.length) throw new ToolArgsError([`无效的 \`insert_line\` 参数：${insertLine}。它应在文件行范围内：[0, ${lines.length}]`]);
+ 	const after = [
+ 		...lines.slice(0, insertLine),
+ 		...value.split("\n"),
+@@ -221,7 +222,7 @@ async function insertInFile(ctx, policy, path, insertLine, newStr, exec) {
+ 		kind: "present",
+ 		version: outcome.version
+ 	}, exec);
+-	return `The file ${target.displayPath} has been edited successfully.`;
++	return `文件 ${target.displayPath} 已成功编辑。`;
+ }
+ function presentEditorCall(args) {
+ 	switch (args.command) {
+@@ -278,35 +279,35 @@ function registerStrReplaceEditor(ctx, config) {
+ 					"str_replace",
+ 					"insert"
+ 				],
+-				description: "The commands to run. Allowed options are: `view`, `create`, `str_replace`, `insert`."
++				description: "要运行的命令。允许的选项：`view`、`create`、`str_replace`、`insert`。"
+ 			},
+ 			path: {
+ 				type: "string",
+ 				required: true,
+-				description: "Absolute path to file or directory, e.g. `/repo/file.py` or `/repo`."
++				description: "文件或目录的绝对路径，例如 `/repo/file.py` 或 `/repo`。"
+ 			},
+ 			file_text: {
+ 				oneOf: [{ type: "string" }, { type: "null" }],
+-				description: "Required string parameter of `create` command, with the content of the file to be created. A null placeholder is treated as omitted by commands that do not use this parameter."
++				description: "`create` 命令必需的字符串参数，包含要创建的文件的完整内容。未使用此参数的命令会将 null 占位符视为省略。"
+ 			},
+ 			insert_line: {
+ 				oneOf: [{ type: "integer" }, { type: "null" }],
+-				description: "Required integer parameter of `insert` command. The `new_str` will be inserted AFTER the line `insert_line` of `path`. A null placeholder is treated as omitted by commands that do not use this parameter."
++				description: "`insert` 命令必需的整数参数。`new_str` 将插入到 `path` 的 `insert_line` 行之后。未使用此参数的命令会将 null 占位符视为省略。"
+ 			},
+ 			new_str: {
+ 				oneOf: [{ type: "string" }, { type: "null" }],
+-				description: "Optional string parameter of `str_replace` command containing the new string (if omitted, no string will be added). Required string parameter of `insert` command containing the string to insert. A null placeholder is accepted only by commands that do not use this parameter."
++				description: "`str_replace` 命令的可选字符串参数，包含新字符串（省略则不添加字符串）。`insert` 命令必需的字符串参数，包含要插入的字符串。只有不使用此参数的命令才接受 null 占位符。"
+ 			},
+ 			old_str: {
+ 				oneOf: [{ type: "string" }, { type: "null" }],
+-				description: "Required string parameter of `str_replace` command containing the string in `path` to replace. A null placeholder is treated as omitted by commands that do not use this parameter."
++				description: "`str_replace` 命令必需的字符串参数，包含要替换的 `path` 中的内容。未使用此参数的命令会将 null 占位符视为省略。"
+ 			},
+ 			view_range: {
+ 				oneOf: [{
+ 					type: "array",
+ 					items: { type: "integer" }
+ 				}, { type: "null" }],
+-				description: "Optional parameter of `view` command when `path` points to a file. If omitted or null, the full file is shown. If provided, the file will be shown in the indicated line number range, e.g. [11, 12] will show lines 11 and 12. Indexing at 1 to start. Setting `[start_line, -1]` shows all lines from `start_line` to the end of the file."
++				description: "当 `path` 指向文件时 `view` 命令的可选参数。省略或为 null 则显示完整文件。若提供，则按指定的行号范围显示文件，例如 [11, 12] 显示第 11 和 12 行。行号从 1 开始。设置 `[start_line, -1]` 显示从 `start_line` 到文件末尾的所有行。"
+ 			}
+ 		},
+ 		output: {
+diff --git a/node_modules/@deepseek-ai/dsh-tool-str-replace-editor/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-str-replace-editor/src/index.ts
+index fa3c5a7..8da72b0 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-str-replace-editor/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-str-replace-editor/src/index.ts
+@@ -15,21 +15,20 @@ import type { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
+ import { ToolArgsError, defineTool } from '@deepseek-ai/dsh-tools'
+ import type { ToolCallView, ToolRunContext } from '@deepseek-ai/dsh-tools'
+ 
+-const TRUNCATED_MESSAGE = '<response clipped><NOTE>To save on context only part of this file has been shown to you. You should retry this tool after you have searched inside the file with `grep -n` in order to find the line numbers of what you are looking for.</NOTE>'
++const TRUNCATED_MESSAGE = '<response clipped><NOTE>为节省上下文，此处只显示了此文件的一部分。请先用 `grep -n` 在文件中搜索，找到所需内容的行号后，再重试此工具。</NOTE>'
+ 
+ const DEFAULT_DESCRIPTION = `
+-Custom editing tool for viewing, creating and editing files
+-* State is persistent across command calls and discussions with the user
+-* If \`path\` is a file, \`view\` displays the result of applying \`cat -n\`. If \`path\` is a directory, \`view\` lists non-hidden files and directories up to 2 levels deep
+-* The \`create\` command cannot be used if the specified \`path\` already exists as a file
+-* If a \`command\` generates a long output, it will be truncated and marked with \`<response clipped>\`
+-* A null placeholder for a parameter unused by the selected command is treated as omitted. Required parameters still need values; omit \`str_replace.new_str\` rather than setting it to null when deleting a match
++用于查看、创建和编辑文件的自定义编辑工具
++* 状态在命令调用和与用户的对话之间持续保留
++* 如果 \`path\` 是文件，\`view\` 显示应用 \`cat -n\` 的结果。如果 \`path\` 是目录，\`view\` 列出最多 2 层深的非隐藏文件和目录
++* 如果指定的 \`path\` 已存在为文件，则不能使用 \`create\` 命令
++* 如果 \`command\` 产生长输出，它会被截断并标记为 \`<response clipped>\`
++* 对于所选命令未使用的参数，null 占位符视为省略。必需参数仍需提供值；删除匹配时请省略 \`str_replace.new_str\`，而不是将其设为 null
+ 
+-Notes for using the \`str_replace\` command:
+-* The \`old_str\` parameter should match EXACTLY one or more consecutive lines from the original file. Be mindful of whitespaces!
+-* If the \`old_str\` parameter is not unique in the file, the replacement will not be performed. Make sure to include enough context in \`old_str\` to make it unique
+-* The \`new_str\` parameter should contain the edited lines that should replace the \`old_str\`
+-`.trim()
++使用 \`str_replace\` 命令的注意事项：
++* \`old_str\` 参数应精确匹配原文件中一行或多行连续内容。注意空白字符！
++* 如果 \`old_str\` 在文件中不唯一，则不会执行替换。请确保在 \`old_str\` 中包含足够的上下文使其唯一
++* \`new_str\` 参数应包含用于替换 \`old_str\` 的编辑后行`.trim()
+ 
+ function maybeTruncate(content: string, maxOutputChars: number): string {
+   return content.length <= maxOutputChars
+@@ -92,9 +91,9 @@ async function resolveTarget(
+   path: string,
+   signal: AbortSignal,
+ ): Promise<FsTarget> {
+-  if (path.trim().length === 0) throw new ToolArgsError(['path must be a non-empty string'])
++  if (path.trim().length === 0) throw new ToolArgsError(['path 必须是非空字符串'])
+   if (!isAbsolute(path)) {
+-    throw new ToolArgsError([`The path ${path} is not an absolute path, it should start with \`/\`. Maybe you meant /${path}?`])
++    throw new ToolArgsError([`路径 ${path} 不是绝对路径，应以 \`/\` 开头。也许你指的是 /${path}？`])
+   }
+   return ctx.fs.resolve(path, { signal })
+ }
+@@ -109,13 +108,13 @@ async function statExisting(
+   if (info === undefined) {
+     ctx.emit('fs/observed', target, { kind: 'absent' }, exec)
+     throw new FsError(
+-      `The path ${target.displayPath} does not exist. Please provide a valid path.`,
++      `路径 ${target.displayPath} 不存在。请提供有效路径。`,
+       'FS_NOT_FOUND',
+     )
+   }
+   if (info.type === 'directory' && command !== 'view') {
+     throw new FsError(
+-      `The path ${target.displayPath} is a directory and only the \`view\` command can be used on directories`,
++      `路径 ${target.displayPath} 是目录，只有 \`view\` 命令可用于目录`,
+       'FS_NOT_REGULAR_FILE',
+     )
+   }
+@@ -128,9 +127,9 @@ function requiredForCommand(
+   command: string,
+   allowEmpty = true,
+ ): string {
+-  if (value === undefined) throw new ToolArgsError([`Parameter \`${parameter}\` is required for command: ${command}`])
++  if (value === undefined) throw new ToolArgsError([`命令 ${command} 需要参数 \`${parameter}\``])
+   if (!allowEmpty && value.length === 0) {
+-    throw new ToolArgsError([`Parameter \`${parameter}\` is empty for command: ${command}`])
++    throw new ToolArgsError([`命令 ${command} 的参数 \`${parameter}\` 为空`])
+   }
+   return value
+ }
+@@ -145,7 +144,7 @@ function formatFileView(
+   let lines = allLines
+   let initialLine = 1
+   let finalLine: number | undefined
+-  let prompt = `Here's the content of ${path} with line numbers (which has a total of ${allLines.length} lines)`
++  let prompt = `以下是 ${path} 带行号的内容（共 ${allLines.length} 行）`
+   if (viewRange !== undefined) {
+     const [requestedInitialLine, requestedFinalLine] = viewRange
+     if (
+@@ -154,29 +153,29 @@ function formatFileView(
+       || requestedFinalLine === undefined
+       || !viewRange.every(Number.isInteger)
+     ) {
+-      throw new ToolArgsError(['Invalid `view_range`. It should be a list of two integers.'])
++      throw new ToolArgsError(['无效的 `view_range`。它应是包含两个整数的列表。'])
+     }
+     initialLine = requestedInitialLine
+     finalLine = requestedFinalLine
+     if (initialLine < 1 || initialLine > allLines.length) {
+       throw new ToolArgsError([
+-        `Invalid \`view_range\`: [${viewRange.join(', ')}]. Its first element \`${initialLine}\` should be within the range of lines of the file: [1, ${allLines.length}]`,
++        `无效的 \`view_range\`：[${viewRange.join(', ')}]。其第一个元素 \`${initialLine}\` 应在文件行范围内：[1, ${allLines.length}]`,
+       ])
+     }
+     if (finalLine > allLines.length) {
+       throw new ToolArgsError([
+-        `Invalid \`view_range\`: [${viewRange.join(', ')}]. Its second element \`${finalLine}\` should be smaller than the number of lines in the file: \`${allLines.length}\``,
++        `无效的 \`view_range\`：[${viewRange.join(', ')}]。其第二个元素 \`${finalLine}\` 应小于文件行数：\`${allLines.length}\``,
+       ])
+     }
+     if (finalLine !== -1 && finalLine < initialLine) {
+       throw new ToolArgsError([
+-        `Invalid \`view_range\`: [${viewRange.join(', ')}]. Its second element \`${finalLine}\` should be larger or equal than its first \`${initialLine}\``,
++        `无效的 \`view_range\`：[${viewRange.join(', ')}]。其第二个元素 \`${finalLine}\` 应大于或等于第一个元素 \`${initialLine}\``,
+       ])
+     }
+     lines = finalLine === -1
+       ? allLines.slice(initialLine - 1)
+       : allLines.slice(initialLine - 1, finalLine)
+-    prompt += ` with view_range=[${initialLine}, ${finalLine}]`
++    prompt += `，view_range=[${initialLine}, ${finalLine}]`
+   }
+   const numbered = lines
+     .map((line, index) => `${String(initialLine + index).padStart(6, ' ')}  ${line}`)
+@@ -212,7 +211,7 @@ async function listDirectory(
+     return codepointCompare(leftPath, rightPath)
+   })
+   const listing = maybeTruncate(rows.join('\n') + '\n', maxOutputChars)
+-  return `Here're the files and directories up to 2 levels deep in ${target.displayPath}, excluding hidden items, node_modules, and Python cache directories:\n${listing}\n`
++  return `以下是 ${target.displayPath} 中最多 2 层深的文件和目录，不含隐藏项、node_modules 和 Python 缓存目录：\n${listing}\n`
+ }
+ 
+ async function viewPath(
+@@ -226,12 +225,12 @@ async function viewPath(
+   const info = await statExisting(ctx, target, 'view', exec)
+   if (info.type === 'directory') {
+     if (viewRange !== undefined) {
+-      throw new ToolArgsError(['The `view_range` parameter is not allowed when `path` points to a directory.'])
++      throw new ToolArgsError(['当 `path` 指向目录时不允许使用 `view_range` 参数。'])
+     }
+     return listDirectory(ctx, target, maxOutputChars, exec)
+   }
+   if (info.type !== 'file') {
+-    throw new FsError(`cannot view "${target.displayPath}": not a regular file or directory`, 'FS_NOT_REGULAR_FILE')
++    throw new FsError(`无法查看 "${target.displayPath}"：不是常规文件或目录`, 'FS_NOT_REGULAR_FILE')
+   }
+   const content = await ctx.fs.readText(target, exec.signal)
+   ctx.emit('fs/observed', target, { kind: 'present', version: info.version }, exec)
+@@ -249,7 +248,7 @@ async function createFile(
+   const sandboxPolicy = policy.resolve(exec)
+   const target = await resolveTarget(ctx, path, exec.signal)
+   const alreadyExists = (cause?: FsError) => new FsError(
+-    `File already exists at: ${target.displayPath}. Cannot overwrite files using command \`create\`.`,
++    `文件已存在于：${target.displayPath}。不能使用 \`create\` 命令覆盖文件。`,
+     'FS_ALREADY_EXISTS',
+     cause === undefined ? undefined : { cause },
+   )
+@@ -275,7 +274,7 @@ async function createFile(
+     throw policy.mapError(error, sandboxPolicy)
+   }
+   ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec)
+-  return `New file created successfully at: ${target.displayPath}`
++  return `已在 ${target.displayPath} 成功创建新文件`
+ }
+ 
+ async function replaceInFile(
+@@ -287,7 +286,7 @@ async function replaceInFile(
+   exec: ToolRunContext,
+ ): Promise<string> {
+   if (newStr === null) {
+-    throw new ToolArgsError(['Parameter `new_str` must be omitted or contain a string for command: str_replace'])
++    throw new ToolArgsError(['对于命令 str_replace，参数 `new_str` 必须省略或提供字符串'])
+   }
+   const sandboxPolicy = policy.resolve(exec)
+   const target = await resolveTarget(ctx, path, exec.signal)
+@@ -296,21 +295,21 @@ async function replaceInFile(
+   const newValue = newStr ?? ''
+   const info = await statExisting(ctx, target, 'str_replace', exec)
+   if (info.type !== 'file') {
+-    throw new FsError(`cannot edit "${target.displayPath}": not a regular file`, 'FS_NOT_REGULAR_FILE')
++    throw new FsError(`无法编辑 "${target.displayPath}"：不是常规文件`, 'FS_NOT_REGULAR_FILE')
+   }
+   const before = await ctx.fs.readText(target, exec.signal)
+   const offsets = matchOffsets(before, oldValue)
+   const offset = offsets[0]
+   if (offset === undefined) {
+     throw new FsError(
+-      `No replacement was performed, old_str \`${oldValue}\` did not appear verbatim in ${target.displayPath}.`,
++      `未执行替换，old_str \`${oldValue}\` 未原样出现在 ${target.displayPath} 中。`,
+       'FS_EDIT_NOT_FOUND',
+     )
+   }
+   if (offsets.length > 1) {
+     const lines = lineNumbersAt(before, offsets)
+     throw new FsError(
+-      `No replacement was performed. Multiple occurrences of old_str \`${oldValue}\` in lines [${lines.join(', ')}]. Please ensure it is unique`,
++      `未执行替换。old_str \`${oldValue}\` 在第 [${lines.join(', ')}] 行出现多次。请确保其唯一`,
+       'FS_AMBIGUOUS_EDIT',
+     )
+   }
+@@ -329,7 +328,7 @@ async function replaceInFile(
+     throw policy.mapError(error, sandboxPolicy)
+   }
+   ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec)
+-  return `The file ${target.displayPath} has been edited successfully.`
++  return `文件 ${target.displayPath} 已成功编辑。`
+ }
+ 
+ async function insertInFile(
+@@ -340,20 +339,20 @@ async function insertInFile(
+   newStr: string | undefined,
+   exec: ToolRunContext,
+ ): Promise<string> {
+-  if (insertLine === undefined) throw new ToolArgsError(['Parameter `insert_line` is required for command: insert'])
++  if (insertLine === undefined) throw new ToolArgsError(['命令 insert 需要参数 `insert_line`'])
+   const value = requiredForCommand(newStr, 'new_str', 'insert')
+   const sandboxPolicy = policy.resolve(exec)
+   const target = await resolveTarget(ctx, path, exec.signal)
+   const intent = await ctx.waterfall('fs/edit-intent', target, exec, () => undefined)
+   const info = await statExisting(ctx, target, 'insert', exec)
+   if (info.type !== 'file') {
+-    throw new FsError(`cannot insert into "${target.displayPath}": not a regular file`, 'FS_NOT_REGULAR_FILE')
++    throw new FsError(`无法插入到 "${target.displayPath}"：不是常规文件`, 'FS_NOT_REGULAR_FILE')
+   }
+   const before = await ctx.fs.readText(target, exec.signal)
+   const lines = before.split('\n')
+   if (!Number.isInteger(insertLine) || insertLine < 0 || insertLine > lines.length) {
+     throw new ToolArgsError([
+-      `Invalid \`insert_line\` parameter: ${insertLine}. It should be within the range of lines of the file: [0, ${lines.length}]`,
++      `无效的 \`insert_line\` 参数：${insertLine}。它应在文件行范围内：[0, ${lines.length}]`,
+     ])
+   }
+   const after = [
+@@ -371,7 +370,7 @@ async function insertInFile(
+     throw policy.mapError(error, sandboxPolicy)
+   }
+   ctx.emit('fs/observed', target, { kind: 'present', version: outcome.version }, exec)
+-  return `The file ${target.displayPath} has been edited successfully.`
++  return `文件 ${target.displayPath} 已成功编辑。`
+ }
+ 
+ interface ResolvedConfig {
+@@ -439,35 +438,35 @@ function registerStrReplaceEditor(ctx: Context, config: ResolvedConfig): void {
+         type: 'string',
+         required: true,
+         enum: ['view', 'create', 'str_replace', 'insert'],
+-        description: 'The commands to run. Allowed options are: `view`, `create`, `str_replace`, `insert`.',
++        description: '要运行的命令。允许的选项：`view`、`create`、`str_replace`、`insert`。',
+       },
+       path: {
+         type: 'string',
+         required: true,
+-        description: 'Absolute path to file or directory, e.g. `/repo/file.py` or `/repo`.',
++        description: '文件或目录的绝对路径，例如 `/repo/file.py` 或 `/repo`。',
+       },
+       file_text: {
+         oneOf: [{ type: 'string' }, { type: 'null' }],
+-        description: 'Required string parameter of `create` command, with the content of the file to be created. A null placeholder is treated as omitted by commands that do not use this parameter.',
++        description: '`create` 命令必需的字符串参数，包含要创建的文件的完整内容。未使用此参数的命令会将 null 占位符视为省略。',
+       },
+       insert_line: {
+         oneOf: [{ type: 'integer' }, { type: 'null' }],
+-        description: 'Required integer parameter of `insert` command. The `new_str` will be inserted AFTER the line `insert_line` of `path`. A null placeholder is treated as omitted by commands that do not use this parameter.',
++        description: '`insert` 命令必需的整数参数。`new_str` 将插入到 `path` 的 `insert_line` 行之后。未使用此参数的命令会将 null 占位符视为省略。',
+       },
+       new_str: {
+         oneOf: [{ type: 'string' }, { type: 'null' }],
+-        description: 'Optional string parameter of `str_replace` command containing the new string (if omitted, no string will be added). Required string parameter of `insert` command containing the string to insert. A null placeholder is accepted only by commands that do not use this parameter.',
++        description: '`str_replace` 命令的可选字符串参数，包含新字符串（省略则不添加字符串）。`insert` 命令必需的字符串参数，包含要插入的字符串。只有不使用此参数的命令才接受 null 占位符。',
+       },
+       old_str: {
+         oneOf: [{ type: 'string' }, { type: 'null' }],
+-        description: 'Required string parameter of `str_replace` command containing the string in `path` to replace. A null placeholder is treated as omitted by commands that do not use this parameter.',
++        description: '`str_replace` 命令必需的字符串参数，包含要替换的 `path` 中的内容。未使用此参数的命令会将 null 占位符视为省略。',
+       },
+       view_range: {
+         oneOf: [
+           { type: 'array', items: { type: 'integer' } },
+           { type: 'null' },
+         ],
+-        description: 'Optional parameter of `view` command when `path` points to a file. If omitted or null, the full file is shown. If provided, the file will be shown in the indicated line number range, e.g. [11, 12] will show lines 11 and 12. Indexing at 1 to start. Setting `[start_line, -1]` shows all lines from `start_line` to the end of the file.',
++        description: '当 `path` 指向文件时 `view` 命令的可选参数。省略或为 null 则显示完整文件。若提供，则按指定的行号范围显示文件，例如 [11, 12] 显示第 11 和 12 行。行号从 1 开始。设置 `[start_line, -1]` 显示从 `start_line` 到文件末尾的所有行。',
+       },
+     },
+     output: {

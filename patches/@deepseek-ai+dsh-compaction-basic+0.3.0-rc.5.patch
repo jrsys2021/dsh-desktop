@@ -1,0 +1,76 @@
+diff --git a/node_modules/@deepseek-ai/dsh-compaction-basic/lib/index.js b/node_modules/@deepseek-ai/dsh-compaction-basic/lib/index.js
+index 81f1f97..d20a655 100644
+--- a/node_modules/@deepseek-ai/dsh-compaction-basic/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-compaction-basic/lib/index.js
+@@ -272,22 +272,22 @@ const SUMMARY_CLOSE_TAG = "</compacted-summary>";
+ * request, so the provider's KV cache is reused instead of invalidated.
+ */
+ const COMPACTION_INSTRUCTION = [
+-	"You are performing a CONTEXT CHECKPOINT COMPACTION. Create a handoff summary for another LLM that will resume the task.",
++	"你正在进行上下文检查点压缩。请为另一个将接续该任务的 LLM 创建交接摘要。",
+ 	"",
+-	"Include:",
+-	"- Current progress and key decisions made",
+-	"- Important context, constraints, or user preferences",
+-	"- What remains to be done (clear next steps)",
+-	"- Any critical data, examples, or references needed to continue",
++	"请包含：",
++	"- 当前进度和已做出的关键决策",
++	"- 重要上下文、约束或用户偏好",
++	"- 剩余待办（清晰的下一步）",
++	"- 继续工作所需的任何关键数据、示例或引用",
+ 	"",
+-	"Be concise, structured, and focused on helping the next LLM seamlessly continue the work.",
++	"请保持简洁、结构化，重点帮助下一个 LLM 无缝继续工作。",
+ 	"",
+-	"- Output only the checkpoint text: do not call any tool.",
+-	`- If the conversation contains an earlier ${SUMMARY_OPEN_TAG} block, preserve facts that are still true and merge newer information into this summary instead of copying it forward.`,
++	"- 只输出检查点文本：不要调用任何工具。",
++	`- 如果对话包含先前的 ${SUMMARY_OPEN_TAG} 块，请保留仍然成立的事实，并将更新的信息合并进本摘要，而不是直接照搬。`,
+ 	""
+ ].join("\n");
+ /** Framing that makes the replacement user message established context. */
+-const CHECKPOINT_PREAMBLE = "This is an automatically generated checkpoint condensing an earlier span of the conversation to free up context. Treat the captured context as established background and build on it without restating it. Continue the task directly from the messages that follow, without acknowledging this checkpoint.";
++const CHECKPOINT_PREAMBLE = "这是自动生成的检查点，用于浓缩对话的较早片段以释放上下文。请将记录的上下文视为已确立的背景，并在其基础上继续，不要重复陈述。请直接从后续消息继续任务，无需确认此检查点。";
+ /**
+ * Run the default cache-reusing `ctx.llm.stream()` summarization call: replay
+ * the conversation prefix, then append the compaction instruction as the final
+diff --git a/node_modules/@deepseek-ai/dsh-compaction-basic/src/summarizer.ts b/node_modules/@deepseek-ai/dsh-compaction-basic/src/summarizer.ts
+index fa68888..42545f9 100644
+--- a/node_modules/@deepseek-ai/dsh-compaction-basic/src/summarizer.ts
++++ b/node_modules/@deepseek-ai/dsh-compaction-basic/src/summarizer.ts
+@@ -33,24 +33,24 @@ const SUMMARY_CLOSE_TAG = '</compacted-summary>'
+  * request, so the provider's KV cache is reused instead of invalidated.
+  */
+ const COMPACTION_INSTRUCTION = [
+-  'You are performing a CONTEXT CHECKPOINT COMPACTION. Create a handoff summary for another LLM that will resume the task.',
++  '你正在进行上下文检查点压缩。请为另一个将接续该任务的 LLM 创建交接摘要。',
+   '',
+-  'Include:',
+-  '- Current progress and key decisions made',
+-  '- Important context, constraints, or user preferences',
+-  '- What remains to be done (clear next steps)',
+-  '- Any critical data, examples, or references needed to continue',
++  '请包含：',
++  '- 当前进度和已做出的关键决策',
++  '- 重要上下文、约束或用户偏好',
++  '- 剩余待办（清晰的下一步）',
++  '- 继续工作所需的任何关键数据、示例或引用',
+   '',
+-  'Be concise, structured, and focused on helping the next LLM seamlessly continue the work.',
++  '请保持简洁、结构化，重点帮助下一个 LLM 无缝继续工作。',
+   '',
+-  '- Output only the checkpoint text: do not call any tool.',
+-  `- If the conversation contains an earlier ${SUMMARY_OPEN_TAG} block, preserve facts that are still true and merge newer information into this summary instead of copying it forward.`,
++  '- 只输出检查点文本：不要调用任何工具。',
++  `- 如果对话包含先前的 ${SUMMARY_OPEN_TAG} 块，请保留仍然成立的事实，并将更新的信息合并进本摘要，而不是直接照搬。`,
+   '',
+ ].join('\n')
+ 
+ /** Framing that makes the replacement user message established context. */
+ const CHECKPOINT_PREAMBLE =
+-  'This is an automatically generated checkpoint condensing an earlier span of the conversation to free up context. Treat the captured context as established background and build on it without restating it. Continue the task directly from the messages that follow, without acknowledging this checkpoint.'
++  '这是自动生成的检查点，用于浓缩对话的较早片段以释放上下文。请将记录的上下文视为已确立的背景，并在其基础上继续，不要重复陈述。请直接从后续消息继续任务，无需确认此检查点。'
+ 
+ /**
+  * The replayed conversation surface the summarizer condenses. Reproducing the

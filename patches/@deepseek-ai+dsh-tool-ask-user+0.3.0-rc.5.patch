@@ -1,0 +1,428 @@
+diff --git a/node_modules/@deepseek-ai/dsh-tool-ask-user/lib/index.js b/node_modules/@deepseek-ai/dsh-tool-ask-user/lib/index.js
+index 2775f0f..8ab2895 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-ask-user/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-ask-user/lib/index.js
+@@ -6,17 +6,17 @@ import { TIMED_WAIT_PARAMETER } from "@deepseek-ai/dsh-user-questions";
+ * Opt-in timed `ask_user_question` tool definition.
+ */
+ function validateTimeout(timeout) {
+-	if (timeout !== -1 && (!Number.isInteger(timeout) || timeout < 1 || timeout > 2147483)) throw new ToolArgsError(["timeout must be -1 or a positive integer up to 2147483 seconds"]);
++	if (timeout !== -1 && (!Number.isInteger(timeout) || timeout < 1 || timeout > 2147483)) throw new ToolArgsError(["timeout 必须为 -1 或不超过 2147483 秒的正整数"]);
+ 	return timeout;
+ }
+ function validateQuestionIds(questions) {
+ 	const ids = /* @__PURE__ */ new Set();
+ 	for (const question of questions) {
+-		if (ids.has(question.id)) throw new ToolArgsError([`question id ${JSON.stringify(question.id)} must be unique within this call`]);
++		if (ids.has(question.id)) throw new ToolArgsError([`问题 id ${JSON.stringify(question.id)} 在本次调用中必须唯一`]);
+ 		ids.add(question.id);
+ 	}
+ }
+-const description$1 = `Ask brief, direct, self-contained questions about missing information, preferences, or decisions. Use user-facing terms; assume no knowledge of background work or internal names. Use distinct stable question IDs. An answer item with empty selected and no custom means the user skipped that question: continue without it, do not ask it again, and do not treat the skip as permission. A pending result instead means no answer batch arrived before the timeout and the user can still answer.`;
++const description$1 = `就缺失信息、偏好或决定提出简短、直接、自包含的问题。使用面向用户的表述；假定用户不了解背景工作或内部名称。使用互不相同的稳定问题 ID。selected 为空且没有 custom 的答案项表示用户跳过了该问题：继续处理而不要依赖它，不要再次询问，也不要将跳过视为许可。若结果为 pending，则表示在超时前未收到答案批次，用户仍可作答。`;
+ /**
+ * Instruction the pending result carries in its `message` field. It is a field
+ * of the result value rather than prose beside it because the recorded result
+@@ -24,7 +24,7 @@ const description$1 = `Ask brief, direct, self-contained questions about missing
+ * from it that the call stays answerable, and the Client question row decides
+ * from it that the recorded result is the timeout, not an answer batch.
+ */
+-const pendingNotice = "No answer batch arrived before the timeout. This is pending, not a skipped answer. Continue useful independent work. The user can still answer; their reply will be a user message identified as answer_to_pending_question with this callId and the original questions. Do not treat this as permission.";
++const pendingNotice = "超时前未收到答案批次。这是 pending 状态，而非跳过回答。请继续有用的独立工作。用户仍可作答；其回复会作为 user 消息发送，并以 answer_to_pending_question 标识，附带此 callId 和原始问题。不要将其视为许可。";
+ /**
+ * Translate the model schema into the service request without changing ownership.
+ * @param questions - Model-supplied questions in tool-schema form.
+@@ -71,7 +71,7 @@ function registerTimedAskUser(ctx, timeout = 120) {
+ 			questions: {
+ 				type: "array",
+ 				required: true,
+-				description: "Questions to ask the user.",
++				description: "要向用户提出的问题。",
+ 				items: {
+ 					type: "object",
+ 					additionalProperties: true,
+@@ -79,20 +79,20 @@ function registerTimedAskUser(ctx, timeout = 120) {
+ 						id: {
+ 							type: "string",
+ 							required: true,
+-							description: "Stable id for this question; echoed in the answer."
++							description: "此问题的稳定 id；会在答案中原样返回。"
+ 						},
+ 						question: {
+ 							type: "string",
+ 							required: true,
+-							description: "The specific question to ask the user."
++							description: "要向用户提出的具体问题。"
+ 						},
+ 						header: {
+ 							type: "string",
+-							description: "Optional short heading for the question, such as \"Confirm\" or \"Choose Mode\"."
++							description: "可选的简短标题，例如“确认”或“选择模式”。"
+ 						},
+ 						options: {
+ 							type: "array",
+-							description: "Optional choices to show the user. If you recommend one, put it first and append \"(Recommended)\" to that label.",
++							description: "可选展示给用户的选项。如果你推荐其中一项，请把它放在首位，并在对应标签后追加“（推荐）”。",
+ 							items: {
+ 								type: "object",
+ 								additionalProperties: true,
+@@ -100,25 +100,25 @@ function registerTimedAskUser(ctx, timeout = 120) {
+ 									label: {
+ 										type: "string",
+ 										required: true,
+-										description: "Short user-facing option label."
++										description: "面向用户的简短选项标签。"
+ 									},
+ 									description: {
+ 										type: "string",
+-										description: "One sentence explaining the tradeoff or impact."
++										description: "用一句话说明取舍或影响。"
+ 									}
+ 								}
+ 							}
+ 						},
+ 						multi_select: {
+ 							type: "boolean",
+-							description: "Whether the user may select more than one option. Defaults to false."
++							description: "用户是否可多选。默认为 false。"
+ 						}
+ 					}
+ 				}
+ 			},
+ 			[TIMED_WAIT_PARAMETER]: {
+ 				type: "integer",
+-				description: `Wait seconds for the entire batch (default ${defaultTimeout}); omit unless the user specifies a duration. Use -1 only when an answer is required before proceeding.`
++				description: `等待整个批次的秒数（默认 ${defaultTimeout}）；除非用户指定时长，否则省略。仅在继续之前必须得到回答时才使用 -1。`
+ 			}
+ 		},
+ 		output: {
+@@ -130,17 +130,17 @@ function registerTimedAskUser(ctx, timeout = 120) {
+ 						type: "boolean",
+ 						enum: [true],
+ 						required: true,
+-						description: "True when the foreground wait expired before the user submitted an answer batch. The questions remain answerable; this is not a skipped answer."
++						description: "当用户提交答案批次之前前台等待已过期时为 true。问题仍可回答；这不是跳过的回答。"
+ 					},
+ 					callId: {
+ 						type: "string",
+ 						required: true,
+-						description: "Tool call whose unanswered questions remain pending."
++						description: "其未获回答的问题仍处于 pending 状态的工具调用。"
+ 					},
+ 					message: {
+ 						type: "string",
+ 						required: true,
+-						description: "How to continue while the questions stay answerable."
++						description: "问题仍可回答期间的后续处理方式。"
+ 					}
+ 				}
+ 			}, {
+@@ -149,7 +149,7 @@ function registerTimedAskUser(ctx, timeout = 120) {
+ 				properties: { answers: {
+ 					type: "array",
+ 					required: true,
+-					description: "Submitted answer batch with one item per question. A skipped question has empty selected and no custom; unlike pending, the user has completed the batch.",
++					description: "已提交的答案批次，每个问题对应一项。被跳过的问题 selected 为空且没有 custom；与 pending 不同，用户已完成本批次。",
+ 					items: {
+ 						type: "object",
+ 						additionalProperties: false,
+@@ -157,17 +157,17 @@ function registerTimedAskUser(ctx, timeout = 120) {
+ 							id: {
+ 								type: "string",
+ 								required: true,
+-								description: "Stable question id echoed from the request."
++								description: "从请求中原样返回的稳定问题 id。"
+ 							},
+ 							selected: {
+ 								type: "array",
+ 								required: true,
+ 								items: { type: "string" },
+-								description: "Selected option labels. Empty with no custom means the user explicitly skipped this question."
++								description: "选中的选项标签。为空且没有 custom 表示用户明确跳过了此问题。"
+ 							},
+ 							custom: {
+ 								type: "string",
+-								description: "Optional free-form answer; omitted for a skipped question."
++								description: "可选的自由文本回答；跳过的问题会省略。"
+ 							}
+ 						}
+ 					}
+@@ -183,7 +183,7 @@ function registerTimedAskUser(ctx, timeout = 120) {
+ 			validateQuestionIds(args.questions);
+ 			const request = questionRequest(args.questions, exec);
+ 			if (timeout !== -1) {
+-				if (exec.agent === void 0) throw new ToolContextUnavailableError("timed questions require a live agent");
++				if (exec.agent === void 0) throw new ToolContextUnavailableError("定时提问需要活跃的 agent");
+ 				const result = await ctx.userQuestions.askTimed({
+ 					...request,
+ 					agent: exec.agent
+@@ -215,7 +215,7 @@ const Config = z.object({
+ });
+ const name = "tool-ask-user";
+ const inject = ["tools", "userQuestions"];
+-const description = "Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding. An answer item with empty selected and no custom means the user skipped that question: continue without it, do not ask it again, and do not treat the skip as permission.";
++const description = "在继续之前，当你需要确认、选择或缺少信息时，向用户提出简洁的问题。selected 为空且没有 custom 的答案项表示用户跳过了该问题：继续处理而不要依赖它，不要再次询问，也不要将跳过视为许可。";
+ function apply(ctx, config = {}) {
+ 	if (config.mode === "timed") {
+ 		registerTimedAskUser(ctx, config.timeout);
+@@ -228,7 +228,7 @@ function apply(ctx, config = {}) {
+ 		parameters: { questions: {
+ 			type: "array",
+ 			required: true,
+-			description: "Questions to ask the user before continuing.",
++			description: "继续之前要向用户提出的问题。",
+ 			items: {
+ 				type: "object",
+ 				additionalProperties: true,
+@@ -236,20 +236,20 @@ function apply(ctx, config = {}) {
+ 					id: {
+ 						type: "string",
+ 						required: true,
+-						description: "Stable id for this question; echoed in the answer."
++						description: "此问题的稳定 id；会在答案中原样返回。"
+ 					},
+ 					question: {
+ 						type: "string",
+ 						required: true,
+-						description: "The specific question to ask the user."
++						description: "要向用户提出的具体问题。"
+ 					},
+ 					header: {
+ 						type: "string",
+-						description: "Optional short heading for the question, such as \"Confirm\" or \"Choose Mode\"."
++						description: "可选的简短标题，例如“确认”或“选择模式”。"
+ 					},
+ 					options: {
+ 						type: "array",
+-						description: "Optional choices to show the user. If you recommend one, put it first and append \"(Recommended)\" to that label.",
++						description: "可选展示给用户的选项。如果你推荐其中一项，请把它放在首位，并在对应标签后追加“（推荐）”。",
+ 						items: {
+ 							type: "object",
+ 							additionalProperties: true,
+@@ -257,18 +257,18 @@ function apply(ctx, config = {}) {
+ 								label: {
+ 									type: "string",
+ 									required: true,
+-									description: "Short user-facing option label."
++									description: "面向用户的简短选项标签。"
+ 								},
+ 								description: {
+ 									type: "string",
+-									description: "One sentence explaining the tradeoff or impact."
++									description: "用一句话说明取舍或影响。"
+ 								}
+ 							}
+ 						}
+ 					},
+ 					multi_select: {
+ 						type: "boolean",
+-						description: "Whether the user may select more than one option. Defaults to false."
++						description: "用户是否可多选。默认为 false。"
+ 					}
+ 				}
+ 			}
+diff --git a/node_modules/@deepseek-ai/dsh-tool-ask-user/src/index.ts b/node_modules/@deepseek-ai/dsh-tool-ask-user/src/index.ts
+index 0b6422a..04899f6 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-ask-user/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-ask-user/src/index.ts
+@@ -28,7 +28,7 @@ export const Config: z<Config> = z.object({
+ export const name = 'tool-ask-user'
+ export const inject = ['tools', 'userQuestions']
+ 
+-const description = 'Ask the user a concise question when you need confirmation, a choice, or missing information before proceeding. '
++const description = '在继续之前，当你需要确认、选择或缺少信息时，向用户提出简洁的问题。'
+   + skippedAnswerGuidance
+ 
+ export function apply(ctx: Context, config: Config = {}): void {
+@@ -44,32 +44,32 @@ export function apply(ctx: Context, config: Config = {}): void {
+       questions: {
+         type: 'array',
+         required: true,
+-        description: 'Questions to ask the user before continuing.',
++        description: '继续之前要向用户提出的问题。',
+         items: {
+           type: 'object',
+           additionalProperties: true,
+           properties: {
+-            id: { type: 'string', required: true, description: 'Stable id for this question; echoed in the answer.' },
+-            question: { type: 'string', required: true, description: 'The specific question to ask the user.' },
++            id: { type: 'string', required: true, description: '此问题的稳定 id；会在答案中原样返回。' },
++            question: { type: 'string', required: true, description: '要向用户提出的具体问题。' },
+             header: {
+               type: 'string',
+-              description: 'Optional short heading for the question, such as "Confirm" or "Choose Mode".',
++              description: '可选的简短标题，例如“确认”或“选择模式”。',
+             },
+             options: {
+               type: 'array',
+-              description: 'Optional choices to show the user. If you recommend one, put it first and append "(Recommended)" to that label.',
++              description: '可选展示给用户的选项。如果你推荐其中一项，请把它放在首位，并在对应标签后追加“（推荐）”。',
+               items: {
+                 type: 'object',
+                 additionalProperties: true,
+                 properties: {
+-                  label: { type: 'string', required: true, description: 'Short user-facing option label.' },
+-                  description: { type: 'string', description: 'One sentence explaining the tradeoff or impact.' },
++                  label: { type: 'string', required: true, description: '面向用户的简短选项标签。' },
++                  description: { type: 'string', description: '用一句话说明取舍或影响。' },
+                 },
+               },
+             },
+             multi_select: {
+               type: 'boolean',
+-              description: 'Whether the user may select more than one option. Defaults to false.',
++              description: '用户是否可多选。默认为 false。',
+             },
+           },
+         },
+diff --git a/node_modules/@deepseek-ai/dsh-tool-ask-user/src/timed.ts b/node_modules/@deepseek-ai/dsh-tool-ask-user/src/timed.ts
+index 3cd34c3..ed620cb 100644
+--- a/node_modules/@deepseek-ai/dsh-tool-ask-user/src/timed.ts
++++ b/node_modules/@deepseek-ai/dsh-tool-ask-user/src/timed.ts
+@@ -11,7 +11,7 @@ import type {
+ 
+ function validateTimeout(timeout: number): number {
+   if (timeout !== -1 && (!Number.isInteger(timeout) || timeout < 1 || timeout > 2_147_483)) {
+-    throw new ToolArgsError(['timeout must be -1 or a positive integer up to 2147483 seconds'])
++    throw new ToolArgsError(['timeout 必须为 -1 或不超过 2147483 秒的正整数'])
+   }
+   return timeout
+ }
+@@ -19,19 +19,19 @@ function validateTimeout(timeout: number): number {
+ function validateQuestionIds(questions: readonly { readonly id: string }[]): void {
+   const ids = new Set<string>()
+   for (const question of questions) {
+-    if (ids.has(question.id)) throw new ToolArgsError([`question id ${JSON.stringify(question.id)} must be unique within this call`])
++    if (ids.has(question.id)) throw new ToolArgsError([`问题 id ${JSON.stringify(question.id)} 在本次调用中必须唯一`])
+     ids.add(question.id)
+   }
+ }
+ 
+ /** Model-facing meaning of a skipped answer item, shared by the blocking and timed descriptions. */
+-export const skippedAnswerGuidance = 'An answer item with empty selected and no custom means the user skipped that question: '
+-  + 'continue without it, do not ask it again, and do not treat the skip as permission.'
++export const skippedAnswerGuidance = 'selected 为空且没有 custom 的答案项表示用户跳过了该问题：'
++  + '继续处理而不要依赖它，不要再次询问，也不要将跳过视为许可。'
+ 
+-const description = 'Ask brief, direct, self-contained questions about missing information, preferences, or decisions. '
+-  + 'Use user-facing terms; assume no knowledge of background work or internal names. '
+-  + `Use distinct stable question IDs. ${skippedAnswerGuidance} `
+-  + 'A pending result instead means no answer batch arrived before the timeout and the user can still answer.'
++const description = '就缺失信息、偏好或决定提出简短、直接、自包含的问题。'
++  + '使用面向用户的表述；假定用户不了解背景工作或内部名称。'
++  + `使用互不相同的稳定问题 ID。${skippedAnswerGuidance} `
++  + '若结果为 pending，则表示在超时前未收到答案批次，用户仍可作答。'
+ 
+ /**
+  * Instruction the pending result carries in its `message` field. It is a field
+@@ -40,10 +40,10 @@ const description = 'Ask brief, direct, self-contained questions about missing i
+  * from it that the call stays answerable, and the Client question row decides
+  * from it that the recorded result is the timeout, not an answer batch.
+  */
+-const pendingNotice = 'No answer batch arrived before the timeout. This is pending, not a skipped answer. '
+-  + 'Continue useful independent work. The user can still answer; their reply will be a user message '
+-  + 'identified as answer_to_pending_question with this callId and the original questions. '
+-  + 'Do not treat this as permission.'
++const pendingNotice = '超时前未收到答案批次。这是 pending 状态，而非跳过回答。'
++  + '请继续有用的独立工作。用户仍可作答；其回复会作为 user 消息发送，'
++  + '并以 answer_to_pending_question 标识，附带此 callId 和原始问题。'
++  + '不要将其视为许可。'
+ 
+ interface ToolQuestion {
+   readonly id: string
+@@ -115,32 +115,32 @@ export function registerTimedAskUser(ctx: Context, timeout = 120): void {
+       questions: {
+         type: 'array',
+         required: true,
+-        description: 'Questions to ask the user.',
++        description: '要向用户提出的问题。',
+         items: {
+           type: 'object',
+           additionalProperties: true,
+           properties: {
+-            id: { type: 'string', required: true, description: 'Stable id for this question; echoed in the answer.' },
+-            question: { type: 'string', required: true, description: 'The specific question to ask the user.' },
++            id: { type: 'string', required: true, description: '此问题的稳定 id；会在答案中原样返回。' },
++            question: { type: 'string', required: true, description: '要向用户提出的具体问题。' },
+             header: {
+               type: 'string',
+-              description: 'Optional short heading for the question, such as "Confirm" or "Choose Mode".',
++              description: '可选的简短标题，例如“确认”或“选择模式”。',
+             },
+             options: {
+               type: 'array',
+-              description: 'Optional choices to show the user. If you recommend one, put it first and append "(Recommended)" to that label.',
++              description: '可选展示给用户的选项。如果你推荐其中一项，请把它放在首位，并在对应标签后追加“（推荐）”。',
+               items: {
+                 type: 'object',
+                 additionalProperties: true,
+                 properties: {
+-                  label: { type: 'string', required: true, description: 'Short user-facing option label.' },
+-                  description: { type: 'string', description: 'One sentence explaining the tradeoff or impact.' },
++                  label: { type: 'string', required: true, description: '面向用户的简短选项标签。' },
++                  description: { type: 'string', description: '用一句话说明取舍或影响。' },
+                 },
+               },
+             },
+             multi_select: {
+               type: 'boolean',
+-              description: 'Whether the user may select more than one option. Defaults to false.',
++              description: '用户是否可多选。默认为 false。',
+             },
+           },
+         },
+@@ -149,7 +149,7 @@ export function registerTimedAskUser(ctx: Context, timeout = 120): void {
+       // the logged request header to tell a timed call from a legacy one.
+       [TIMED_WAIT_PARAMETER]: {
+         type: 'integer',
+-        description: `Wait seconds for the entire batch (default ${defaultTimeout}); omit unless the user specifies a duration. Use -1 only when an answer is required before proceeding.`,
++        description: `等待整个批次的秒数（默认 ${defaultTimeout}）；除非用户指定时长，否则省略。仅在继续之前必须得到回答时才使用 -1。`,
+       },
+     },
+     output: {
+@@ -160,12 +160,12 @@ export function registerTimedAskUser(ctx: Context, timeout = 120): void {
+             properties: {
+               pending: {
+                 type: 'boolean', enum: [true], required: true,
+-                description: 'True when the foreground wait expired before the user submitted an answer batch. The questions remain answerable; this is not a skipped answer.',
++                description: '当用户提交答案批次之前前台等待已过期时为 true。问题仍可回答；这不是跳过的回答。',
+               },
+-              callId: { type: 'string', required: true, description: 'Tool call whose unanswered questions remain pending.' },
++              callId: { type: 'string', required: true, description: '其未获回答的问题仍处于 pending 状态的工具调用。' },
+               message: {
+                 type: 'string', required: true,
+-                description: 'How to continue while the questions stay answerable.',
++                description: '问题仍可回答期间的后续处理方式。',
+               },
+             },
+           },
+@@ -174,16 +174,16 @@ export function registerTimedAskUser(ctx: Context, timeout = 120): void {
+             properties: {
+               answers: {
+                 type: 'array', required: true,
+-                description: 'Submitted answer batch with one item per question. A skipped question has empty selected and no custom; unlike pending, the user has completed the batch.',
++                description: '已提交的答案批次，每个问题对应一项。被跳过的问题 selected 为空且没有 custom；与 pending 不同，用户已完成本批次。',
+                 items: {
+                   type: 'object', additionalProperties: false,
+                   properties: {
+-                    id: { type: 'string', required: true, description: 'Stable question id echoed from the request.' },
++                    id: { type: 'string', required: true, description: '从请求中原样返回的稳定问题 id。' },
+                     selected: {
+                       type: 'array', required: true, items: { type: 'string' },
+-                      description: 'Selected option labels. Empty with no custom means the user explicitly skipped this question.',
++                      description: '选中的选项标签。为空且没有 custom 表示用户明确跳过了此问题。',
+                     },
+-                    custom: { type: 'string', description: 'Optional free-form answer; omitted for a skipped question.' },
++                    custom: { type: 'string', description: '可选的自由文本回答；跳过的问题会省略。' },
+                   },
+                 },
+               },
+@@ -198,7 +198,7 @@ export function registerTimedAskUser(ctx: Context, timeout = 120): void {
+       validateQuestionIds(args.questions)
+       const request = questionRequest(args.questions, exec)
+       if (timeout !== -1) {
+-        if (exec.agent === undefined) throw new ToolContextUnavailableError('timed questions require a live agent')
++        if (exec.agent === undefined) throw new ToolContextUnavailableError('定时提问需要活跃的 agent')
+         const result = await ctx.userQuestions.askTimed({ ...request, agent: exec.agent }, exec.callId, timeout * 1000)
+         return 'pending' in result ? { ...result, message: pendingNotice } : answerResult(result)
+       }

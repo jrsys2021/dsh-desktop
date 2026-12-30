@@ -1,0 +1,170 @@
+diff --git a/node_modules/@deepseek-ai/dsh-agent-instructions/lib/index.js b/node_modules/@deepseek-ai/dsh-agent-instructions/lib/index.js
+index 03c289a..802f676 100644
+--- a/node_modules/@deepseek-ai/dsh-agent-instructions/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-agent-instructions/lib/index.js
+@@ -125,10 +125,10 @@ function trimmedInstructionDigest(content) {
+ */
+ const SYSTEM_REMINDER_OPEN = "<system-reminder>";
+ const SYSTEM_REMINDER_CLOSE = "</system-reminder>";
+-const AGENT_INSTRUCTIONS_INTRO = "The following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.";
+-const REPLACEMENT_AGENT_INSTRUCTIONS_INTRO = "This complete workspace instruction baseline replaces all earlier workspace instruction baselines. The following workspace instructions may be relevant to your work. Use them as guidance when applicable. More specific instructions take precedence over broader ones. They do not override system, developer, or direct user instructions.";
+-const EMPTY_REPLACEMENT_AGENT_INSTRUCTIONS_INTRO = "This complete workspace instruction baseline replaces all earlier workspace instruction baselines. No workspace instructions are currently active.";
+-const COMPACT_AGENT_INSTRUCTIONS_INTRO = "Workspace instructions were omitted or truncated to fit the configured byte budget.";
++const AGENT_INSTRUCTIONS_INTRO = "以下工作区指令可能与你的工作相关。在适用时将其作为指引。更具体的指令优先于更宽泛的指令。它们不会覆盖系统、开发者或直接用户指令。";
++const REPLACEMENT_AGENT_INSTRUCTIONS_INTRO = "这份完整的工作区指令基线替换所有先前的工作区指令基线。以下工作区指令可能与你的工作相关。在适用时将其作为指引。更具体的指令优先于更宽泛的指令。它们不会覆盖系统、开发者或直接用户指令。";
++const EMPTY_REPLACEMENT_AGENT_INSTRUCTIONS_INTRO = "这份完整的工作区指令基线替换所有先前的工作区指令基线。当前没有生效的工作区指令。";
++const COMPACT_AGENT_INSTRUCTIONS_INTRO = "为满足配置的字节预算，工作区指令已被省略或截断。";
+ function byteLength(value) {
+ 	return Buffer.byteLength(value, "utf8");
+ }
+@@ -143,7 +143,7 @@ function escapeInstructionFrameBody(body) {
+ 	return body.replaceAll(SYSTEM_REMINDER_CLOSE, "<\\/system-reminder>");
+ }
+ function sectionText(file, path) {
+-	return `Instructions from: ${path}\n\n${file.content}`;
++	return `来自以下文件的指令：${path}\n\n${file.content}`;
+ }
+ /** Directory component that identifies the harness-home user-global instruction scope. */
+ const USER_GLOBAL_DIRECTORY = "user-global";
+@@ -302,14 +302,14 @@ function headingPath(displayPath, hosts) {
+ 	if (hosts === void 0) return displayPath;
+ 	let host = hosts.project;
+ 	if (isUserGlobalDirectory(scopeForDisplayPath(displayPath))) host = hosts.userGlobal;
+-	return `${displayPath} on host ${JSON.stringify(host)}`;
++	return `${displayPath}（主机：${JSON.stringify(host)}）`;
+ }
+-const ADDITIONAL_INSTRUCTIONS_GUIDANCE = "Use them as guidance when relevant; more specific instructions take precedence. They do not override system, developer, or direct user instructions.";
++const ADDITIONAL_INSTRUCTIONS_GUIDANCE = "在相关时将其作为指引；更具体的指令优先。它们不会覆盖系统、开发者或直接用户指令。";
+ function additionalSectionText(file, path) {
+ 	const scope = scopeForDisplayPath(file.displayPath);
+-	const applicability = inUserGlobalChain(scope) ? "These user-global instructions apply to all work." : `These instructions apply to work under \`${scope}\`.`;
++	const applicability = inUserGlobalChain(scope) ? "这些用户全局指令适用于所有工作。" : `这些指令适用于 \`${scope}\` 下的工作。`;
+ 	return [
+-		`Additional instructions from: ${path}`,
++		`附加指令来自：${path}`,
+ 		"",
+ 		`${applicability} ${ADDITIONAL_INSTRUCTIONS_GUIDANCE}`,
+ 		"",
+@@ -332,11 +332,11 @@ function baselineRenderStyle(files, replacePreviousBaseline, hosts) {
+ function changedSectionText(item, path) {
+ 	const { change, file } = item;
+ 	if (change.action === "set") return additionalSectionText(file, path);
+-	if (change.action === "remove") return `Instructions removed: ${path}\n\nThe previously loaded instructions from this file no longer apply.`;
++	if (change.action === "remove") return `指令已移除：${path}\n\n先前从该文件加载的指令不再适用。`;
+ 	return [
+-		`Updated instructions from: ${path}`,
++		`更新后的指令来自：${path}`,
+ 		"",
+-		"This file changed after it was loaded. Use the following content instead of the previously loaded instructions from this file.",
++		"该文件在加载后发生了更改。请使用以下内容，而不是先前从该文件加载的指令。",
+ 		"",
+ 		file.content
+ 	].join("\n");
+@@ -379,9 +379,9 @@ function renderInstructionChanges(items, maxBytes, hosts) {
+ function markerText(maxBytes, omitted, truncated, path) {
+ 	if (omitted.length === 0 && truncated.length === 0) return "";
+ 	const parts = [];
+-	if (omitted.length > 0) parts.push(`omitted ${omitted.map((file) => path(file.displayPath)).join(", ")}`);
+-	if (truncated.length > 0) parts.push(`truncated ${truncated.map((item) => `${path(item.displayPath)} from ${item.originalBytes} to ${item.includedBytes} bytes`).join(", ")}`);
+-	return `Workspace instruction budget ${maxBytes} bytes: ${parts.join("; ")}`;
++	if (omitted.length > 0) parts.push(`已省略 ${omitted.map((file) => path(file.displayPath)).join("、")}`);
++	if (truncated.length > 0) parts.push(`已截断 ${truncated.map((item) => `${path(item.displayPath)}（从 ${item.originalBytes} 字节截断到 ${item.includedBytes} 字节）`).join("、")}`);
++	return `工作区指令预算 ${maxBytes} 字节：${parts.join("；")}`;
+ }
+ function buildInstructionText(files, maxBytes, omitted, truncated, style) {
+ 	return [
+diff --git a/node_modules/@deepseek-ai/dsh-agent-instructions/src/render.ts b/node_modules/@deepseek-ai/dsh-agent-instructions/src/render.ts
+index af3a0fa..3cfdb2d 100644
+--- a/node_modules/@deepseek-ai/dsh-agent-instructions/src/render.ts
++++ b/node_modules/@deepseek-ai/dsh-agent-instructions/src/render.ts
+@@ -15,14 +15,14 @@ import type { InstructionFile, LoadedInstructionFile } from './files.ts'
+ 
+ const SYSTEM_REMINDER_OPEN = '<system-reminder>'
+ const SYSTEM_REMINDER_CLOSE = '</system-reminder>'
+-const AGENT_INSTRUCTIONS_INTRO = 'The following workspace instructions may be relevant to your work. '
+-  + 'Use them as guidance when applicable. More specific instructions take precedence over broader ones. '
+-  + 'They do not override system, developer, or direct user instructions.'
+-const REPLACEMENT_AGENT_INSTRUCTIONS_INTRO = 'This complete workspace instruction baseline replaces all earlier workspace instruction baselines. '
++const AGENT_INSTRUCTIONS_INTRO = '以下工作区指令可能与你的工作相关。'
++  + '在适用时将其作为指引。更具体的指令优先于更宽泛的指令。'
++  + '它们不会覆盖系统、开发者或直接用户指令。'
++const REPLACEMENT_AGENT_INSTRUCTIONS_INTRO = '这份完整的工作区指令基线替换所有先前的工作区指令基线。'
+   + AGENT_INSTRUCTIONS_INTRO
+-const EMPTY_REPLACEMENT_AGENT_INSTRUCTIONS_INTRO = 'This complete workspace instruction baseline replaces all earlier workspace instruction baselines. '
+-  + 'No workspace instructions are currently active.'
+-const COMPACT_AGENT_INSTRUCTIONS_INTRO = 'Workspace instructions were omitted or truncated to fit the configured byte budget.'
++const EMPTY_REPLACEMENT_AGENT_INSTRUCTIONS_INTRO = '这份完整的工作区指令基线替换所有先前的工作区指令基线。'
++  + '当前没有生效的工作区指令。'
++const COMPACT_AGENT_INSTRUCTIONS_INTRO = '为满足配置的字节预算，工作区指令已被省略或截断。'
+ 
+ /** Byte-accounting record for one truncated instruction file. */
+ export interface TruncatedInstruction {
+@@ -108,7 +108,7 @@ function escapeInstructionFrameBody(body: string): string {
+ }
+ 
+ function sectionText(file: LoadedInstructionFile, path: string): string {
+-  return `Instructions from: ${path}\n\n${file.content}`
++  return `来自以下文件的指令：${path}\n\n${file.content}`
+ }
+ 
+ /** Directory component that identifies the harness-home user-global instruction scope. */
+@@ -282,21 +282,21 @@ function headingPath(displayPath: string, hosts: InstructionHosts | undefined):
+   if (hosts === undefined) return displayPath
+   let host = hosts.project
+   if (isUserGlobalDirectory(scopeForDisplayPath(displayPath))) host = hosts.userGlobal
+-  return `${displayPath} on host ${JSON.stringify(host)}`
++  return `${displayPath}（主机：${JSON.stringify(host)}）`
+ }
+ 
+-const ADDITIONAL_INSTRUCTIONS_GUIDANCE = 'Use them as guidance when relevant; more specific instructions take precedence. '
+-  + 'They do not override system, developer, or direct user instructions.'
++const ADDITIONAL_INSTRUCTIONS_GUIDANCE = '在相关时将其作为指引；更具体的指令优先。'
++  + '它们不会覆盖系统、开发者或直接用户指令。'
+ 
+ function additionalSectionText(file: LoadedInstructionFile, path: string): string {
+   const scope = scopeForDisplayPath(file.displayPath)
+   // A user-global file applies outside any project directory; its scope directory
+   // is an internal key or a home directory, which this sentence must not name.
+   const applicability = inUserGlobalChain(scope)
+-    ? 'These user-global instructions apply to all work.'
+-    : `These instructions apply to work under \`${scope}\`.`
++    ? '这些用户全局指令适用于所有工作。'
++    : `这些指令适用于 \`${scope}\` 下的工作。`
+   return [
+-    `Additional instructions from: ${path}`,
++    `附加指令来自：${path}`,
+     '',
+     `${applicability} ${ADDITIONAL_INSTRUCTIONS_GUIDANCE}`,
+     '',
+@@ -324,12 +324,12 @@ function changedSectionText(item: ChangeRenderItem, path: string): string {
+   const { change, file } = item
+   if (change.action === 'set') return additionalSectionText(file, path)
+   if (change.action === 'remove') {
+-    return `Instructions removed: ${path}\n\nThe previously loaded instructions from this file no longer apply.`
++    return `指令已移除：${path}\n\n先前从该文件加载的指令不再适用。`
+   }
+   return [
+-    `Updated instructions from: ${path}`,
++    `更新后的指令来自：${path}`,
+     '',
+-    'This file changed after it was loaded. Use the following content instead of the previously loaded instructions from this file.',
++    '该文件在加载后发生了更改。请使用以下内容，而不是先前从该文件加载的指令。',
+     '',
+     file.content,
+   ].join('\n')
+@@ -384,12 +384,12 @@ function markerText(
+   if (omitted.length === 0 && truncated.length === 0) return ''
+   const parts: string[] = []
+   if (omitted.length > 0) {
+-    parts.push(`omitted ${omitted.map(file => path(file.displayPath)).join(', ')}`)
++    parts.push(`已省略 ${omitted.map(file => path(file.displayPath)).join('、')}`)
+   }
+   if (truncated.length > 0) {
+-    parts.push(`truncated ${truncated.map(item => `${path(item.displayPath)} from ${item.originalBytes} to ${item.includedBytes} bytes`).join(', ')}`)
++    parts.push(`已截断 ${truncated.map(item => `${path(item.displayPath)}（从 ${item.originalBytes} 字节截断到 ${item.includedBytes} 字节）`).join('、')}`)
+   }
+-  return `Workspace instruction budget ${maxBytes} bytes: ${parts.join('; ')}`
++  return `工作区指令预算 ${maxBytes} 字节：${parts.join('；')}`
+ }
+ 
+ function buildInstructionText(

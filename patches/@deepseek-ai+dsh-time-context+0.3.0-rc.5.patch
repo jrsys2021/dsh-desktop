@@ -1,0 +1,77 @@
+diff --git a/node_modules/@deepseek-ai/dsh-time-context/lib/index.js b/node_modules/@deepseek-ai/dsh-time-context/lib/index.js
+index 2cf4c09..0a97f9d 100644
+--- a/node_modules/@deepseek-ai/dsh-time-context/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-time-context/lib/index.js
+@@ -64,9 +64,9 @@ function deriveBrowserTimeZoneContext(messages, enteredTimeZones = []) {
+ */
+ function renderBrowserTimeZoneContext(context) {
+ 	switch (context.kind) {
+-		case "resolved": return `Browser time zone for this request: ${context.timeZone}. Interpret otherwise-unqualified dates and times in this zone.`;
+-		case "mixed": return `Browser time zone for this request: mixed ${JSON.stringify(context.timeZones)}. Ask the user to clarify otherwise-unqualified dates and times.`;
+-		case "missing": return "Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.";
++		case "resolved": return `本次请求的浏览器时区：${context.timeZone}。请按该时区理解未明确标注的日期和时间。`;
++		case "mixed": return `本次请求的浏览器时区：混合 ${JSON.stringify(context.timeZones)}。请让用户澄清未明确标注的日期和时间。`;
++		case "missing": return "本次请求的浏览器时区：不可用。请让用户澄清未明确标注的日期和时间。";
+ 		/* v8 ignore next 2 -- the closed BrowserTimeZoneContext union is exhausted above. */
+ 		default: return assertNever(context, "BrowserTimeZoneContext");
+ 	}
+@@ -150,10 +150,10 @@ function formatDuration(elapsedMs) {
+ 	return parts.join(" ");
+ }
+ function renderText(now, turn, step, previous, formatter, timeZone, browserContext) {
+-	const elapsed = previous === void 0 ? "unavailable" : formatDuration(now - previous);
+-	const baseline = step === 1 ? "model-visible message" : "step context";
++	const elapsed = previous === void 0 ? "不可用" : formatDuration(now - previous);
++	const baseline = step === 1 ? "上一条模型可见消息" : "上一个步骤上下文";
+ 	const browserText = renderBrowserTimeZoneContext(browserContext);
+-	return `Time sampled while preparing turn ${turn}, step ${step}: ${formatTimestamp(now, formatter, timeZone)}\n${browserText}\nElapsed since the preceding ${baseline}: ${elapsed}.`;
++	return `在准备第 ${turn} 轮第 ${step} 步时采样的时间：${formatTimestamp(now, formatter, timeZone)}\n${browserText}\n距${baseline}已过：${elapsed}。`;
+ }
+ /** Reject refresh intervals that cannot represent an exact elapsed-millisecond threshold. */
+ function validateRefreshInterval(refreshIntervalMs) {
+diff --git a/node_modules/@deepseek-ai/dsh-time-context/src/index.ts b/node_modules/@deepseek-ai/dsh-time-context/src/index.ts
+index f8e3a67..a1d7f51 100644
+--- a/node_modules/@deepseek-ai/dsh-time-context/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-time-context/src/index.ts
+@@ -88,12 +88,12 @@ function renderText(
+   timeZone: string,
+   browserContext: BrowserTimeZoneContext,
+ ): string {
+-  const elapsed = previous === undefined ? 'unavailable' : formatDuration(now - previous)
+-  const baseline = step === 1 ? 'model-visible message' : 'step context'
++  const elapsed = previous === undefined ? '不可用' : formatDuration(now - previous)
++  const baseline = step === 1 ? '上一条模型可见消息' : '上一个步骤上下文'
+   const browserText = renderBrowserTimeZoneContext(browserContext)
+-  return `Time sampled while preparing turn ${turn}, step ${step}: ${formatTimestamp(now, formatter, timeZone)}\n`
++  return `在准备第 ${turn} 轮第 ${step} 步时采样的时间：${formatTimestamp(now, formatter, timeZone)}\n`
+     + `${browserText}\n`
+-    + `Elapsed since the preceding ${baseline}: ${elapsed}.`
++    + `距${baseline}已过：${elapsed}。`
+ }
+ 
+ /** Reject refresh intervals that cannot represent an exact elapsed-millisecond threshold. */
+diff --git a/node_modules/@deepseek-ai/dsh-time-context/src/request-zone.ts b/node_modules/@deepseek-ai/dsh-time-context/src/request-zone.ts
+index f52d086..9a697d3 100644
+--- a/node_modules/@deepseek-ai/dsh-time-context/src/request-zone.ts
++++ b/node_modules/@deepseek-ai/dsh-time-context/src/request-zone.ts
+@@ -80,14 +80,14 @@ export function deriveBrowserTimeZoneContext(
+ export function renderBrowserTimeZoneContext(context: BrowserTimeZoneContext): string {
+   switch (context.kind) {
+     case 'resolved':
+-      return `Browser time zone for this request: ${context.timeZone}. `
+-        + 'Interpret otherwise-unqualified dates and times in this zone.'
++      return `本次请求的浏览器时区：${context.timeZone}。`
++        + '请按该时区理解未明确标注的日期和时间。'
+     case 'mixed':
+-      return `Browser time zone for this request: mixed ${JSON.stringify(context.timeZones)}. `
+-        + 'Ask the user to clarify otherwise-unqualified dates and times.'
++      return `本次请求的浏览器时区：混合 ${JSON.stringify(context.timeZones)}。`
++        + '请让用户澄清未明确标注的日期和时间。'
+     case 'missing':
+-      return 'Browser time zone for this request: unavailable. '
+-        + 'Ask the user to clarify otherwise-unqualified dates and times.'
++      return '本次请求的浏览器时区：不可用。'
++        + '请让用户澄清未明确标注的日期和时间。'
+     /* v8 ignore next 2 -- the closed BrowserTimeZoneContext union is exhausted above. */
+     default:
+       return assertNever(context, 'BrowserTimeZoneContext')

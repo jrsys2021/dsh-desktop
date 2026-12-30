@@ -1,5 +1,5 @@
 diff --git a/node_modules/@deepseek-ai/dsh-skill/lib/index.js b/node_modules/@deepseek-ai/dsh-skill/lib/index.js
-index b9bf80f..2551199 100644
+index b9bf80f..f6b0eac 100644
 --- a/node_modules/@deepseek-ai/dsh-skill/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-skill/lib/index.js
 @@ -1,7 +1,7 @@
@@ -11,6 +11,27 @@ index b9bf80f..2551199 100644
  import z from "@deepseek-ai/schemastery";
  //#region lib/types/error.js
  /** Typed skill failures shared by the registry, providers, and the `skill` tool. */
+@@ -85,15 +85,15 @@ function renderSkillContent(skill) {
+ /** The text that names the host of a base directory after its path, or nothing for a directory that names none. */
+ function hostSuffix(host) {
+ 	if (host === void 0) return "";
+-	return ` on host ${escapeText(JSON.stringify(host))}`;
++	return `（主机：${escapeText(JSON.stringify(host))}）`;
+ }
+ function renderResourceHint(skill) {
+ 	const base = skill.resourceBase;
+-	if (base === void 0) return [`Resources for this skill are managed by provider "${escapeText(skill.provider)}".`, "Load referenced resources only as needed."];
++	if (base === void 0) return [`此技能的资源由提供方 "${escapeText(skill.provider)}" 管理。`, "仅在需要时加载引用的资源。"];
+ 	switch (base.kind) {
+-		case "directory": return [`Base directory for this skill: ${escapeText(base.path)}${hostSuffix(base.host)}`, "Resolve relative paths mentioned by this skill against the base directory before using them. Load referenced resources only as needed."];
+-		case "url": return [`Base URL for this skill: ${escapeText(base.url)}`, "Resolve relative URLs mentioned by this skill against the base URL before using them. Load referenced resources only as needed."];
+-		case "opaque": return [`Resources for this skill: ${escapeText(base.description)}`, "Load referenced resources only as needed."];
++		case "directory": return [`此技能的基础目录：${escapeText(base.path)}${hostSuffix(base.host)}`, "使用此技能提到的相对路径前，先相对于基础目录解析。仅在需要时加载引用的资源。"];
++		case "url": return [`此技能的基础 URL：${escapeText(base.url)}`, "使用此技能提到的相对 URL 前，先相对于基础 URL 解析。仅在需要时加载引用的资源。"];
++		case "opaque": return [`此技能的资源：${escapeText(base.description)}`, "仅在需要时加载引用的资源。"];
+ 		/* v8 ignore start -- SkillResourceBase is a closed union; a future kind must fail compilation here. */
+ 		default: return assertNever(base, "SkillResourceBase.kind");
+ 	}
 @@ -255,7 +255,7 @@ var SkillRegistry = class extends Service {
  	async snapshot(options = {}) {
  		const collected = await this.collect(options);
@@ -126,3 +147,49 @@ index cee4f2e..c7090a0 100644
      private collect;
      private collectFresh;
      private collectLayer;
+diff --git a/node_modules/@deepseek-ai/dsh-skill/src/index.ts b/node_modules/@deepseek-ai/dsh-skill/src/index.ts
+index 9632150..99ddd8c 100644
+--- a/node_modules/@deepseek-ai/dsh-skill/src/index.ts
++++ b/node_modules/@deepseek-ai/dsh-skill/src/index.ts
+@@ -200,32 +200,32 @@ export function renderSkillContent(skill: Pick<SkillDefinition, 'name' | 'provid
+ /** The text that names the host of a base directory after its path, or nothing for a directory that names none. */
+ function hostSuffix(host: string | undefined): string {
+   if (host === undefined) return ''
+-  return ` on host ${escapeText(JSON.stringify(host))}`
++  return `（主机：${escapeText(JSON.stringify(host))}）`
+ }
+ 
+ function renderResourceHint(skill: Pick<SkillDefinition, 'provider' | 'resourceBase'>): string[] {
+   const base = skill.resourceBase
+   if (base === undefined) {
+     return [
+-      `Resources for this skill are managed by provider "${escapeText(skill.provider)}".`,
+-      'Load referenced resources only as needed.',
++      `此技能的资源由提供方 "${escapeText(skill.provider)}" 管理。`,
++      '仅在需要时加载引用的资源。',
+     ]
+   }
+   switch (base.kind) {
+     case 'directory':
+       return [
+-        `Base directory for this skill: ${escapeText(base.path)}${hostSuffix(base.host)}`,
+-        'Resolve relative paths mentioned by this skill against the base directory before using them. Load referenced resources only as needed.',
++        `此技能的基础目录：${escapeText(base.path)}${hostSuffix(base.host)}`,
++        '使用此技能提到的相对路径前，先相对于基础目录解析。仅在需要时加载引用的资源。',
+       ]
+     case 'url':
+       return [
+-        `Base URL for this skill: ${escapeText(base.url)}`,
+-        'Resolve relative URLs mentioned by this skill against the base URL before using them. Load referenced resources only as needed.',
++        `此技能的基础 URL：${escapeText(base.url)}`,
++        '使用此技能提到的相对 URL 前，先相对于基础 URL 解析。仅在需要时加载引用的资源。',
+       ]
+     case 'opaque':
+       return [
+-        `Resources for this skill: ${escapeText(base.description)}`,
+-        'Load referenced resources only as needed.',
++        `此技能的资源：${escapeText(base.description)}`,
++        '仅在需要时加载引用的资源。',
+       ]
+     /* v8 ignore start -- SkillResourceBase is a closed union; a future kind must fail compilation here. */
+     default:
